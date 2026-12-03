@@ -61,10 +61,15 @@ kitsui_simple_guess <- function(df) {
   # 原文：^(id|subj|sid|student|child|name)|編號|學號|代號|姓名
   id <- pick("^(id|subj|sid|student|child|name)|\u7de8\u865f|\u5b78\u865f|\u4ee3\u865f|\u59d3\u540d", cols)
   if (is.na(id)) id <- cols[1]
-  # 原文：^(wave|time|grade|occasion|t)$|wave|波次|年級|時間點|梯次
-  wave <- pick("^(wave|time|grade|occasion|t)$|wave|\u6ce2\u6b21|\u5e74\u7d1a|\u6642\u9593\u9ede|\u68af\u6b21",
-               # 原文：戳記|timestamp
-               setdiff(cols, c(id, cols[grepl("\u6233\u8a18|timestamp", cols, ignore.case = TRUE)])))
+  # 波次欄：不同的值不多（時間戳記這種每列都不一樣的欄不算），名字照優先順序找
+  few <- cols[purrr::map_lgl(df, \(x) length(unique(stats::na.omit(x))) <= 30)]
+  # 原文：戳記|timestamp
+  cand <- setdiff(few, c(id, cols[grepl("\u6233\u8a18|timestamp", cols, ignore.case = TRUE)]))
+  wave <- NA_character_
+  # 原文：^wave$|wave|波次|梯次 | ^grade$|grade|年級 | ^(time|occasion|t)$|時間點
+  for (pattern in c("^wave$|wave|\u6ce2\u6b21|\u68af\u6b21", "^grade$|grade|\u5e74\u7d1a", "^(time|occasion|t)$|\u6642\u9593\u9ede")) {
+    if (is.na(wave)) wave <- pick(pattern, cand)
+  }
   if (is.na(wave)) wave <- ""
   # 不是題目的欄：總分、性別、年齡這類
   # 原文：總分|合計|平均|total|sum|mean|性別|sex|gender|年齡|age|月齡
@@ -320,8 +325,11 @@ kitsui_simple_category <- function(X, shift) {
       # 原文：%s 沒有人得 %s 分%s | 、
       sprintf("%s \u6c92\u6709\u4eba\u5f97 %s \u5206%s", item, paste(gap, collapse = "\u3001"), seen)
     } else if (min(s) > 0) {
-      # 原文：%s 沒有人得最低分 %s 分%s
-      sprintf("%s \u6c92\u6709\u4eba\u5f97\u6700\u4f4e\u5206 %s \u5206%s", item, shift, seen)
+      # 原文：%s 沒有人得最低分 %s 分%s。如果這一題是從 %s 分開始計分（其他題從 %s 分開始），
+      sprintf(paste0("%s \u6c92\u6709\u4eba\u5f97\u6700\u4f4e\u5206 %s \u5206%s\u3002\u5982\u679c\u9019\u4e00\u984c\u662f\u5f9e %s \u5206\u958b\u59cb\u8a08\u5206\uff08\u5176\u4ed6\u984c\u5f9e %s \u5206\u958b\u59cb\uff09\uff0c",
+                     # 原文：請先把這一題的分數都減 %s 再上傳：全部的題要從同一個分數開始
+                     "\u8acb\u5148\u628a\u9019\u4e00\u984c\u7684\u5206\u6578\u90fd\u6e1b %s \u518d\u4e0a\u50b3\uff1a\u5168\u90e8\u7684\u984c\u8981\u5f9e\u540c\u4e00\u500b\u5206\u6578\u958b\u59cb"),
+              item, shift, seen, min(orig), shift, min(orig) - shift)
     }
     if (is.null(reason)) NULL else tibble::tibble(item_id = item, reason = reason)
   })
@@ -456,6 +464,15 @@ kitsui_simple_split_ok <- function(prep, item, waves) {
   }, error = \(e) FALSE)
 }
 
+#' 分開估計之後剩下的共同題（接不起來時 character()）
+#' @noRd
+kitsui_simple_split_common <- function(prep, item, waves) {
+  tryCatch({
+    kitsui_simple_split(prep, stats::setNames(list(waves), item)) |>
+      kitsui_simple_common()
+  }, error = \(e) character())
+}
+
 #' kits 停下來時的中文說明（常見的原因）
 #' @noRd
 kitsui_simple_error <- function(e) {
@@ -499,7 +516,9 @@ kitsui_simple_run <- function(prep, exclude = character(), split = list()) {
   item <- suppressMessages(kits::kits_item(X, scale = "scale"))
   fit <- kits::kits_itemfit(X, item)
   stability <- if (prep$has_wave && length(prep$waves) >= 2) {
-    dif <- suppressMessages(kits::kits_dif(X, group = prep$persons$wave, item = item))
+    # 波次照使用者的順序（成對的差異寫成「前一波–後一波」，不是照字的排序）
+    waves <- factor(prep$persons$wave, levels = prep$waves)
+    dif <- suppressMessages(kits::kits_dif(X, group = waves, item = item))
     kitsui_simple_stability(dif, prep$waves)
   }
   res <- list(prep = prep, item = item, coef = as.data.frame(stats::coef(item)),
@@ -539,6 +558,9 @@ kitsui_simple_score <- function(prep, res, exclude = character()) {
     dplyr::select("pattern_id", "items", "n_items", "raw", "raw_original", "theta", "se")
   waves <- scores |>
     dplyr::summarise(n = dplyr::n(), mean = mean(.data$theta), sd = stats::sd(.data$theta),
+                     # 信度：1 − SE 平方的平均 ÷ 能力值的變異數（Wright & Masters, 1982）
+                     reliability = 1 - mean(.data$se^2) / stats::var(.data$theta),
+                     n_extreme = sum(.data$raw == 0 | .data$raw == .data$raw_max),
                      .by = c("time", "wave")) |>
     dplyr::arrange(.data$time)
   list(scores = scores, table = table, patterns = patterns, waves = waves, exclude = exclude,
@@ -708,6 +730,41 @@ kitsui_simple_split_text <- function(prep) {
 
 # 文獻：畫面上「判斷依據與文獻」與方法描述共用（都已用 OpenAlex 核對）
 KITSUI_SIMPLE_REFS <- c(
+  andersen1970 = paste0("Andersen, E. B. (1970). Asymptotic properties of conditional maximum-likelihood ",
+                        "estimators. Journal of the Royal Statistical Society: Series B (Methodological), ",
+                        # 原文：32(2), 283–301. https://doi.org/10.1111/j.2517-6161.1970.tb00842.x
+                        "32(2), 283\u2013301. https://doi.org/10.1111/j.2517-6161.1970.tb00842.x"),
+  cole = paste0("Cole, D. A., & Preacher, K. J. (2014). Manifest variable path analysis: Potentially ",
+                "serious and misleading consequences due to uncorrected measurement error. ",
+                # 原文：Psychological Methods, 19(2), 300–315. https://doi.org/10.1037/a0033805
+                "Psychological Methods, 19(2), 300\u2013315. https://doi.org/10.1037/a0033805"),
+  devlieger = paste0("Devlieger, I., Mayer, A., & Rosseel, Y. (2016). Hypothesis testing using factor ",
+                     "score regression: A comparison of four methods. Educational and Psychological ",
+                     # 原文：Measurement, 76(5), 741–770. https://doi.org/10.1177/0013164415607618
+                     "Measurement, 76(5), 741\u2013770. https://doi.org/10.1177/0013164415607618"),
+  rosseel = paste0("Rosseel, Y., & Loh, W. W. (2024). A structural after measurement approach to ",
+                   # 原文：structural equation modeling. Psychological Methods, 29(3), 561–588. 
+                   "structural equation modeling. Psychological Methods, 29(3), 561\u2013588. ",
+                   "https://doi.org/10.1037/met0000503"),
+  savalei = paste0("Savalei, V. (2019). A comparison of several approaches for controlling measurement ",
+                   # 原文：error in small samples. Psychological Methods, 24(3), 352–370. 
+                   "error in small samples. Psychological Methods, 24(3), 352\u2013370. ",
+                   "https://doi.org/10.1037/met0000181"),
+  wright_masters = "Wright, B. D., & Masters, G. N. (1982). Rating scale analysis. MESA Press.",
+  bollen = paste0("Bollen, K. A., & Curran, P. J. (2006). Latent curve models: A structural equation ",
+                  "perspective. Wiley. https://doi.org/10.1002/0471746096"),
+  enders = paste0("Enders, C. K., & Bandalos, D. L. (2001). The relative performance of full information ",
+                  "maximum likelihood estimation for missing data in structural equation models. Structural ",
+                  # 原文：Equation Modeling, 8(3), 430–457. https://doi.org/10.1207/S15328007SEM0803_5
+                  "Equation Modeling, 8(3), 430\u2013457. https://doi.org/10.1207/S15328007SEM0803_5"),
+  rosseel2012 = paste0("Rosseel, Y. (2012). lavaan: An R package for structural equation modeling. Journal ",
+                       # 原文：of Statistical Software, 48(2), 1–36. https://doi.org/10.18637/jss.v048.i02
+                       "of Statistical Software, 48(2), 1\u201336. https://doi.org/10.18637/jss.v048.i02"),
+  # 原文：Rubin, D. B. (1976). Inference and missing data. Biometrika, 63(3), 581–592. 
+  rubin = paste0("Rubin, D. B. (1976). Inference and missing data. Biometrika, 63(3), 581\u2013592. ",
+                 "https://doi.org/10.1093/biomet/63.3.581"),
+  crocker = paste0("Crocker, L., & Algina, J. (1986). Introduction to classical and modern test theory. ",
+                   "Holt, Rinehart and Winston."),
   andersen = paste0("Andersen, E. B. (1973). A goodness of fit test for the Rasch model. ",
                     # 原文：Psychometrika, 38, 123–140. https://doi.org/10.1007/BF02291180
                     "Psychometrika, 38, 123\u2013140. https://doi.org/10.1007/BF02291180"),
@@ -744,47 +801,47 @@ kitsui_simple_basis <- function() {
     ~step, ~rule, ~refs,
     # 原文：模式
     "\u6a21\u5f0f",
-    # 原文：部分計分模式（partial credit model），0、1、2… 分的題都可以用；只有 0/1 的題就是 Rasch 模式。
-    "\u90e8\u5206\u8a08\u5206\u6a21\u5f0f\uff08partial credit model\uff09\uff0c0\u30011\u30012\u2026 \u5206\u7684\u984c\u90fd\u53ef\u4ee5\u7528\uff1b\u53ea\u6709 0/1 \u7684\u984c\u5c31\u662f Rasch \u6a21\u5f0f\u3002",
+    # 原文：部分計分模式（PCM），0、1、2… 分的題都可以用；只有 0、1 分的題就是 Rasch 模式。
+    "\u90e8\u5206\u8a08\u5206\u6a21\u5f0f\uff08PCM\uff09\uff0c0\u30011\u30012\u2026 \u5206\u7684\u984c\u90fd\u53ef\u4ee5\u7528\uff1b\u53ea\u6709 0\u30011 \u5206\u7684\u984c\u5c31\u662f Rasch \u6a21\u5f0f\u3002",
     "masters",
-    # 原文：一次校準全部的題
-    "\u4e00\u6b21\u6821\u6e96\u5168\u90e8\u7684\u984c",
-    # 原文：各波次的作答疊在一起，一次估計全部題目的參數；某一波沒有施測的題留空白（設計造成的缺失）。
-    paste0("\u5404\u6ce2\u6b21\u7684\u4f5c\u7b54\u758a\u5728\u4e00\u8d77\uff0c\u4e00\u6b21\u4f30\u8a08\u5168\u90e8\u984c\u76ee\u7684\u53c3\u6578\uff1b\u67d0\u4e00\u6ce2\u6c92\u6709\u65bd\u6e2c\u7684\u984c\u7559\u7a7a\u767d\uff08\u8a2d\u8a08\u9020\u6210\u7684\u7f3a\u5931\uff09\u3002",
-           # 原文：共同題把各波次放在同一把尺上（共同題設計、同時校準）。題目參數用條件最大概似法（CML）估計。
-           "\u5171\u540c\u984c\u628a\u5404\u6ce2\u6b21\u653e\u5728\u540c\u4e00\u628a\u5c3a\u4e0a\uff08\u5171\u540c\u984c\u8a2d\u8a08\u3001\u540c\u6642\u6821\u6e96\uff09\u3002\u984c\u76ee\u53c3\u6578\u7528\u689d\u4ef6\u6700\u5927\u6982\u4f3c\u6cd5\uff08CML\uff09\u4f30\u8a08\u3002"),
-    "kolen",
+    # 原文：同時校準全部的題
+    "\u540c\u6642\u6821\u6e96\u5168\u90e8\u7684\u984c",
+    # 原文：各波次的作答疊在一起，一次估計全部題目的參數；某一波沒有施測的題是設計造成的遺漏。
+    paste0("\u5404\u6ce2\u6b21\u7684\u4f5c\u7b54\u758a\u5728\u4e00\u8d77\uff0c\u4e00\u6b21\u4f30\u8a08\u5168\u90e8\u984c\u76ee\u7684\u53c3\u6578\uff1b\u67d0\u4e00\u6ce2\u6c92\u6709\u65bd\u6e2c\u7684\u984c\u662f\u8a2d\u8a08\u9020\u6210\u7684\u907a\u6f0f\u3002",
+           # 原文：共同題把各波次放在同一把尺上。題目參數用條件最大概似法（CML）估計。
+           "\u5171\u540c\u984c\u628a\u5404\u6ce2\u6b21\u653e\u5728\u540c\u4e00\u628a\u5c3a\u4e0a\u3002\u984c\u76ee\u53c3\u6578\u7528\u689d\u4ef6\u6700\u5927\u6982\u4f3c\u6cd5\uff08CML\uff09\u4f30\u8a08\u3002"),
+    "kolen,andersen1970",
     # 原文：題目適配
     "\u984c\u76ee\u9069\u914d",
-    # 原文：infit 與 outfit 均方在 0.6–1.4 之間算適配；超出時表格的 flag 欄標出來。
-    "infit \u8207 outfit \u5747\u65b9\u5728 0.6\u20131.4 \u4e4b\u9593\u7b97\u9069\u914d\uff1b\u8d85\u51fa\u6642\u8868\u683c\u7684 flag \u6b04\u6a19\u51fa\u4f86\u3002",
-    "wright",
-    # 原文：共同題跨波穩定性
-    "\u5171\u540c\u984c\u8de8\u6ce2\u7a69\u5b9a\u6027",
-    # 原文：每一對波次比較每一題每個步驟的參數差異。差異 ≥ 0.43 logit 而且 |z| ≥ 1.96（.05 顯著）
-    paste0("\u6bcf\u4e00\u5c0d\u6ce2\u6b21\u6bd4\u8f03\u6bcf\u4e00\u984c\u6bcf\u500b\u6b65\u9a5f\u7684\u53c3\u6578\u5dee\u7570\u3002\u5dee\u7570 \u2265 0.43 logit \u800c\u4e14 |z| \u2265 1.96\uff08.05 \u986f\u8457\uff09",
-           # 原文：時標「注意」，否則「通過」。0.43 logit 是 ETS 的 A 級界線（1.0 個 delta 單位）換成 logit：
-           "\u6642\u6a19\u300c\u6ce8\u610f\u300d\uff0c\u5426\u5247\u300c\u901a\u904e\u300d\u30020.43 logit \u662f ETS \u7684 A \u7d1a\u754c\u7dda\uff081.0 \u500b delta \u55ae\u4f4d\uff09\u63db\u6210 logit\uff1a",
-           # 原文：delta = −2.35 × ln(勝算比)，1.0 ÷ 2.35 = 0.43。整體 LR 檢定只當參考：
-           "delta = \u22122.35 \u00d7 ln(\u52dd\u7b97\u6bd4)\uff0c1.0 \u00f7 2.35 = 0.43\u3002\u6574\u9ad4 LR \u6aa2\u5b9a\u53ea\u7576\u53c3\u8003\uff1a",
-           # 原文：樣本大時很小的差異也會顯著。差異大但不顯著時仍是「通過」，表示資料不足以判斷。
-           "\u6a23\u672c\u5927\u6642\u5f88\u5c0f\u7684\u5dee\u7570\u4e5f\u6703\u986f\u8457\u3002\u5dee\u7570\u5927\u4f46\u4e0d\u986f\u8457\u6642\u4ecd\u662f\u300c\u901a\u904e\u300d\uff0c\u8868\u793a\u8cc7\u6599\u4e0d\u8db3\u4ee5\u5224\u65b7\u3002"),
+    # 原文：infit 與 outfit 均方在 0.6–1.4 之間算適配（量表題的範圍）；超出時表格的 flag 欄標出來。
+    "infit \u8207 outfit \u5747\u65b9\u5728 0.6\u20131.4 \u4e4b\u9593\u7b97\u9069\u914d\uff08\u91cf\u8868\u984c\u7684\u7bc4\u570d\uff09\uff1b\u8d85\u51fa\u6642\u8868\u683c\u7684 flag \u6b04\u6a19\u51fa\u4f86\u3002",
+    "wright_masters,wright",
+    # 原文：共同題跨波穩定性（DIF）
+    "\u5171\u540c\u984c\u8de8\u6ce2\u7a69\u5b9a\u6027\uff08DIF\uff09",
+    # 原文：每一對波次比較每一題每一步的難度。差異 ≥ 0.43 logit 而且 |z| ≥ 1.96（.05 顯著）
+    paste0("\u6bcf\u4e00\u5c0d\u6ce2\u6b21\u6bd4\u8f03\u6bcf\u4e00\u984c\u6bcf\u4e00\u6b65\u7684\u96e3\u5ea6\u3002\u5dee\u7570 \u2265 0.43 logit \u800c\u4e14 |z| \u2265 1.96\uff08.05 \u986f\u8457\uff09",
+           # 原文：時標「注意」，否則「通過」，也就是 ETS 的 A 級界線換成 logit。
+           "\u6642\u6a19\u300c\u6ce8\u610f\u300d\uff0c\u5426\u5247\u300c\u901a\u904e\u300d\uff0c\u4e5f\u5c31\u662f ETS \u7684 A \u7d1a\u754c\u7dda\u63db\u6210 logit\u3002",
+           # 原文：概似比檢定（LR）只當整體參考：樣本大時很小的差異也會顯著，所以判斷以每一題的差異大小為準。
+           "\u6982\u4f3c\u6bd4\u6aa2\u5b9a\uff08LR\uff09\u53ea\u7576\u6574\u9ad4\u53c3\u8003\uff1a\u6a23\u672c\u5927\u6642\u5f88\u5c0f\u7684\u5dee\u7570\u4e5f\u6703\u986f\u8457\uff0c\u6240\u4ee5\u5224\u65b7\u4ee5\u6bcf\u4e00\u984c\u7684\u5dee\u7570\u5927\u5c0f\u70ba\u6e96\u3002",
+           # 原文：差異大但不顯著時仍是「通過」，表示資料不足以判斷。
+           "\u5dee\u7570\u5927\u4f46\u4e0d\u986f\u8457\u6642\u4ecd\u662f\u300c\u901a\u904e\u300d\uff0c\u8868\u793a\u8cc7\u6599\u4e0d\u8db3\u4ee5\u5224\u65b7\u3002"),
     "zwick,holland,andersen",
     # 原文：不穩定的共同題怎麼處理
     "\u4e0d\u7a69\u5b9a\u7684\u5171\u540c\u984c\u600e\u9ebc\u8655\u7406",
     # 原文：建議「分開估計」：這題在變了的波次當成另一題，不再用來把那些波次接在一起，
     paste0("\u5efa\u8b70\u300c\u5206\u958b\u4f30\u8a08\u300d\uff1a\u9019\u984c\u5728\u8b8a\u4e86\u7684\u6ce2\u6b21\u7576\u6210\u53e6\u4e00\u984c\uff0c\u4e0d\u518d\u7528\u4f86\u628a\u90a3\u4e9b\u6ce2\u6b21\u63a5\u5728\u4e00\u8d77\uff0c",
-           # 原文：但那些作答仍然算進能力值（把不穩定的共同題移出共同題組）。
-           "\u4f46\u90a3\u4e9b\u4f5c\u7b54\u4ecd\u7136\u7b97\u9032\u80fd\u529b\u503c\uff08\u628a\u4e0d\u7a69\u5b9a\u7684\u5171\u540c\u984c\u79fb\u51fa\u5171\u540c\u984c\u7d44\uff09\u3002",
-           # 原文：「計分時排除」只把這題從個人分數拿掉，這題仍然用來接尺，所以不能修正接尺的偏差。
-           "\u300c\u8a08\u5206\u6642\u6392\u9664\u300d\u53ea\u628a\u9019\u984c\u5f9e\u500b\u4eba\u5206\u6578\u62ff\u6389\uff0c\u9019\u984c\u4ecd\u7136\u7528\u4f86\u63a5\u5c3a\uff0c\u6240\u4ee5\u4e0d\u80fd\u4fee\u6b63\u63a5\u5c3a\u7684\u504f\u5dee\u3002"),
+           # 原文：但那些作答仍然算進能力值。「計分時排除」只把這題從個人分數拿掉，
+           "\u4f46\u90a3\u4e9b\u4f5c\u7b54\u4ecd\u7136\u7b97\u9032\u80fd\u529b\u503c\u3002\u300c\u8a08\u5206\u6642\u6392\u9664\u300d\u53ea\u628a\u9019\u984c\u5f9e\u500b\u4eba\u5206\u6578\u62ff\u6389\uff0c",
+           # 原文：這題仍然用來接尺，所以不能修正接尺的偏差。
+           "\u9019\u984c\u4ecd\u7136\u7528\u4f86\u63a5\u5c3a\uff0c\u6240\u4ee5\u4e0d\u80fd\u4fee\u6b63\u63a5\u5c3a\u7684\u504f\u5dee\u3002"),
     "kolen",
     # 原文：限制
     "\u9650\u5236",
-    # 原文：ETS 的規則原本是給 0/1 題的 Mantel–Haenszel 方法用的；這裡把同一個大小標準套用在部分計分
-    paste0("ETS \u7684\u898f\u5247\u539f\u672c\u662f\u7d66 0/1 \u984c\u7684 Mantel\u2013Haenszel \u65b9\u6cd5\u7528\u7684\uff1b\u9019\u88e1\u628a\u540c\u4e00\u500b\u5927\u5c0f\u6a19\u6e96\u5957\u7528\u5728\u90e8\u5206\u8a08\u5206",
-           # 原文：模式每個步驟、每一對波次的差異上，是換算後的借用。比較的次數多時，也比較容易偶然標出一題。
-           "\u6a21\u5f0f\u6bcf\u500b\u6b65\u9a5f\u3001\u6bcf\u4e00\u5c0d\u6ce2\u6b21\u7684\u5dee\u7570\u4e0a\uff0c\u662f\u63db\u7b97\u5f8c\u7684\u501f\u7528\u3002\u6bd4\u8f03\u7684\u6b21\u6578\u591a\u6642\uff0c\u4e5f\u6bd4\u8f03\u5bb9\u6613\u5076\u7136\u6a19\u51fa\u4e00\u984c\u3002",
+    # 原文：ETS 的規則原本用在 0、1 分題的 MH 方法，這裡把同一個界線用在 PCM 每一步、每一對波次，
+    paste0("ETS \u7684\u898f\u5247\u539f\u672c\u7528\u5728 0\u30011 \u5206\u984c\u7684 MH \u65b9\u6cd5\uff0c\u9019\u88e1\u628a\u540c\u4e00\u500b\u754c\u7dda\u7528\u5728 PCM \u6bcf\u4e00\u6b65\u3001\u6bcf\u4e00\u5c0d\u6ce2\u6b21\uff0c",
+           # 原文：是換算後的借用。比較的次數多時，也比較容易偶然標出一題。
+           "\u662f\u63db\u7b97\u5f8c\u7684\u501f\u7528\u3002\u6bd4\u8f03\u7684\u6b21\u6578\u591a\u6642\uff0c\u4e5f\u6bd4\u8f03\u5bb9\u6613\u5076\u7136\u6a19\u51fa\u4e00\u984c\u3002",
            # 原文：差異是相對的：一題真的變了，其他共同題也可能跟著被標出來。
            "\u5dee\u7570\u662f\u76f8\u5c0d\u7684\uff1a\u4e00\u984c\u771f\u7684\u8b8a\u4e86\uff0c\u5176\u4ed6\u5171\u540c\u984c\u4e5f\u53ef\u80fd\u8ddf\u8457\u88ab\u6a19\u51fa\u4f86\u3002",
            # 原文：先處理差異最大的那一題，再算一次，看其他題是否就通過。
@@ -792,65 +849,155 @@ kitsui_simple_basis <- function() {
     "zwick,bechger",
     # 原文：能力值
     "\u80fd\u529b\u503c",
-    # 原文：用校準好的題目參數，估計每一列（一個人的一次施測）的能力值（WLE，加權最大概似估計）。
-    paste0("\u7528\u6821\u6e96\u597d\u7684\u984c\u76ee\u53c3\u6578\uff0c\u4f30\u8a08\u6bcf\u4e00\u5217\uff08\u4e00\u500b\u4eba\u7684\u4e00\u6b21\u65bd\u6e2c\uff09\u7684\u80fd\u529b\u503c\uff08WLE\uff0c\u52a0\u6b0a\u6700\u5927\u6982\u4f3c\u4f30\u8a08\uff09\u3002",
-           # 原文：各波次做的題不一樣也在同一把尺上，可以直接用在成長模式。
-           "\u5404\u6ce2\u6b21\u505a\u7684\u984c\u4e0d\u4e00\u6a23\u4e5f\u5728\u540c\u4e00\u628a\u5c3a\u4e0a\uff0c\u53ef\u4ee5\u76f4\u63a5\u7528\u5728\u6210\u9577\u6a21\u5f0f\u3002"),
-    "warm"
+    # 原文：用校準好的題目參數，以 WLE 估計每一列（一個人的一次施測）的能力值，只用有作答的題。
+    paste0("\u7528\u6821\u6e96\u597d\u7684\u984c\u76ee\u53c3\u6578\uff0c\u4ee5 WLE \u4f30\u8a08\u6bcf\u4e00\u5217\uff08\u4e00\u500b\u4eba\u7684\u4e00\u6b21\u65bd\u6e2c\uff09\u7684\u80fd\u529b\u503c\uff0c\u53ea\u7528\u6709\u4f5c\u7b54\u7684\u984c\u3002",
+           # 原文：各波次做的題不一樣也在同一把尺上。每一波的信度是 1 − SE 平方的平均 ÷ 能力值的變異數。
+           "\u5404\u6ce2\u6b21\u505a\u7684\u984c\u4e0d\u4e00\u6a23\u4e5f\u5728\u540c\u4e00\u628a\u5c3a\u4e0a\u3002\u6bcf\u4e00\u6ce2\u7684\u4fe1\u5ea6\u662f 1 \u2212 SE \u5e73\u65b9\u7684\u5e73\u5747 \u00f7 \u80fd\u529b\u503c\u7684\u8b8a\u7570\u6578\u3002"),
+    "warm,wright_masters,rubin"
   )
 }
 
-#' 名詞小辭典（畫面上的收合區塊）
+#' 名詞小辭典（畫面最下面的收合區塊）
+#'
+#' 每一條只寫重點；專有名詞附中文、英文全稱、縮寫與文獻，全頁同一個東西只用一個名字。
+#' formula 是 LaTeX（MathJax 顯示；NA 表示沒有公式）。寫法照 KIT 量尺分數使用說明文件。
 #' @noRd
 kitsui_simple_glossary <- function() {
   tibble::tribble(
-    ~term, ~meaning,
-    "logit",
-    # 原文：能力值和題目難度共用的單位。能力值比題目難度高 1 logit，表示得到較高分的勝算大約是 2.7 倍
-    paste0("\u80fd\u529b\u503c\u548c\u984c\u76ee\u96e3\u5ea6\u5171\u7528\u7684\u55ae\u4f4d\u3002\u80fd\u529b\u503c\u6bd4\u984c\u76ee\u96e3\u5ea6\u9ad8 1 logit\uff0c\u8868\u793a\u5f97\u5230\u8f03\u9ad8\u5206\u7684\u52dd\u7b97\u5927\u7d04\u662f 2.7 \u500d",
-           # 原文：（e¹）。0 沒有特別意思，只是這把尺的原點；看的是差距。
-           "\uff08e\u00b9\uff09\u30020 \u6c92\u6709\u7279\u5225\u610f\u601d\uff0c\u53ea\u662f\u9019\u628a\u5c3a\u7684\u539f\u9ede\uff1b\u770b\u7684\u662f\u5dee\u8ddd\u3002"),
-    # 原文：步驟（item_score）
-    "\u6b65\u9a5f\uff08item_score\uff09",
-    # 原文：一題從 k−1 分到 k 分算一個步驟。0、1、2 分的題有兩個步驟，每個步驟各有一個難度。
-    "\u4e00\u984c\u5f9e k\u22121 \u5206\u5230 k \u5206\u7b97\u4e00\u500b\u6b65\u9a5f\u30020\u30011\u30012 \u5206\u7684\u984c\u6709\u5169\u500b\u6b65\u9a5f\uff0c\u6bcf\u500b\u6b65\u9a5f\u5404\u6709\u4e00\u500b\u96e3\u5ea6\u3002",
-    # 原文：difficulty（難度）
-    "difficulty\uff08\u96e3\u5ea6\uff09",
-    # 原文：一個步驟的難度：能力值等於它時，得 k 分和得 k−1 分的機會一樣。
-    "\u4e00\u500b\u6b65\u9a5f\u7684\u96e3\u5ea6\uff1a\u80fd\u529b\u503c\u7b49\u65bc\u5b83\u6642\uff0c\u5f97 k \u5206\u548c\u5f97 k\u22121 \u5206\u7684\u6a5f\u6703\u4e00\u6a23\u3002",
-    "threshold",
-    # 原文：能力值到這裡時，一半的人可以得到 k 分以上。比 difficulty 好解釋。
-    "\u80fd\u529b\u503c\u5230\u9019\u88e1\u6642\uff0c\u4e00\u534a\u7684\u4eba\u53ef\u4ee5\u5f97\u5230 k \u5206\u4ee5\u4e0a\u3002\u6bd4 difficulty \u597d\u89e3\u91cb\u3002",
-    # 原文：能力值（ability、WLE）
-    "\u80fd\u529b\u503c\uff08ability\u3001WLE\uff09",
-    # 原文：每個人每一次施測在這把尺上的位置。WLE 是一種估計方法，滿分或零分的人也有有限的值，
-    paste0("\u6bcf\u500b\u4eba\u6bcf\u4e00\u6b21\u65bd\u6e2c\u5728\u9019\u628a\u5c3a\u4e0a\u7684\u4f4d\u7f6e\u3002WLE \u662f\u4e00\u7a2e\u4f30\u8a08\u65b9\u6cd5\uff0c\u6eff\u5206\u6216\u96f6\u5206\u7684\u4eba\u4e5f\u6709\u6709\u9650\u7684\u503c\uff0c",
-           # 原文：但標準誤（ability_se）比較大。
-           "\u4f46\u6a19\u6e96\u8aa4\uff08ability_se\uff09\u6bd4\u8f03\u5927\u3002"),
-    "CML",
-    # 原文：條件最大概似法：估計題目參數的方法，不用假設能力的分布。
-    "\u689d\u4ef6\u6700\u5927\u6982\u4f3c\u6cd5\uff1a\u4f30\u8a08\u984c\u76ee\u53c3\u6578\u7684\u65b9\u6cd5\uff0c\u4e0d\u7528\u5047\u8a2d\u80fd\u529b\u7684\u5206\u5e03\u3002",
-    # 原文：infit、outfit
-    "infit\u3001outfit",
-    # 原文：題目和模式合不合，期望值是 1。大於 1.4：作答比模式預期的亂（題意不清楚、測到別的東西）；
-    paste0("\u984c\u76ee\u548c\u6a21\u5f0f\u5408\u4e0d\u5408\uff0c\u671f\u671b\u503c\u662f 1\u3002\u5927\u65bc 1.4\uff1a\u4f5c\u7b54\u6bd4\u6a21\u5f0f\u9810\u671f\u7684\u4e82\uff08\u984c\u610f\u4e0d\u6e05\u695a\u3001\u6e2c\u5230\u5225\u7684\u6771\u897f\uff09\uff1b",
-           # 原文：小於 0.6：作答比預期的整齊（和別的題太像）。
-           "\u5c0f\u65bc 0.6\uff1a\u4f5c\u7b54\u6bd4\u9810\u671f\u7684\u6574\u9f4a\uff08\u548c\u5225\u7684\u984c\u592a\u50cf\uff09\u3002"),
-    # 原文：n（適配表）
-    "n\uff08\u9069\u914d\u8868\uff09",
-    # 原文：用來算適配的列數：滿分和零分的列不提供資訊，所以不算進去。
-    "\u7528\u4f86\u7b97\u9069\u914d\u7684\u5217\u6578\uff1a\u6eff\u5206\u548c\u96f6\u5206\u7684\u5217\u4e0d\u63d0\u4f9b\u8cc7\u8a0a\uff0c\u6240\u4ee5\u4e0d\u7b97\u9032\u53bb\u3002",
-    # 原文：pvalue（適配表）
-    "pvalue\uff08\u9069\u914d\u8868\uff09",
-    # 原文：這題的平均得分 ÷ 滿分，越大越容易。
-    "\u9019\u984c\u7684\u5e73\u5747\u5f97\u5206 \u00f7 \u6eff\u5206\uff0c\u8d8a\u5927\u8d8a\u5bb9\u6613\u3002",
-    "rir",
-    # 原文：這題和其他題總分的相關（item–rest），太低（例如 < .2）表示這題和其他題測的可能不一樣。
-    "\u9019\u984c\u548c\u5176\u4ed6\u984c\u7e3d\u5206\u7684\u76f8\u95dc\uff08item\u2013rest\uff09\uff0c\u592a\u4f4e\uff08\u4f8b\u5982 < .2\uff09\u8868\u793a\u9019\u984c\u548c\u5176\u4ed6\u984c\u6e2c\u7684\u53ef\u80fd\u4e0d\u4e00\u6a23\u3002",
-    # 原文：共同題
-    "\u5171\u540c\u984c",
-    # 原文：每個波次都有的題。共同題把各波次接在同一把尺上，建議至少 3 題。
-    "\u6bcf\u500b\u6ce2\u6b21\u90fd\u6709\u7684\u984c\u3002\u5171\u540c\u984c\u628a\u5404\u6ce2\u6b21\u63a5\u5728\u540c\u4e00\u628a\u5c3a\u4e0a\uff0c\u5efa\u8b70\u81f3\u5c11 3 \u984c\u3002"
+    ~term, ~meaning, ~formula,
+    # 原文：部分計分模式（partial credit model, PCM; Masters, 1982）
+    "\u90e8\u5206\u8a08\u5206\u6a21\u5f0f\uff08partial credit model, PCM; Masters, 1982\uff09",
+    # 原文：\\(\\theta_j\\) 是受試者 \\(j\\) 的能力，\\(\\beta_{ik}\\) 是題目 \\(i\\) 第 \\(k\\) 步
+    paste0("\\(\\theta_j\\) \u662f\u53d7\u8a66\u8005 \\(j\\) \u7684\u80fd\u529b\uff0c\\(\\beta_{ik}\\) \u662f\u984c\u76ee \\(i\\) \u7b2c \\(k\\) \u6b65",
+           # 原文：（從 \\(k-1\\) 分進到 \\(k\\) 分）的難度。能力高於這一步的難度，得 \\(k\\) 分的機會就比停在 
+           "\uff08\u5f9e \\(k-1\\) \u5206\u9032\u5230 \\(k\\) \u5206\uff09\u7684\u96e3\u5ea6\u3002\u80fd\u529b\u9ad8\u65bc\u9019\u4e00\u6b65\u7684\u96e3\u5ea6\uff0c\u5f97 \\(k\\) \u5206\u7684\u6a5f\u6703\u5c31\u6bd4\u505c\u5728 ",
+           # 原文：\\(k-1\\) 分大。\\(m_i\\) 是題目 \\(i\\) 的最高分。只有 0、1 分的題就是 Rasch 模式（Rasch model）。
+           "\\(k-1\\) \u5206\u5927\u3002\\(m_i\\) \u662f\u984c\u76ee \\(i\\) \u7684\u6700\u9ad8\u5206\u3002\u53ea\u6709 0\u30011 \u5206\u7684\u984c\u5c31\u662f Rasch \u6a21\u5f0f\uff08Rasch model\uff09\u3002",
+           # 原文：公式的意思就是：能力減難度越大，往上一分的勝算越大。
+           "\u516c\u5f0f\u7684\u610f\u601d\u5c31\u662f\uff1a\u80fd\u529b\u6e1b\u96e3\u5ea6\u8d8a\u5927\uff0c\u5f80\u4e0a\u4e00\u5206\u7684\u52dd\u7b97\u8d8a\u5927\u3002"),
+    "\\ln\\frac{P(X_{ij} = k \\mid \\theta_j)}{P(X_{ij} = k - 1 \\mid \\theta_j)} = \\theta_j - \\beta_{ik},\\quad k = 1, \\ldots, m_i",
+    # 原文：對數勝算（log odds, logit; Wright & Masters, 1982）
+    "\u5c0d\u6578\u52dd\u7b97\uff08log odds, logit; Wright & Masters, 1982\uff09",
+    # 原文：能力值和題目難度共用的單位。能力比一步的難度高 1 logit，得較高分的勝算約是 2.7 倍（\\(e \\approx 2.718\\)）。
+    paste0("\u80fd\u529b\u503c\u548c\u984c\u76ee\u96e3\u5ea6\u5171\u7528\u7684\u55ae\u4f4d\u3002\u80fd\u529b\u6bd4\u4e00\u6b65\u7684\u96e3\u5ea6\u9ad8 1 logit\uff0c\u5f97\u8f03\u9ad8\u5206\u7684\u52dd\u7b97\u7d04\u662f 2.7 \u500d\uff08\\(e \\approx 2.718\\)\uff09\u3002",
+           # 原文：0 是全部題目步驟難度的平均，看的是差距。
+           "0 \u662f\u5168\u90e8\u984c\u76ee\u6b65\u9a5f\u96e3\u5ea6\u7684\u5e73\u5747\uff0c\u770b\u7684\u662f\u5dee\u8ddd\u3002"),
+    "\\text{logit}(p) = \\ln\\frac{p}{1 - p}",
+    # 原文：步驟難度（step difficulty; Masters, 1982）
+    "\u6b65\u9a5f\u96e3\u5ea6\uff08step difficulty; Masters, 1982\uff09",
+    # 原文：PCM 的 \\(\\beta_{ik}\\)，表裡的 difficulty 欄；item_score 欄是第幾步 \\(k\\)。
+    paste0("PCM \u7684 \\(\\beta_{ik}\\)\uff0c\u8868\u88e1\u7684 difficulty \u6b04\uff1bitem_score \u6b04\u662f\u7b2c\u5e7e\u6b65 \\(k\\)\u3002",
+           # 原文：能力等於它時，得 \\(k\\) 分和 \\(k-1\\) 分的機會一樣。報告題目參數時寫這個。
+           "\u80fd\u529b\u7b49\u65bc\u5b83\u6642\uff0c\u5f97 \\(k\\) \u5206\u548c \\(k-1\\) \u5206\u7684\u6a5f\u6703\u4e00\u6a23\u3002\u5831\u544a\u984c\u76ee\u53c3\u6578\u6642\u5beb\u9019\u500b\u3002"),
+    NA,
+    # 原文：Thurstone 門檻（Thurstonian threshold; Wright & Masters, 1982）
+    "Thurstone \u9580\u6abb\uff08Thurstonian threshold; Wright & Masters, 1982\uff09",
+    # 原文：表裡的 threshold 欄：能力到這裡時，一半的人得 \\(k\\) 分以上。用來解釋題目，比步驟難度直觀；
+    paste0("\u8868\u88e1\u7684 threshold \u6b04\uff1a\u80fd\u529b\u5230\u9019\u88e1\u6642\uff0c\u4e00\u534a\u7684\u4eba\u5f97 \\(k\\) \u5206\u4ee5\u4e0a\u3002\u7528\u4f86\u89e3\u91cb\u984c\u76ee\uff0c\u6bd4\u6b65\u9a5f\u96e3\u5ea6\u76f4\u89c0\uff1b",
+           # 原文：它是題目的位置，不是判斷用的標準。
+           "\u5b83\u662f\u984c\u76ee\u7684\u4f4d\u7f6e\uff0c\u4e0d\u662f\u5224\u65b7\u7528\u7684\u6a19\u6e96\u3002"),
+    NA,
+    # 原文：條件最大概似法（conditional maximum likelihood, CML; Andersen, 1970）
+    "\u689d\u4ef6\u6700\u5927\u6982\u4f3c\u6cd5\uff08conditional maximum likelihood, CML; Andersen, 1970\uff09",
+    # 原文：PCM 裡，作答同一組題、總分相同的人，能力值一定相同：能力的資訊全在總分裡
+    paste0("PCM \u88e1\uff0c\u4f5c\u7b54\u540c\u4e00\u7d44\u984c\u3001\u7e3d\u5206\u76f8\u540c\u7684\u4eba\uff0c\u80fd\u529b\u503c\u4e00\u5b9a\u76f8\u540c\uff1a\u80fd\u529b\u7684\u8cc7\u8a0a\u5168\u5728\u7e3d\u5206\u88e1",
+           # 原文：（總分是充分統計量，sufficient statistic）。所以估計題目難度時只看總分，不必假設能力的分布。
+           "\uff08\u7e3d\u5206\u662f\u5145\u5206\u7d71\u8a08\u91cf\uff0csufficient statistic\uff09\u3002\u6240\u4ee5\u4f30\u8a08\u984c\u76ee\u96e3\u5ea6\u6642\u53ea\u770b\u7e3d\u5206\uff0c\u4e0d\u5fc5\u5047\u8a2d\u80fd\u529b\u7684\u5206\u5e03\u3002"),
+    NA,
+    # 原文：加權概似估計式（weighted likelihood estimator, WLE; Warm, 1989）
+    "\u52a0\u6b0a\u6982\u4f3c\u4f30\u8a08\u5f0f\uff08weighted likelihood estimator, WLE; Warm, 1989\uff09",
+    # 原文：每個人每一波的能力值（ability），0 分和滿分也有有限的值。每個值附有標準誤
+    paste0("\u6bcf\u500b\u4eba\u6bcf\u4e00\u6ce2\u7684\u80fd\u529b\u503c\uff08ability\uff09\uff0c0 \u5206\u548c\u6eff\u5206\u4e5f\u6709\u6709\u9650\u7684\u503c\u3002\u6bcf\u500b\u503c\u9644\u6709\u6a19\u6e96\u8aa4",
+           # 原文：（standard error, SE），表裡叫 ability_se。WLE 是真分數加上平均為 0 的誤差 \\(e_j\\)。
+           "\uff08standard error, SE\uff09\uff0c\u8868\u88e1\u53eb ability_se\u3002WLE \u662f\u771f\u5206\u6578\u52a0\u4e0a\u5e73\u5747\u70ba 0 \u7684\u8aa4\u5dee \\(e_j\\)\u3002"),
+    "\\hat{\\theta}_j^{WLE} = \\theta_j + e_j",
+    # 原文：信度（reliability; Wright & Masters, 1982）
+    "\u4fe1\u5ea6\uff08reliability; Wright & Masters, 1982\uff09",
+    # 原文：每一波能力值的變異數裡，真分數占多少，在 waves 表的 reliability 欄。
+    paste0("\u6bcf\u4e00\u6ce2\u80fd\u529b\u503c\u7684\u8b8a\u7570\u6578\u88e1\uff0c\u771f\u5206\u6578\u5360\u591a\u5c11\uff0c\u5728 waves \u8868\u7684 reliability \u6b04\u3002",
+           # 原文：題目少、滿分或 0 分的人多（n_extreme 欄）時信度低。
+           "\u984c\u76ee\u5c11\u3001\u6eff\u5206\u6216 0 \u5206\u7684\u4eba\u591a\uff08n_extreme \u6b04\uff09\u6642\u4fe1\u5ea6\u4f4e\u3002"),
+    "\\rho = 1 - \\frac{\\frac{1}{N}\\sum_j SE_j^2}{\\mathrm{Var}(\\hat{\\theta}^{WLE})}",
+    # 原文：單指標信度校正（single-indicator reliability correction, SI; Savalei, 2019）
+    "\u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08single-indicator reliability correction, SI; Savalei, 2019\uff09",
+    # 原文：能力值含有誤差，當預測變項放進迴歸或結構方程模式（structural equation modeling, SEM）時，
+    paste0("\u80fd\u529b\u503c\u542b\u6709\u8aa4\u5dee\uff0c\u7576\u9810\u6e2c\u8b8a\u9805\u653e\u9032\u8ff4\u6b78\u6216\u7d50\u69cb\u65b9\u7a0b\u6a21\u5f0f\uff08structural equation modeling, SEM\uff09\u6642\uff0c",
+           # 原文：係數會被低估（Cole & Preacher, 2014）。SI 把每一波的能力值當作潛在變項的唯一指標，
+           "\u4fc2\u6578\u6703\u88ab\u4f4e\u4f30\uff08Cole & Preacher, 2014\uff09\u3002SI \u628a\u6bcf\u4e00\u6ce2\u7684\u80fd\u529b\u503c\u7576\u4f5c\u6f5b\u5728\u8b8a\u9805\u7684\u552f\u4e00\u6307\u6a19\uff0c",
+           # 原文：負荷固定為 1，誤差變異數固定為這一波 SE 平方的平均。程式見 growth.R 第 2 段。
+           "\u8ca0\u8377\u56fa\u5b9a\u70ba 1\uff0c\u8aa4\u5dee\u8b8a\u7570\u6578\u56fa\u5b9a\u70ba\u9019\u4e00\u6ce2 SE \u5e73\u65b9\u7684\u5e73\u5747\u3002\u7a0b\u5f0f\u898b growth.R \u7b2c 2 \u6bb5\u3002",
+           # 原文：信度低於 .5 的波次，校正後的結果不可靠（例如標準化係數大於 1）。
+           "\u4fe1\u5ea6\u4f4e\u65bc .5 \u7684\u6ce2\u6b21\uff0c\u6821\u6b63\u5f8c\u7684\u7d50\u679c\u4e0d\u53ef\u9760\uff08\u4f8b\u5982\u6a19\u6e96\u5316\u4fc2\u6578\u5927\u65bc 1\uff09\u3002"),
+    "(1 - \\rho)\\,\\mathrm{Var}(\\hat{\\theta}^{WLE}) \\approx \\frac{1}{N} \\sum_{j} SE_j^2",
+    # 原文：未加權與加權適配均方（outfit and infit mean square; Wright & Masters, 1982）
+    "\u672a\u52a0\u6b0a\u8207\u52a0\u6b0a\u9069\u914d\u5747\u65b9\uff08outfit and infit mean square; Wright & Masters, 1982\uff09",
+    # 原文：題目和模式合不合，期望值是 1。\\(E_{ij}\\) 是模式預期的得分，\\(W_{ij}\\) 是它的變異數。
+    paste0("\u984c\u76ee\u548c\u6a21\u5f0f\u5408\u4e0d\u5408\uff0c\u671f\u671b\u503c\u662f 1\u3002\\(E_{ij}\\) \u662f\u6a21\u5f0f\u9810\u671f\u7684\u5f97\u5206\uff0c\\(W_{ij}\\) \u662f\u5b83\u7684\u8b8a\u7570\u6578\u3002",
+           # 原文：outfit 是每個人標準化殘差平方的平均，離題目很遠的人一個意外作答就會拉高它；
+           "outfit \u662f\u6bcf\u500b\u4eba\u6a19\u6e96\u5316\u6b98\u5dee\u5e73\u65b9\u7684\u5e73\u5747\uff0c\u96e2\u984c\u76ee\u5f88\u9060\u7684\u4eba\u4e00\u500b\u610f\u5916\u4f5c\u7b54\u5c31\u6703\u62c9\u9ad8\u5b83\uff1b",
+           # 原文：infit 是殘差平方的總和除以 \\(W_{ij}\\) 的總和，能力接近題目難度的人影響最大。
+           "infit \u662f\u6b98\u5dee\u5e73\u65b9\u7684\u7e3d\u548c\u9664\u4ee5 \\(W_{ij}\\) \u7684\u7e3d\u548c\uff0c\u80fd\u529b\u63a5\u8fd1\u984c\u76ee\u96e3\u5ea6\u7684\u4eba\u5f71\u97ff\u6700\u5927\u3002",
+           # 原文：0.6–1.4 是量表題適配的範圍（Wright & Linacre, 1994）。
+           "0.6\u20131.4 \u662f\u91cf\u8868\u984c\u9069\u914d\u7684\u7bc4\u570d\uff08Wright & Linacre, 1994\uff09\u3002"),
+    paste0("\\text{outfit}_i = \\frac{1}{N} \\sum_j \\frac{(X_{ij} - E_{ij})^2}{W_{ij}}, \\qquad ",
+           "\\text{infit}_i = \\frac{\\sum_j (X_{ij} - E_{ij})^2}{\\sum_j W_{ij}}"),
+    # 原文：共同題與同時校準（common items, concurrent calibration; Kolen & Brennan, 2014）
+    "\u5171\u540c\u984c\u8207\u540c\u6642\u6821\u6e96\uff08common items, concurrent calibration; Kolen & Brennan, 2014\uff09",
+    # 原文：每一波都有的題是共同題。各波的作答放在一起同時校準，共同題把各波次接在同一把量尺上，建議至少 3 題。
+    "\u6bcf\u4e00\u6ce2\u90fd\u6709\u7684\u984c\u662f\u5171\u540c\u984c\u3002\u5404\u6ce2\u7684\u4f5c\u7b54\u653e\u5728\u4e00\u8d77\u540c\u6642\u6821\u6e96\uff0c\u5171\u540c\u984c\u628a\u5404\u6ce2\u6b21\u63a5\u5728\u540c\u4e00\u628a\u91cf\u5c3a\u4e0a\uff0c\u5efa\u8b70\u81f3\u5c11 3 \u984c\u3002",
+    NA,
+    # 原文：差異試題功能（differential item functioning, DIF; Holland & Thayer, 1986）
+    "\u5dee\u7570\u8a66\u984c\u529f\u80fd\uff08differential item functioning, DIF; Holland & Thayer, 1986\uff09",
+    # 原文：同一題對能力相同的兩群人難度不同。本頁的「跨波穩定性」就是看共同題在兩個波次之間有沒有 DIF：
+    paste0("\u540c\u4e00\u984c\u5c0d\u80fd\u529b\u76f8\u540c\u7684\u5169\u7fa4\u4eba\u96e3\u5ea6\u4e0d\u540c\u3002\u672c\u9801\u7684\u300c\u8de8\u6ce2\u7a69\u5b9a\u6027\u300d\u5c31\u662f\u770b\u5171\u540c\u984c\u5728\u5169\u500b\u6ce2\u6b21\u4e4b\u9593\u6709\u6c92\u6709 DIF\uff1a",
+           # 原文：每一波各自用 CML 估計，比較兩波 \\(a\\)、\\(b\\) 同一步的難度差 \\(d\\)，
+           "\u6bcf\u4e00\u6ce2\u5404\u81ea\u7528 CML \u4f30\u8a08\uff0c\u6bd4\u8f03\u5169\u6ce2 \\(a\\)\u3001\\(b\\) \u540c\u4e00\u6b65\u7684\u96e3\u5ea6\u5dee \\(d\\)\uff0c",
+           # 原文：用 Wald z 檢定（Wald z test）：差異除以它的標準誤，像 t 檢定。標「注意」就是跨波不穩定。
+           "\u7528 Wald z \u6aa2\u5b9a\uff08Wald z test\uff09\uff1a\u5dee\u7570\u9664\u4ee5\u5b83\u7684\u6a19\u6e96\u8aa4\uff0c\u50cf t \u6aa2\u5b9a\u3002\u6a19\u300c\u6ce8\u610f\u300d\u5c31\u662f\u8de8\u6ce2\u4e0d\u7a69\u5b9a\u3002"),
+    paste0("d = \\hat{\\beta}_{ik}^{(b)} - \\hat{\\beta}_{ik}^{(a)}, \\qquad ",
+           "z = \\frac{d}{\\sqrt{SE_a^2 + SE_b^2}}"),
+    # 原文：ETS 的 A 級（category A; Zwick, 2012）
+    "ETS \u7684 A \u7d1a\uff08category A; Zwick, 2012\uff09",
+    # 原文：美國教育測驗服務中心（Educational Testing Service, ETS）把 DIF 分成 A（可以忽略）、
+    paste0("\u7f8e\u570b\u6559\u80b2\u6e2c\u9a57\u670d\u52d9\u4e2d\u5fc3\uff08Educational Testing Service, ETS\uff09\u628a DIF \u5206\u6210 A\uff08\u53ef\u4ee5\u5ffd\u7565\uff09\u3001",
+           # 原文：B（中等）、C（大）三級，差異不顯著、或小於 1.0 delta 是 A 級。
+           "B\uff08\u4e2d\u7b49\uff09\u3001C\uff08\u5927\uff09\u4e09\u7d1a\uff0c\u5dee\u7570\u4e0d\u986f\u8457\u3001\u6216\u5c0f\u65bc 1.0 delta \u662f A \u7d1a\u3002",
+           # 原文：delta 來自 Mantel–Haenszel 方法（Mantel–Haenszel procedure, MH; Holland & Thayer, 1986）：
+           "delta \u4f86\u81ea Mantel\u2013Haenszel \u65b9\u6cd5\uff08Mantel\u2013Haenszel procedure, MH; Holland & Thayer, 1986\uff09\uff1a",
+           # 原文：\\(\\alpha_{MH}\\) 是兩群人得分勝算的比，取對數後單位就是 logit，乘上 −2.35 換成 delta，
+           "\\(\\alpha_{MH}\\) \u662f\u5169\u7fa4\u4eba\u5f97\u5206\u52dd\u7b97\u7684\u6bd4\uff0c\u53d6\u5c0d\u6578\u5f8c\u55ae\u4f4d\u5c31\u662f logit\uff0c\u4e58\u4e0a \u22122.35 \u63db\u6210 delta\uff0c",
+           # 原文：負號只決定方向。所以 1.0 delta 等於 0.43 logit，本頁標「注意」的就是不屬於 A 級的題。
+           "\u8ca0\u865f\u53ea\u6c7a\u5b9a\u65b9\u5411\u3002\u6240\u4ee5 1.0 delta \u7b49\u65bc 0.43 logit\uff0c\u672c\u9801\u6a19\u300c\u6ce8\u610f\u300d\u7684\u5c31\u662f\u4e0d\u5c6c\u65bc A \u7d1a\u7684\u984c\u3002"),
+    # 原文：\\Delta = -2.35 \\ln \\alpha_{MH}, \\qquad |d| \\ge \\frac{1.0}{2.35} = 0.43 \\text{ 而且 } |z| \\ge 1.96
+    "\\Delta = -2.35 \\ln \\alpha_{MH}, \\qquad |d| \\ge \\frac{1.0}{2.35} = 0.43 \\text{ \u800c\u4e14 } |z| \\ge 1.96",
+    # 原文：概似比檢定（likelihood-ratio test, LR; Andersen, 1973）
+    "\u6982\u4f3c\u6bd4\u6aa2\u5b9a\uff08likelihood-ratio test, LR; Andersen, 1973\uff09",
+    # 原文：全部的題在各波次的難度是否都一樣的整體檢定。樣本大時很小的差異也會顯著，所以只當參考。
+    "\u5168\u90e8\u7684\u984c\u5728\u5404\u6ce2\u6b21\u7684\u96e3\u5ea6\u662f\u5426\u90fd\u4e00\u6a23\u7684\u6574\u9ad4\u6aa2\u5b9a\u3002\u6a23\u672c\u5927\u6642\u5f88\u5c0f\u7684\u5dee\u7570\u4e5f\u6703\u986f\u8457\uff0c\u6240\u4ee5\u53ea\u7576\u53c3\u8003\u3002",
+    NA,
+    # 原文：計分的起點（score origin）
+    "\u8a08\u5206\u7684\u8d77\u9ede\uff08score origin\uff09",
+    # 原文：1–4 計分或 0–3 計分的結果完全一樣：PCM 只看相鄰兩個分數之間的步驟（Masters, 1982）。
+    paste0("1\u20134 \u8a08\u5206\u6216 0\u20133 \u8a08\u5206\u7684\u7d50\u679c\u5b8c\u5168\u4e00\u6a23\uff1aPCM \u53ea\u770b\u76f8\u9130\u5169\u500b\u5206\u6578\u4e4b\u9593\u7684\u6b65\u9a5f\uff08Masters, 1982\uff09\u3002",
+           # 原文：全部的題要從同一個分數開始，反向題先反向計分。
+           "\u5168\u90e8\u7684\u984c\u8981\u5f9e\u540c\u4e00\u500b\u5206\u6578\u958b\u59cb\uff0c\u53cd\u5411\u984c\u5148\u53cd\u5411\u8a08\u5206\u3002"),
+    NA,
+    # 原文：遺漏（missing data; Rubin, 1976）
+    "\u907a\u6f0f\uff08missing data; Rubin, 1976\uff09",
+    # 原文：空白不是 0 分。能力值只用受試者 \\(j\\) 有作答的題 \\(A_j\\) 估計，作答的題少時 SE 比較大。
+    paste0("\u7a7a\u767d\u4e0d\u662f 0 \u5206\u3002\u80fd\u529b\u503c\u53ea\u7528\u53d7\u8a66\u8005 \\(j\\) \u6709\u4f5c\u7b54\u7684\u984c \\(A_j\\) \u4f30\u8a08\uff0c\u4f5c\u7b54\u7684\u984c\u5c11\u6642 SE \u6bd4\u8f03\u5927\u3002",
+           # 原文：某一波沒有施測的題是設計造成的遺漏（missing by design）；跳過沒填的題則假設
+           "\u67d0\u4e00\u6ce2\u6c92\u6709\u65bd\u6e2c\u7684\u984c\u662f\u8a2d\u8a08\u9020\u6210\u7684\u907a\u6f0f\uff08missing by design\uff09\uff1b\u8df3\u904e\u6c92\u586b\u7684\u984c\u5247\u5047\u8a2d",
+           # 原文：沒作答和能力無關（missing at random, MAR）。問卷規定「沒填就是 0 分」時，先改成 0 再上傳。
+           "\u6c92\u4f5c\u7b54\u548c\u80fd\u529b\u7121\u95dc\uff08missing at random, MAR\uff09\u3002\u554f\u5377\u898f\u5b9a\u300c\u6c92\u586b\u5c31\u662f 0 \u5206\u300d\u6642\uff0c\u5148\u6539\u6210 0 \u518d\u4e0a\u50b3\u3002"),
+    "L(\\theta_j) = \\prod_{i \\in A_j} P(X_{ij} \\mid \\theta_j)",
+    # 原文：n、pvalue、rir（item p-value, item–rest correlation; Crocker & Algina, 1986）
+    "n\u3001pvalue\u3001rir\uff08item p-value, item\u2013rest correlation; Crocker & Algina, 1986\uff09",
+    # 原文：n：算適配的列數（滿分和 0 分的列不算）。pvalue：平均得分 ÷ 滿分（item p-value）。
+    paste0("n\uff1a\u7b97\u9069\u914d\u7684\u5217\u6578\uff08\u6eff\u5206\u548c 0 \u5206\u7684\u5217\u4e0d\u7b97\uff09\u3002pvalue\uff1a\u5e73\u5747\u5f97\u5206 \u00f7 \u6eff\u5206\uff08item p-value\uff09\u3002",
+           # 原文：rir：這題和其他題總分的相關（item–rest correlation），太低（< .2）值得看一下。
+           "rir\uff1a\u9019\u984c\u548c\u5176\u4ed6\u984c\u7e3d\u5206\u7684\u76f8\u95dc\uff08item\u2013rest correlation\uff09\uff0c\u592a\u4f4e\uff08< .2\uff09\u503c\u5f97\u770b\u4e00\u4e0b\u3002"),
+    NA
   )
 }
 
@@ -867,139 +1014,299 @@ kitsui_simple_design_groups <- function(prep) {
 }
 
 #' 可以貼進論文的方法描述（中文與英文）
+#'
+#' 照 mentor-writing 的寫作準則：淺語、短鏈、零基（術語第一次出現時說明）、倒三角；
+#' 方法段落一段一個重點：模式與設計、估計、適配、跨波穩定性、計分。
+#' @return list：zh、en（各是段落的字串向量）、refs（用到的文獻）
 #' @noRd
 kitsui_simple_method <- function(res) {
   prep <- res$prep
-  n_rows <- nrow(prep$X)
-  n_people <- length(unique(prep$persons$id))
   st <- res$stability
-  ver <- as.character(utils::packageVersion("kits"))
-  ver_ui <- kitsui_version()
-  groups <- kitsui_simple_design_groups(prep)
-  misfit <- res$fit$item_id[res$fit$flag != "ok"]
-  has_split <- length(prep$split) > 0
+  multi <- prep$has_wave && length(prep$waves) > 1
   # 原文：、
   zh_list <- \(x) paste(x, collapse = "\u3001")
-  en_list <- \(x) paste(x, collapse = ", ")
+  # 中文的題名（常是一整句）加「」，和句子分開
+  # 原文：「 | 」
+  q <- \(x) ifelse(grepl("\\p{Han}", x, perl = TRUE), paste0("\u300c", x, "\u300d"), x)
+  zh_items <- \(x) zh_list(q(x))
+  en_list <- \(x) if (length(x) < 3) paste(x, collapse = " and ") else
+    paste0(paste(utils::head(x, -1), collapse = ", "), ", and ", utils::tail(x, 1))
+  num <- kitDesign::kit_num
+  words <- \(w) \(n) ifelse(n >= 1 & n <= 10, w[pmin(pmax(n, 1), 10)], paste0(" ", n, " "))
+  # 原文：一 | 兩 | 三 | 四 | 五 | 六 | 七 | 八 | 九 | 十
+  zh_n <- words(c("\u4e00", "\u5169", "\u4e09", "\u56db", "\u4e94", "\u516d", "\u4e03", "\u516b", "\u4e5d", "\u5341"))
+  en_n <- \(n) trimws(words(c("one", "two", "three", "four", "five", "six", "seven", "eight",
+                              "nine", "ten"))(n))
+  ver <- as.character(utils::packageVersion("kits"))
+  ver_ui <- kitsui_version()
+  n_items <- ncol(prep$X)
+  n_people <- num(length(unique(prep$persons$id)))
+  n_rows <- num(nrow(prep$X))
 
-  design_zh <- if (prep$has_wave && length(prep$waves) > 1) paste0(
-    # 原文：%s 作答 %s（%d 題）
-    paste(sprintf("%s \u4f5c\u7b54 %s\uff08%d \u984c\uff09", purrr::map_chr(groups$waves, zh_list),
-                  # 原文：、 | ，
-                  gsub(", ", "\u3001", groups$items), groups$n_items), collapse = "\uff0c"),
-    # 原文：；共同題 %d 題（%s）。
-    sprintf("\uff1b\u5171\u540c\u984c %d \u984c\uff08%s\uff09\u3002", length(prep$common), zh_list(prep$common))
-  ) else ""
-  design_en <- if (prep$has_wave && length(prep$waves) > 1) {
-    given <- paste(sprintf("in %s, %s (%d items) were given", purrr::map_chr(groups$waves, en_list),
-                           groups$items, groups$n_items), collapse = "; ")
-    paste0(" ", toupper(substr(given, 1, 1)), substring(given, 2),
-           sprintf("; %d items were common to all waves (%s).", length(prep$common),
-                   en_list(prep$common)))
-  } else ""
-  data_zh <- paste0(
-    # 原文：代表遺漏的代碼（%s）視為缺失。
-    if (prep$n_coded > 0) sprintf("\u4ee3\u8868\u907a\u6f0f\u7684\u4ee3\u78bc\uff08%s\uff09\u8996\u70ba\u7f3a\u5931\u3002", zh_list(prep$codes)),
-    # 原文：計算時各題分數減 %d，使最低分為 0。
-    if (prep$shift > 0) sprintf("\u8a08\u7b97\u6642\u5404\u984c\u5206\u6578\u6e1b %d\uff0c\u4f7f\u6700\u4f4e\u5206\u70ba 0\u3002", prep$shift),
-    # 原文：%s 因分數類別有缺口（%s）未納入分析。
-    if (nrow(prep$dropped) > 0) sprintf("%s \u56e0\u5206\u6578\u985e\u5225\u6709\u7f3a\u53e3\uff08%s\uff09\u672a\u7d0d\u5165\u5206\u6790\u3002",
-                                        zh_list(prep$dropped$item_id),
-                                        # 原文：；
-                                        paste(prep$dropped$reason, collapse = "\uff1b"))
+  # 1 模式與設計
+  groups <- kitsui_simple_design_groups(prep)
+  design_zh <- if (multi) c(
+    # 原文：%s 作答 %s %s題
+    paste0(paste(sprintf("%s \u4f5c\u7b54 %s %s\u984c", purrr::map_chr(groups$waves, zh_list),
+                         purrr::map_chr(strsplit(groups$items, ", ", fixed = TRUE), zh_items),
+                         # 原文：，
+                         zh_n(groups$n_items)), collapse = "\uff0c"),
+           # 原文：，其中 %s %s個波次都有，是共同題。
+           sprintf("\uff0c\u5176\u4e2d %s %s\u500b\u6ce2\u6b21\u90fd\u6709\uff0c\u662f\u5171\u540c\u984c\u3002", zh_items(prep$common),
+                   zh_n(length(prep$waves)))),
+    # 原文：某一波沒有施測的題當作設計造成的遺漏，共同題把各波次接在同一把量尺上（Kolen & Brennan, 2014）。
+    "\u67d0\u4e00\u6ce2\u6c92\u6709\u65bd\u6e2c\u7684\u984c\u7576\u4f5c\u8a2d\u8a08\u9020\u6210\u7684\u907a\u6f0f\uff0c\u5171\u540c\u984c\u628a\u5404\u6ce2\u6b21\u63a5\u5728\u540c\u4e00\u628a\u91cf\u5c3a\u4e0a\uff08Kolen & Brennan, 2014\uff09\u3002"
   )
-  data_en <- paste0(
-    if (prep$n_coded > 0) sprintf(" Missing-value codes (%s) were treated as missing.",
+  design_en <- if (multi) c(
+    paste0(paste(sprintf("in %s, persons answered %s (%s items)",
+                         purrr::map_chr(groups$waves, en_list),
+                         purrr::map_chr(strsplit(groups$items, ", "), en_list),
+                         en_n(groups$n_items)), collapse = ", and "), ".") |>
+      (\(x) paste0(toupper(substr(x, 1, 1)), substring(x, 2)))(),
+    sprintf(paste0("Items %s were given in all %s waves and served as common items. ",
+                   "Items not given in a wave were treated as missing by design, and the common ",
+                   "items put all waves on one scale (Kolen & Brennan, 2014)."),
+            en_list(prep$common), en_n(length(prep$waves)))
+  )
+  data_zh <- c(
+    # 原文：沒有作答的格子不當作 0 分，每個人的能力值只用他有作答的題估計，這假設沒作答和能力無關（missing at random, MAR; Rubin, 1976）。
+    "\u6c92\u6709\u4f5c\u7b54\u7684\u683c\u5b50\u4e0d\u7576\u4f5c 0 \u5206\uff0c\u6bcf\u500b\u4eba\u7684\u80fd\u529b\u503c\u53ea\u7528\u4ed6\u6709\u4f5c\u7b54\u7684\u984c\u4f30\u8a08\uff0c\u9019\u5047\u8a2d\u6c92\u4f5c\u7b54\u548c\u80fd\u529b\u7121\u95dc\uff08missing at random, MAR; Rubin, 1976\uff09\u3002",
+    # 原文：代表遺漏的代碼（%s）當作沒有作答。
+    if (prep$n_coded > 0) sprintf("\u4ee3\u8868\u907a\u6f0f\u7684\u4ee3\u78bc\uff08%s\uff09\u7576\u4f5c\u6c92\u6709\u4f5c\u7b54\u3002", zh_list(prep$codes)),
+    # 原文：%s 有分數類別沒有人得到，沒有放進分析。
+    if (nrow(prep$dropped) > 0) sprintf("%s \u6709\u5206\u6578\u985e\u5225\u6c92\u6709\u4eba\u5f97\u5230\uff0c\u6c92\u6709\u653e\u9032\u5206\u6790\u3002",
+                                        zh_items(prep$dropped$item_id))
+  )
+  data_en <- c(
+    "Unanswered items were not scored as 0, and each ability was estimated from the items the person answered, which assumes that not answering was unrelated to ability (missing at random, MAR; Rubin, 1976).",
+    if (prep$n_coded > 0) sprintf("The missing-value codes (%s) were treated as missing.",
                                   en_list(prep$codes)),
-    if (prep$shift > 0) sprintf(" All scores were lowered by %d so that the lowest score was 0.",
-                                prep$shift),
-    if (nrow(prep$dropped) > 0) sprintf(paste0(
-      " %s %s left out because a score category was not observed."
-    ), en_list(prep$dropped$item_id), if (nrow(prep$dropped) == 1) "was" else "were")
+    if (nrow(prep$dropped) > 0) sprintf("Item(s) %s %s left out because no one had one of the scores.",
+                                        en_list(prep$dropped$item_id),
+                                        if (nrow(prep$dropped) == 1) "was" else "were")
   )
-  # 原文：所有題目均在此範圍內。
-  fit_zh <- if (length(misfit) == 0) "\u6240\u6709\u984c\u76ee\u5747\u5728\u6b64\u7bc4\u570d\u5167\u3002" else
-    # 原文：%s 超出此範圍。
-    sprintf("%s \u8d85\u51fa\u6b64\u7bc4\u570d\u3002", zh_list(misfit))
-  fit_en <- if (length(misfit) == 0) " All items were within this range." else
-    sprintf(" %s fell outside this range.", en_list(misfit))
-  split_zh <- if (has_split) paste0(purrr::imap_chr(prep$split, \(w, item) sprintf(
-    # 原文：%s 在 %s 與其他波次之間的差異達不穩定標準，因此其在 %s 的作答視為另一題（%s）分開估計，不作為該波次的共同題（Kolen & Brennan, 2014）。
-    "%s \u5728 %s \u8207\u5176\u4ed6\u6ce2\u6b21\u4e4b\u9593\u7684\u5dee\u7570\u9054\u4e0d\u7a69\u5b9a\u6a19\u6e96\uff0c\u56e0\u6b64\u5176\u5728 %s \u7684\u4f5c\u7b54\u8996\u70ba\u53e6\u4e00\u984c\uff08%s\uff09\u5206\u958b\u4f30\u8a08\uff0c\u4e0d\u4f5c\u70ba\u8a72\u6ce2\u6b21\u7684\u5171\u540c\u984c\uff08Kolen & Brennan, 2014\uff09\u3002",
-    item, zh_list(w), zh_list(w), kitsui_simple_split_name(item, w)
-  )), collapse = "")
-  split_en <- if (has_split) paste0(purrr::imap_chr(prep$split, \(w, item) sprintf(paste0(
-    " %s was unstable between %s and the other waves, so its responses in %s were treated as ",
-    "a separate item (%s) and not used as a common item there (Kolen & Brennan, 2014)."
-  ), item, en_list(w), en_list(w), kitsui_simple_split_name(item, w))), collapse = "")
-  stab_zh <- if (is.null(st)) "" else paste0(
-    # 原文：共同題在各波次之間的穩定性以兩兩波次的步驟參數差異檢視，差異達 0.43 logit 且達 .05 
-    "\u5171\u540c\u984c\u5728\u5404\u6ce2\u6b21\u4e4b\u9593\u7684\u7a69\u5b9a\u6027\u4ee5\u5169\u5169\u6ce2\u6b21\u7684\u6b65\u9a5f\u53c3\u6578\u5dee\u7570\u6aa2\u8996\uff0c\u5dee\u7570\u9054 0.43 logit \u4e14\u9054 .05 ",
-    # 原文：顯著者視為不穩定（相當於 ETS 的 A 級界線；Zwick, 2012）。
-    "\u986f\u8457\u8005\u8996\u70ba\u4e0d\u7a69\u5b9a\uff08\u76f8\u7576\u65bc ETS \u7684 A \u7d1a\u754c\u7dda\uff1bZwick, 2012\uff09\u3002", split_zh,
-    # 原文：分開估計後， | 整體 Andersen (1973) 概似比檢定
-    if (has_split) "\u5206\u958b\u4f30\u8a08\u5f8c\uff0c", "\u6574\u9ad4 Andersen (1973) \u6982\u4f3c\u6bd4\u6aa2\u5b9a",
-    # 原文：為 LR = %.2f，df = %d，p %s；
-    sprintf("\u70ba LR = %.2f\uff0cdf = %d\uff0cp %s\uff1b", st$lr$LR, st$lr$df, kitsui_simple_p_text(st$lr$p)),
-    # 原文：所有共同題均未達不穩定標準。
-    if (length(st$flagged) == 0) "\u6240\u6709\u5171\u540c\u984c\u5747\u672a\u9054\u4e0d\u7a69\u5b9a\u6a19\u6e96\u3002" else
-      # 原文：%s 達不穩定標準。
-      sprintf("%s \u9054\u4e0d\u7a69\u5b9a\u6a19\u6e96\u3002", zh_list(st$flagged))
+  # 各題的計分範圍（照資料裡的原始分數）
+  top <- apply(prep$X, 2, max, na.rm = TRUE) + prep$shift
+  low <- prep$shift
+  top_txt <- if (length(unique(top)) == 1) as.character(top[1]) else
+    # 原文：%d–%d
+    sprintf("%d\u2013%d", min(top), max(top))
+  # 原文：各題的得分是 %d 到 %s 分%s。
+  score_zh <- sprintf("\u5404\u984c\u7684\u5f97\u5206\u662f %d \u5230 %s \u5206%s\u3002", low, top_txt,
+                      # 原文：，計算時都減 %d，從 0 分開始
+                      if (low > 0) sprintf("\uff0c\u8a08\u7b97\u6642\u90fd\u6e1b %d\uff0c\u5f9e 0 \u5206\u958b\u59cb", low) else "")
+  score_en <- sprintf("Item scores ranged from %d to %s%s.", low, top_txt,
+                      if (low > 0) sprintf(" and were lowered by %d to start at 0", low) else "")
+  # 原文：在%s個波次（%s）
+  where_zh <- if (prep$has_wave) sprintf("\u5728%s\u500b\u6ce2\u6b21\uff08%s\uff09", zh_n(length(prep$waves)),
+                                         zh_list(prep$waves)) else ""
+  where_en <- if (prep$has_wave) sprintf(" in %s waves (%s)", en_n(length(prep$waves)),
+                                         en_list(prep$waves)) else ""
+  p1_zh <- paste0(
+    # 原文：本研究用部分計分模式（partial credit model, PCM; Masters, 1982）同時校準 %d 題%s的參數。
+    sprintf("\u672c\u7814\u7a76\u7528\u90e8\u5206\u8a08\u5206\u6a21\u5f0f\uff08partial credit model, PCM; Masters, 1982\uff09\u540c\u6642\u6821\u6e96 %d \u984c%s\u7684\u53c3\u6578\u3002",
+            n_items, where_zh),
+    # 原文：資料有 %s 人、%s 列，一列是一個人%s的作答%s。
+    sprintf("\u8cc7\u6599\u6709 %s \u4eba\u3001%s \u5217\uff0c\u4e00\u5217\u662f\u4e00\u500b\u4eba%s\u7684\u4f5c\u7b54%s\u3002", n_people, n_rows,
+            # 原文：在一個波次
+            if (prep$has_wave) "\u5728\u4e00\u500b\u6ce2\u6b21" else "",
+            # 原文：（一個人最多 %d 列），同一個人在每一波各有一個能力值
+            if (prep$has_wave) sprintf("\uff08\u4e00\u500b\u4eba\u6700\u591a %d \u5217\uff09\uff0c\u540c\u4e00\u500b\u4eba\u5728\u6bcf\u4e00\u6ce2\u5404\u6709\u4e00\u500b\u80fd\u529b\u503c",
+                                       length(prep$waves)) else ""),
+    score_zh,
+    paste0(design_zh, collapse = ""), paste0(data_zh, collapse = ""),
+    # 原文：部分計分模式為每一題從 k − 1 分到 k 分的每一步估計一個難度，
+    "\u90e8\u5206\u8a08\u5206\u6a21\u5f0f\u70ba\u6bcf\u4e00\u984c\u5f9e k \u2212 1 \u5206\u5230 k \u5206\u7684\u6bcf\u4e00\u6b65\u4f30\u8a08\u4e00\u500b\u96e3\u5ea6\uff0c",
+    # 原文：題目難度和能力值的單位都是對數勝算（log odds, logit），0 是全部步驟難度的平均。
+    "\u984c\u76ee\u96e3\u5ea6\u548c\u80fd\u529b\u503c\u7684\u55ae\u4f4d\u90fd\u662f\u5c0d\u6578\u52dd\u7b97\uff08log odds, logit\uff09\uff0c0 \u662f\u5168\u90e8\u6b65\u9a5f\u96e3\u5ea6\u7684\u5e73\u5747\u3002"
   )
-  stab_en <- if (is.null(st)) "" else paste0(
-    " The stability of the common items across waves was examined with the differences of the ",
-    "step parameters between every two waves; a difference of at least 0.43 logits that was ",
-    "significant at .05 was taken as unstable (the ETS category A boundary; Zwick, 2012).",
-    split_en, if (has_split) " After this," else "",
-    sprintf(" Andersen's (1973) likelihood-ratio test gave LR = %.2f, df = %d, p %s; ",
-            st$lr$LR, st$lr$df, kitsui_simple_p_text(st$lr$p)),
-    if (length(st$flagged) == 0) "no common item met the instability criterion." else
-      sprintf("%s met the instability criterion.", en_list(st$flagged))
+  p1_en <- paste(c(
+    sprintf("We concurrently calibrated %s items%s with the partial credit model (PCM; Masters, 1982).",
+            en_n(n_items), where_en),
+    sprintf("The data had %s persons and %s rows, one row per person%s.", n_people, n_rows,
+            if (prep$has_wave) sprintf(" and wave (at most %s rows per person), so each person had one ability per wave",
+                                       en_n(length(prep$waves))) else ""),
+    score_en,
+    design_en, data_en,
+    # 原文：The PCM gives each step of an item, from a score of k − 1 to k, its own difficulty. 
+    paste0("The PCM gives each step of an item, from a score of k \u2212 1 to k, its own difficulty. ",
+           "Item difficulties and person abilities were in the same unit, the log odds (logit), with 0 at the mean of all step difficulties.")
+  ), collapse = " ")
+
+  # 2 估計與信度（1 − SE 平方的平均 ÷ 能力值的變異數）
+  rel <- range(res$waves$reliability, na.rm = TRUE)
+  rel_txt <- sub("^0", "", sprintf("%.2f", rel))
+  # 原文：能力值的信度（1 減去 SE 平方的平均除以能力值的變異數; Wright & Masters, 1982）
+  rel_def_zh <- "\u80fd\u529b\u503c\u7684\u4fe1\u5ea6\uff081 \u6e1b\u53bb SE \u5e73\u65b9\u7684\u5e73\u5747\u9664\u4ee5\u80fd\u529b\u503c\u7684\u8b8a\u7570\u6578; Wright & Masters, 1982\uff09"
+  rel_def_en <- "the reliability of the abilities (1 minus the mean squared SE divided by the variance of the abilities; Wright & Masters, 1982)"
+  low_w <- res$waves$wave[!is.na(res$waves$reliability) & res$waves$reliability < 0.5]
+  rel_zh <- paste0(
+    # 原文：各波次%s在 %s 到 %s 之間。
+    if (nrow(res$waves) > 1) sprintf("\u5404\u6ce2\u6b21%s\u5728 %s \u5230 %s \u4e4b\u9593\u3002", rel_def_zh, rel_txt[1], rel_txt[2]) else
+      # 原文：%s是 %s。
+      sprintf("%s\u662f %s\u3002", rel_def_zh, rel_txt[1]),
+    if (length(low_w) > 0 && any(nzchar(low_w))) sprintf(
+      # 原文：%s 的信度低於 .50，這%s的個人能力值誤差較大，解釋個人分數時要小心。
+      "%s \u7684\u4fe1\u5ea6\u4f4e\u65bc .50\uff0c\u9019%s\u7684\u500b\u4eba\u80fd\u529b\u503c\u8aa4\u5dee\u8f03\u5927\uff0c\u89e3\u91cb\u500b\u4eba\u5206\u6578\u6642\u8981\u5c0f\u5fc3\u3002",
+      # 原文：幾波 | 一波
+      zh_list(low_w), if (length(low_w) > 1) "\u5e7e\u6ce2" else "\u4e00\u6ce2")
   )
-  # 原文：%d 個波次（%s）
-  wave_zh <- if (prep$has_wave) sprintf("%d \u500b\u6ce2\u6b21\uff08%s\uff09", length(prep$waves),
-                                        # 原文：一次施測
-                                        zh_list(prep$waves)) else "\u4e00\u6b21\u65bd\u6e2c"
-  wave_en <- if (prep$has_wave) sprintf("%d waves (%s)", length(prep$waves),
-                                        en_list(prep$waves)) else "one occasion"
-  zh <- paste0(
-    # 原文：本研究以部分計分模式（Masters, 1982）同時校準 %d 題在 %s 的作答（%s 人，共 %s 列）。
-    sprintf("\u672c\u7814\u7a76\u4ee5\u90e8\u5206\u8a08\u5206\u6a21\u5f0f\uff08Masters, 1982\uff09\u540c\u6642\u6821\u6e96 %d \u984c\u5728 %s \u7684\u4f5c\u7b54\uff08%s \u4eba\uff0c\u5171 %s \u5217\uff09\u3002",
-            ncol(prep$X), wave_zh,
-            kitDesign::kit_num(n_people), kitDesign::kit_num(n_rows)),
-    design_zh,
-    # 原文：未施測的題目視為設計造成的缺失，以共同題將各波次置於同一量尺（Kolen & Brennan, 2014）。
-    "\u672a\u65bd\u6e2c\u7684\u984c\u76ee\u8996\u70ba\u8a2d\u8a08\u9020\u6210\u7684\u7f3a\u5931\uff0c\u4ee5\u5171\u540c\u984c\u5c07\u5404\u6ce2\u6b21\u7f6e\u65bc\u540c\u4e00\u91cf\u5c3a\uff08Kolen & Brennan, 2014\uff09\u3002",
-    data_zh,
-    # 原文：題目參數以條件最大概似法估計，能力值以加權最大概似法估計（Warm, 1989），
-    "\u984c\u76ee\u53c3\u6578\u4ee5\u689d\u4ef6\u6700\u5927\u6982\u4f3c\u6cd5\u4f30\u8a08\uff0c\u80fd\u529b\u503c\u4ee5\u52a0\u6b0a\u6700\u5927\u6982\u4f3c\u6cd5\u4f30\u8a08\uff08Warm, 1989\uff09\uff0c",
-    # 原文：使用 R 套件 kits %s（kitsUI %s 簡易模式）。
-    sprintf("\u4f7f\u7528 R \u5957\u4ef6 kits %s\uff08kitsUI %s \u7c21\u6613\u6a21\u5f0f\uff09\u3002", ver, ver_ui),
-    # 原文：題目適配以 infit 與 outfit 均方檢視，0.6–1.4 視為適配（Wright & Linacre, 1994）；
-    "\u984c\u76ee\u9069\u914d\u4ee5 infit \u8207 outfit \u5747\u65b9\u6aa2\u8996\uff0c0.6\u20131.4 \u8996\u70ba\u9069\u914d\uff08Wright & Linacre, 1994\uff09\uff1b", fit_zh,
-    stab_zh,
-    # 原文：計算能力值時不使用 %s，題目參數仍為全部題目同時校準的結果。
-    if (length(res$exclude) > 0) sprintf("\u8a08\u7b97\u80fd\u529b\u503c\u6642\u4e0d\u4f7f\u7528 %s\uff0c\u984c\u76ee\u53c3\u6578\u4ecd\u70ba\u5168\u90e8\u984c\u76ee\u540c\u6642\u6821\u6e96\u7684\u7d50\u679c\u3002",
-                                         zh_list(res$exclude))
+  rel_en <- paste0(
+    if (nrow(res$waves) > 1) sprintf("Across waves, %s ranged from %s to %s. ", rel_def_en, rel_txt[1], rel_txt[2]) else
+      sprintf("The %s was %s. ", sub("^the ", "", rel_def_en), rel_txt[1]),
+    if (length(low_w) > 0 && any(nzchar(low_w))) sprintf(
+      "Reliability was below .50 in %s, so individual abilities there have large errors. ", en_list(low_w))
   )
-  en <- paste0(
-    sprintf("The responses to %d items over %s (%s persons; %s rows) were calibrated ",
-            ncol(prep$X), wave_en,
-            kitDesign::kit_num(n_people), kitDesign::kit_num(n_rows)),
-    "concurrently with the partial credit model (Masters, 1982).", design_en,
-    " Items not administered in a wave were treated as missing by design, and the common items ",
-    "placed all waves on one scale (Kolen & Brennan, 2014).", data_en,
-    " Item parameters were estimated by conditional maximum likelihood and abilities by ",
-    sprintf("weighted likelihood (Warm, 1989), with the R package kits %s (kitsUI %s, ", ver, ver_ui),
-    "simple mode). Item fit was examined with infit and outfit mean squares, with 0.6 to 1.4 ",
-    "taken as acceptable (Wright & Linacre, 1994).", fit_en, stab_en,
-    if (length(res$exclude) > 0) sprintf(paste0(
-      " %s %s not used to compute the abilities; the item parameters remain those of ",
-      "the joint calibration of all items."
-    ), en_list(res$exclude), if (length(res$exclude) == 1) "was" else "were")
+  p2_zh <- paste0(
+    # 原文：題目參數用條件最大概似法（conditional maximum likelihood, CML; Andersen, 1970）估計，
+    "\u984c\u76ee\u53c3\u6578\u7528\u689d\u4ef6\u6700\u5927\u6982\u4f3c\u6cd5\uff08conditional maximum likelihood, CML; Andersen, 1970\uff09\u4f30\u8a08\uff0c",
+    # 原文：每個人%s的能力值用加權概似估計式（weighted likelihood estimator, WLE; Warm, 1989）估計。
+    sprintf("\u6bcf\u500b\u4eba%s\u7684\u80fd\u529b\u503c\u7528\u52a0\u6b0a\u6982\u4f3c\u4f30\u8a08\u5f0f\uff08weighted likelihood estimator, WLE; Warm, 1989\uff09\u4f30\u8a08\u3002",
+            # 原文：每一波
+            if (prep$has_wave) "\u6bcf\u4e00\u6ce2" else ""),
+    rel_zh,
+    # 原文：計算使用 kitsUI %s 的簡易模式（Tsai, 2026b），背後是 R 套件 kits %s（Tsai, 2026a）。
+    sprintf("\u8a08\u7b97\u4f7f\u7528 kitsUI %s \u7684\u7c21\u6613\u6a21\u5f0f\uff08Tsai, 2026b\uff09\uff0c\u80cc\u5f8c\u662f R \u5957\u4ef6 kits %s\uff08Tsai, 2026a\uff09\u3002", ver_ui, ver)
   )
-  keys <- c("masters", "kolen", "warm", "wright", if (!is.null(st)) c("andersen", "zwick"))
-  list(zh = zh, en = en, refs = unname(KITSUI_SIMPLE_REFS[sort(keys)]))
+  p2_en <- paste0(
+    "Item parameters were estimated by conditional maximum likelihood (CML; Andersen, 1970), and the ability of ",
+    sprintf("each person%s with the weighted likelihood estimator (WLE; Warm, 1989). ",
+            if (prep$has_wave) " in each wave" else ""),
+    rel_en,
+    sprintf("We used the simple mode of kitsUI %s (Tsai, 2026b), which runs the R package kits %s (Tsai, 2026a).",
+            ver_ui, ver)
+  )
+
+  # 3 適配
+  misfit <- res$fit$item_id[res$fit$flag != "ok"]
+  rng <- \(x) sprintf("%.2f", range(x, na.rm = TRUE))
+  infit <- rng(res$fit$infit)
+  outfit <- rng(res$fit$outfit)
+  p3_zh <- paste0(
+    # 原文：題目適配用未加權與加權適配均方（outfit and infit mean square; Wright & Masters, 1982）檢查，期望值是 1，0.6 到 1.4 是量表題適配的範圍（Wright & Linacre, 1994）。
+    "\u984c\u76ee\u9069\u914d\u7528\u672a\u52a0\u6b0a\u8207\u52a0\u6b0a\u9069\u914d\u5747\u65b9\uff08outfit and infit mean square; Wright & Masters, 1982\uff09\u6aa2\u67e5\uff0c\u671f\u671b\u503c\u662f 1\uff0c0.6 \u5230 1.4 \u662f\u91cf\u8868\u984c\u9069\u914d\u7684\u7bc4\u570d\uff08Wright & Linacre, 1994\uff09\u3002",
+    # 原文：infit 在 %s 到 %s 之間，outfit 在 %s 到 %s 之間，
+    sprintf("infit \u5728 %s \u5230 %s \u4e4b\u9593\uff0coutfit \u5728 %s \u5230 %s \u4e4b\u9593\uff0c", infit[1], infit[2], outfit[1], outfit[2]),
+    # 原文：%d 題都在適配範圍內。
+    if (length(misfit) == 0) sprintf("%d \u984c\u90fd\u5728\u9069\u914d\u7bc4\u570d\u5167\u3002", n_items) else
+      # 原文：%s 超出適配範圍。
+      sprintf("%s \u8d85\u51fa\u9069\u914d\u7bc4\u570d\u3002", zh_items(misfit))
+  )
+  p3_en <- paste0(
+    "Item fit was checked with the infit and outfit mean squares (Wright & Masters, 1982), which have an expected value ",
+    "of 1. Values from 0.6 to 1.4, the range for rating scale items, were taken as acceptable (Wright & Linacre, 1994). ",
+    sprintf("Infit ranged from %s to %s and outfit from %s to %s. ", infit[1], infit[2],
+            outfit[1], outfit[2]),
+    if (length(misfit) == 0) sprintf("All %s items were within this range.", en_n(n_items)) else
+      sprintf("%s fell outside this range.", en_list(misfit))
+  )
+
+  # 4 共同題跨波穩定性
+  p4_zh <- p4_en <- NULL
+  if (!is.null(st)) {
+    big <- \(items) purrr::map_chr(items, \(it) {
+      s <- st$steps[st$steps$item_id == it & st$steps$flag, ]
+      s <- s[which.max(abs(s$diff)), ]
+      sprintf("%s|%s|%s|%.2f", it, s$group_1, s$group_2, abs(s$diff))
+    }) |> strsplit("|", fixed = TRUE)
+    split <- prep$split
+    split_zh <- purrr::imap_chr(split, \(w, it) sprintf(
+      # 原文：%s 在 %s 和其他波次的差異達到不穩定標準。因此把 %s 在 %s 的作答當作另一題（%s）分開估計，%s 就不再用來把 %s 接到其他波次（Kolen & Brennan, 2014）。
+      "%s \u5728 %s \u548c\u5176\u4ed6\u6ce2\u6b21\u7684\u5dee\u7570\u9054\u5230\u4e0d\u7a69\u5b9a\u6a19\u6e96\u3002\u56e0\u6b64\u628a %s \u5728 %s \u7684\u4f5c\u7b54\u7576\u4f5c\u53e6\u4e00\u984c\uff08%s\uff09\u5206\u958b\u4f30\u8a08\uff0c%s \u5c31\u4e0d\u518d\u7528\u4f86\u628a %s \u63a5\u5230\u5176\u4ed6\u6ce2\u6b21\uff08Kolen & Brennan, 2014\uff09\u3002",
+      q(it), zh_list(w), q(it), zh_list(w), q(kitsui_simple_split_name(it, w)), q(it), zh_list(w)))
+    split_en <- purrr::imap_chr(split, \(w, it) sprintf(paste0(
+      "Item %s differed between %s and the other waves beyond the criterion, so its responses in %s ",
+      "were estimated as a separate item (%s), and %s no longer linked %s to the other waves ",
+      "(Kolen & Brennan, 2014)."), it, en_list(w), en_list(w), kitsui_simple_split_name(it, w),
+      it, en_list(w)))
+    # 原文：LR = %.2f，df = %d，p %s
+    lr <- sprintf("LR = %.2f\uff0cdf = %d\uff0cp %s", st$lr$LR, st$lr$df, kitsui_simple_p_text(st$lr$p))
+    lr_en <- sprintf("LR = %.2f, df = %d, p %s", st$lr$LR, st$lr$df, kitsui_simple_p_text(st$lr$p))
+    flagged <- big(st$flagged)
+    # 原文：所有共同題都沒有達到不穩定標準。
+    result_zh <- if (length(flagged) == 0) "\u6240\u6709\u5171\u540c\u984c\u90fd\u6c92\u6709\u9054\u5230\u4e0d\u7a69\u5b9a\u6a19\u6e96\u3002" else paste0(
+      # 原文：%s 達到不穩定標準（%s 和 %s 之間最大差 %s logit）。本研究保留這一題，解釋這兩波之間的變化時要考慮它的影響。
+      purrr::map_chr(flagged, \(f) sprintf("%s \u9054\u5230\u4e0d\u7a69\u5b9a\u6a19\u6e96\uff08%s \u548c %s \u4e4b\u9593\u6700\u5927\u5dee %s logit\uff09\u3002\u672c\u7814\u7a76\u4fdd\u7559\u9019\u4e00\u984c\uff0c\u89e3\u91cb\u9019\u5169\u6ce2\u4e4b\u9593\u7684\u8b8a\u5316\u6642\u8981\u8003\u616e\u5b83\u7684\u5f71\u97ff\u3002",
+                                           q(f[1]), f[2], f[3], f[4])), collapse = "")
+    result_en <- if (length(flagged) == 0) "No common item met the instability criterion." else
+      paste(purrr::map_chr(flagged, \(f) sprintf(
+        "Item %s met the instability criterion (largest difference %s logits, between %s and %s). We kept this item, and changes between these two waves should be read with it in mind.",
+        f[1], f[4], f[2], f[3])), collapse = " ")
+    p4_zh <- paste0(
+      # 原文：共同題的跨波穩定性用差異試題功能（differential item functioning, DIF; Holland & Thayer, 1986）檢查：每個波次各自用 CML 估計題目參數，
+      "\u5171\u540c\u984c\u7684\u8de8\u6ce2\u7a69\u5b9a\u6027\u7528\u5dee\u7570\u8a66\u984c\u529f\u80fd\uff08differential item functioning, DIF; Holland & Thayer, 1986\uff09\u6aa2\u67e5\uff1a\u6bcf\u500b\u6ce2\u6b21\u5404\u81ea\u7528 CML \u4f30\u8a08\u984c\u76ee\u53c3\u6578\uff0c",
+      # 原文：再用 Wald z 檢定（Wald z test，差異除以它的標準誤）比較每一對波次之間同一題同一步的參數差異。
+      "\u518d\u7528 Wald z \u6aa2\u5b9a\uff08Wald z test\uff0c\u5dee\u7570\u9664\u4ee5\u5b83\u7684\u6a19\u6e96\u8aa4\uff09\u6bd4\u8f03\u6bcf\u4e00\u5c0d\u6ce2\u6b21\u4e4b\u9593\u540c\u4e00\u984c\u540c\u4e00\u6b65\u7684\u53c3\u6578\u5dee\u7570\u3002",
+      # 原文：差異至少 0.43 logit、而且在 .05 水準顯著（|z| ≥ 1.96）的題，當作跨波不穩定。
+      "\u5dee\u7570\u81f3\u5c11 0.43 logit\u3001\u800c\u4e14\u5728 .05 \u6c34\u6e96\u986f\u8457\uff08|z| \u2265 1.96\uff09\u7684\u984c\uff0c\u7576\u4f5c\u8de8\u6ce2\u4e0d\u7a69\u5b9a\u3002",
+      # 原文：美國教育測驗服務中心（Educational Testing Service, ETS）把差異不顯著、或小於 1.0 delta 的題歸為 A 級，也就是可以忽略的差異（Zwick, 2012）。
+      "\u7f8e\u570b\u6559\u80b2\u6e2c\u9a57\u670d\u52d9\u4e2d\u5fc3\uff08Educational Testing Service, ETS\uff09\u628a\u5dee\u7570\u4e0d\u986f\u8457\u3001\u6216\u5c0f\u65bc 1.0 delta \u7684\u984c\u6b78\u70ba A \u7d1a\uff0c\u4e5f\u5c31\u662f\u53ef\u4ee5\u5ffd\u7565\u7684\u5dee\u7570\uff08Zwick, 2012\uff09\u3002",
+      # 原文：這個規則原本用在 0、1 分題的 Mantel–Haenszel 方法（Mantel–Haenszel procedure, MH）：
+      "\u9019\u500b\u898f\u5247\u539f\u672c\u7528\u5728 0\u30011 \u5206\u984c\u7684 Mantel\u2013Haenszel \u65b9\u6cd5\uff08Mantel\u2013Haenszel procedure, MH\uff09\uff1a",
+      # 原文：delta 是 MH 共同勝算比取自然對數再乘上 −2.35（Holland & Thayer, 1986）。
+      "delta \u662f MH \u5171\u540c\u52dd\u7b97\u6bd4\u53d6\u81ea\u7136\u5c0d\u6578\u518d\u4e58\u4e0a \u22122.35\uff08Holland & Thayer, 1986\uff09\u3002",
+      # 原文：對數勝算比的單位就是 logit，負號只決定方向，所以 1.0 delta 等於 1.0 ÷ 2.35 = 0.43 logit。
+      "\u5c0d\u6578\u52dd\u7b97\u6bd4\u7684\u55ae\u4f4d\u5c31\u662f logit\uff0c\u8ca0\u865f\u53ea\u6c7a\u5b9a\u65b9\u5411\uff0c\u6240\u4ee5 1.0 delta \u7b49\u65bc 1.0 \u00f7 2.35 = 0.43 logit\u3002",
+      # 原文：本研究把同一個界線用在部分計分模式的每一步，標出的就是不屬於 A 級的題。
+      "\u672c\u7814\u7a76\u628a\u540c\u4e00\u500b\u754c\u7dda\u7528\u5728\u90e8\u5206\u8a08\u5206\u6a21\u5f0f\u7684\u6bcf\u4e00\u6b65\uff0c\u6a19\u51fa\u7684\u5c31\u662f\u4e0d\u5c6c\u65bc A \u7d1a\u7684\u984c\u3002",
+      paste0(split_zh, collapse = ""),
+      # 原文：分開估計後再檢查一次。
+      if (length(split) > 0) "\u5206\u958b\u4f30\u8a08\u5f8c\u518d\u6aa2\u67e5\u4e00\u6b21\u3002" else "",
+      # 原文：概似比檢定（likelihood-ratio test, LR; Andersen, 1973）的結果是 %s，樣本大時很小的差異也會顯著，所以只當整體參考，判斷以每一題的差異大小為準。
+      sprintf("\u6982\u4f3c\u6bd4\u6aa2\u5b9a\uff08likelihood-ratio test, LR; Andersen, 1973\uff09\u7684\u7d50\u679c\u662f %s\uff0c\u6a23\u672c\u5927\u6642\u5f88\u5c0f\u7684\u5dee\u7570\u4e5f\u6703\u986f\u8457\uff0c\u6240\u4ee5\u53ea\u7576\u6574\u9ad4\u53c3\u8003\uff0c\u5224\u65b7\u4ee5\u6bcf\u4e00\u984c\u7684\u5dee\u7570\u5927\u5c0f\u70ba\u6e96\u3002", lr),
+      result_zh
+    )
+    p4_en <- paste(c(
+      "The stability of the common items across waves was checked as differential item functioning (DIF; Holland & Thayer, 1986).",
+      "Each wave was calibrated on its own by CML, and the same step of the same item was compared between every two waves with a Wald z test, the difference divided by its standard error.",
+      # 原文：An item was taken as unstable when a difference was at least 0.43 logits and significant at .05 (|z| ≥ 1.96).
+      "An item was taken as unstable when a difference was at least 0.43 logits and significant at .05 (|z| \u2265 1.96).",
+      "The Educational Testing Service (ETS) places an item in category A, a negligible difference, when the difference is not significant or is smaller than 1.0 on the delta scale (Zwick, 2012).",
+      # 原文：The rule was made for the Mantel–Haenszel (MH) procedure with items scored 0 or 1, where delta is −2.35 times the natural log of the MH common odds ratio (Holland & Thayer, 1986).
+      "The rule was made for the Mantel\u2013Haenszel (MH) procedure with items scored 0 or 1, where delta is \u22122.35 times the natural log of the MH common odds ratio (Holland & Thayer, 1986).",
+      # 原文：A log odds ratio is in logits and the minus sign only sets the direction, so 1.0 delta is 1.0 ÷ 2.35 = 0.43 logits.
+      "A log odds ratio is in logits and the minus sign only sets the direction, so 1.0 delta is 1.0 \u00f7 2.35 = 0.43 logits.",
+      "We applied the same cutoff to each step of the PCM, so the items flagged here are those outside category A.",
+      split_en,
+      if (length(split) > 0) "The items were then checked again." else NULL,
+      sprintf(paste0("Andersen's (1973) likelihood-ratio (LR) test gave %s. Because even small differences ",
+                     "are significant in large samples, it was used only as an overall check, and items ",
+                     "were judged by the size of their differences."), lr_en),
+      result_en
+    ), collapse = " ")
+  }
+
+  # 5 計分時不用的題
+  p5_zh <- if (length(res$exclude) > 0) sprintf(
+    # 原文：計算能力值時不使用 %s。題目參數仍是全部題目一起估計的結果，所以能力值仍在同一把量尺上。
+    "\u8a08\u7b97\u80fd\u529b\u503c\u6642\u4e0d\u4f7f\u7528 %s\u3002\u984c\u76ee\u53c3\u6578\u4ecd\u662f\u5168\u90e8\u984c\u76ee\u4e00\u8d77\u4f30\u8a08\u7684\u7d50\u679c\uff0c\u6240\u4ee5\u80fd\u529b\u503c\u4ecd\u5728\u540c\u4e00\u628a\u91cf\u5c3a\u4e0a\u3002",
+    zh_items(res$exclude))
+  p5_en <- if (length(res$exclude) > 0) sprintf(paste0(
+    "Item%s %s %s not used to compute the abilities. The item parameters were still those of the joint ",
+    "calibration of all items, so the abilities stayed on the same scale."),
+    if (length(res$exclude) == 1) "" else "s", en_list(res$exclude),
+    if (length(res$exclude) == 1) "was" else "were")
+
+  keys <- c("masters", "kolen"[multi], "warm", "wright", "wright_masters", "rubin", "tsai", "tsai_ui",
+            "andersen1970",
+            if (!is.null(st)) c("andersen", "holland", "zwick"))
+  # 中文和中文之間不留空格（題名、波次名是中文時，例如「大一、大二 作答 我會…」）
+  # 原文：(?<=[\\p{Han}、，。）])\\s+(?=[\\p{Han}（])
+  zh <- gsub("(?<=[\\p{Han}\u3001\uff0c\u3002\uff09])\\s+(?=[\\p{Han}\uff08])", "", c(p1_zh, p2_zh, p3_zh, p4_zh, p5_zh),
+             perl = TRUE)
+  list(zh = zh, en = c(p1_en, p2_en, p3_en, p4_en, p5_en),
+       refs = sort(unname(kitsui_simple_refs()[keys])))
+}
+
+# 文獻（kits 的版本跟著安裝的版本）
+kitsui_simple_refs <- function() {
+  c(KITSUI_SIMPLE_REFS, tsai = sprintf(paste0(
+    "Tsai, J.-W. (2026a). kits: Psychometric tools for the Kids in Taiwan Developmental Scale ",
+    "(R package version %s) [Computer software]. https://github.com/jiewenTsai/kits"),
+    utils::packageVersion("kits")),
+    tsai_ui = sprintf(paste0(
+      "Tsai, J.-W. (2026b). kitsUI: KIT scale construction tool (Version %s) [Computer software]. ",
+      "https://github.com/jiewenTsai/kitsUI"), kitsui_version()))
 }
 
 # 原來的題號（分開估計的新題算回原來那一題）
@@ -1148,6 +1455,46 @@ kitsui_simple_code <- function(res, file = NULL, id, wave = "", encoding = NULL)
     paste(collapse = "\n")
 }
 
+#' 成長模式的方法段落範本（中文、英文與文獻）：接在方法描述後面，由使用者自己貼
+#' @noRd
+kitsui_simple_growth_method <- function(n_waves = 4) {
+  # 原文：、
+  times <- paste(seq_len(n_waves) - 1, collapse = "\u3001")
+  list(
+    zh = c(
+      # 原文：各波次的能力值以潛在成長模式（latent growth model, LGM; Bollen & Curran, 2006）分析，
+      paste0("\u5404\u6ce2\u6b21\u7684\u80fd\u529b\u503c\u4ee5\u6f5b\u5728\u6210\u9577\u6a21\u5f0f\uff08latent growth model, LGM; Bollen & Curran, 2006\uff09\u5206\u6790\uff0c",
+             # 原文：時間的係數是 %s，截距代表第一波的平均能力值，斜率代表每一波的平均成長。
+             sprintf("\u6642\u9593\u7684\u4fc2\u6578\u662f %s\uff0c\u622a\u8ddd\u4ee3\u8868\u7b2c\u4e00\u6ce2\u7684\u5e73\u5747\u80fd\u529b\u503c\uff0c\u659c\u7387\u4ee3\u8868\u6bcf\u4e00\u6ce2\u7684\u5e73\u5747\u6210\u9577\u3002", times),
+             # 原文：缺席的波次以全訊息最大概似法（full information maximum likelihood, FIML; Enders & Bandalos, 2001）處理，
+             "\u7f3a\u5e2d\u7684\u6ce2\u6b21\u4ee5\u5168\u8a0a\u606f\u6700\u5927\u6982\u4f3c\u6cd5\uff08full information maximum likelihood, FIML; Enders & Bandalos, 2001\uff09\u8655\u7406\uff0c",
+             # 原文：分析使用 R 套件 lavaan（Rosseel, 2012）。
+             "\u5206\u6790\u4f7f\u7528 R \u5957\u4ef6 lavaan\uff08Rosseel, 2012\uff09\u3002"),
+      # 原文：以前一波的能力值預測後一波時，為了避免測量誤差使係數被低估（Cole & Preacher, 2014），
+      paste0("\u4ee5\u524d\u4e00\u6ce2\u7684\u80fd\u529b\u503c\u9810\u6e2c\u5f8c\u4e00\u6ce2\u6642\uff0c\u70ba\u4e86\u907f\u514d\u6e2c\u91cf\u8aa4\u5dee\u4f7f\u4fc2\u6578\u88ab\u4f4e\u4f30\uff08Cole & Preacher, 2014\uff09\uff0c",
+             # 原文：使用單指標信度校正（single-indicator reliability correction, SI; Savalei, 2019）：
+             "\u4f7f\u7528\u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08single-indicator reliability correction, SI; Savalei, 2019\uff09\uff1a",
+             # 原文：每一波的能力值是潛在變項的唯一指標，負荷固定為 1，誤差變異數固定為該波 SE 平方的平均
+             "\u6bcf\u4e00\u6ce2\u7684\u80fd\u529b\u503c\u662f\u6f5b\u5728\u8b8a\u9805\u7684\u552f\u4e00\u6307\u6a19\uff0c\u8ca0\u8377\u56fa\u5b9a\u70ba 1\uff0c\u8aa4\u5dee\u8b8a\u7570\u6578\u56fa\u5b9a\u70ba\u8a72\u6ce2 SE \u5e73\u65b9\u7684\u5e73\u5747",
+             # 原文：（Wright & Masters, 1982）。
+             "\uff08Wright & Masters, 1982\uff09\u3002")
+    ),
+    en = c(
+      paste0("The abilities across waves were analyzed with a latent growth model (LGM; Bollen & Curran, 2006), ",
+             sprintf("with time coded %s, so the intercept is the mean ability in the first wave and the slope is the mean growth per wave. ",
+                     paste(seq_len(n_waves) - 1, collapse = ", ")),
+             "Missed waves were handled by full information maximum likelihood (FIML; Enders & Bandalos, 2001), ",
+             "with the R package lavaan (Rosseel, 2012)."),
+      paste0("When the ability in one wave predicted the next, the single-indicator reliability correction ",
+             "(SI; Savalei, 2019) was used so that measurement error would not bias the coefficients toward zero ",
+             "(Cole & Preacher, 2014). Each ability was the only indicator of a latent variable, with its loading ",
+             "fixed at 1 and its error variance fixed at the mean squared SE of that wave (Wright & Masters, 1982).")
+    ),
+    refs = sort(unname(KITSUI_SIMPLE_REFS[c("bollen", "enders", "rosseel2012", "cole", "savalei",
+                                            "wright_masters")]))
+  )
+}
+
 #' 接成長模式的例子：lavaan 的潛在成長模式（下載的 scores.csv）
 #' @param n_waves 波次的數目（時間的係數是 0、1、2…）
 #' @noRd
@@ -1159,16 +1506,40 @@ kitsui_simple_growth_code <- function(n_waves = 4) {
     # 原文：# scores.csv：一個人一列，每個波次一欄（ability_t1、ability_t2…）
     "# scores.csv\uff1a\u4e00\u500b\u4eba\u4e00\u5217\uff0c\u6bcf\u500b\u6ce2\u6b21\u4e00\u6b04\uff08ability_t1\u3001ability_t2\u2026\uff09",
     "scores <- readr::read_csv(\"scores.csv\")",
-    # 原文：# 潛在成長模式：i 是第一波的平均，s 是每一波的平均成長
-    "# \u6f5b\u5728\u6210\u9577\u6a21\u5f0f\uff1ai \u662f\u7b2c\u4e00\u6ce2\u7684\u5e73\u5747\uff0cs \u662f\u6bcf\u4e00\u6ce2\u7684\u5e73\u5747\u6210\u9577",
+    # 原文：# 1 潛在成長模式：i 是第一波的平均，s 是每一波的平均成長。
+    "# 1 \u6f5b\u5728\u6210\u9577\u6a21\u5f0f\uff1ai \u662f\u7b2c\u4e00\u6ce2\u7684\u5e73\u5747\uff0cs \u662f\u6bcf\u4e00\u6ce2\u7684\u5e73\u5747\u6210\u9577\u3002",
+    # 原文：# 各波的殘差已經包含測量誤差，i、s 不必再校正
+    "# \u5404\u6ce2\u7684\u6b98\u5dee\u5df2\u7d93\u5305\u542b\u6e2c\u91cf\u8aa4\u5dee\uff0ci\u3001s \u4e0d\u5fc5\u518d\u6821\u6b63",
     "model <- \"",
     "  i =~", load(rep(1, n_waves)),
     "  s =~", load(seq_len(n_waves) - 1),
     "\"",
-    # 原文：# 有人某一波沒來：用全訊息最大概似（FIML）
-    "# \u6709\u4eba\u67d0\u4e00\u6ce2\u6c92\u4f86\uff1a\u7528\u5168\u8a0a\u606f\u6700\u5927\u6982\u4f3c\uff08FIML\uff09",
+    # 原文：# 有人某一波沒來：全訊息最大概似（FIML）
+    "# \u6709\u4eba\u67d0\u4e00\u6ce2\u6c92\u4f86\uff1a\u5168\u8a0a\u606f\u6700\u5927\u6982\u4f3c\uff08FIML\uff09",
     "fit <- growth(model, data = scores, missing = \"fiml\")",
-    "summary(fit, fit.measures = TRUE, standardized = TRUE)"
+    "summary(fit, fit.measures = TRUE, standardized = TRUE)",
+    "",
+    # 原文：# 2 能力值當預測變項時（例如前一波預測後一波），係數會因為
+    "# 2 \u80fd\u529b\u503c\u7576\u9810\u6e2c\u8b8a\u9805\u6642\uff08\u4f8b\u5982\u524d\u4e00\u6ce2\u9810\u6e2c\u5f8c\u4e00\u6ce2\uff09\uff0c\u4fc2\u6578\u6703\u56e0\u70ba",
+    # 原文：# 測量誤差被低估，用單指標信度校正（SI）：能力值是潛在變項 f
+    "# \u6e2c\u91cf\u8aa4\u5dee\u88ab\u4f4e\u4f30\uff0c\u7528\u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08SI\uff09\uff1a\u80fd\u529b\u503c\u662f\u6f5b\u5728\u8b8a\u9805 f",
+    # 原文：# 的唯一指標，誤差變異數固定為這一波 ability_se 平方的平均
+    "# \u7684\u552f\u4e00\u6307\u6a19\uff0c\u8aa4\u5dee\u8b8a\u7570\u6578\u56fa\u5b9a\u70ba\u9019\u4e00\u6ce2 ability_se \u5e73\u65b9\u7684\u5e73\u5747",
+    sprintf("t <- 1:%d", n_waves),
+    "ev <- colMeans(scores[paste0(\"ability_se_t\", t)]^2, na.rm = TRUE)",
+    "si <- paste0(",
+    "  \"f\", t, \" =~ 1*ability_t\", t, \"\\n\",",
+    "  \"ability_t\", t, \" ~~ \", round(ev, 4), \"*ability_t\", t, \"\\n\"",
+    ")",
+    "paths <- paste0(\"f\", t[-1], \" ~ f\", t[-length(t)], collapse = \"\\n\")",
+    "model_si <- paste0(paste(si, collapse = \"\"), paths)",
+    "fit_si <- sem(model_si, data = scores, missing = \"fiml\")",
+    "summary(fit_si, standardized = TRUE)",
+    # 原文：# 沒有校正的版本，比較兩者的 Std.all
+    "# \u6c92\u6709\u6821\u6b63\u7684\u7248\u672c\uff0c\u6bd4\u8f03\u5169\u8005\u7684 Std.all",
+    "paths_raw <- gsub(\"f\", \"ability_t\", paths)",
+    "fit_raw <- sem(paths_raw, data = scores, missing = \"fiml\")",
+    "summary(fit_raw, standardized = TRUE)"
   ), collapse = "\n")
 }
 

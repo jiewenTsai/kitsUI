@@ -41,7 +41,7 @@ All items are calibrated at once with the partial credit model (CML). Items not 
 The common items put all waves on one scale. For example, emotion expression has five items in G1–G3 and four in G4,
 and three of them are common: keep all items.
 
-Before you press Start, a design plot shows which items each wave answered. The results come in three
+Before you press Start, a design plot shows which items each wave answered. The results come in two
 parts; the less used tables are folded away:
 
 1. 「題目」 (Items): a Wright map (abilities and item steps on one scale), item fit (0.6–1.4), and
@@ -53,7 +53,11 @@ parts; the less used tables are folded away:
 2. 「每個人的能力值」 (Ability of each person): the median (P25 to P75) of each wave, and the ability
    (WLE) of each person, one row per person (wide format, ready for SEM). The raw-score table of
    every response combination is folded below.
-3. 「接下來：成長模式」 (Next: growth model): a latent growth model with lavaan.
+
+After the downloads and the R code, three folded blocks: 「接下來：成長模式」 (Next: growth model;
+lavaan code for a latent growth model and for the single-indicator reliability correction, with a
+method paragraph to paste), and 「名詞小辭典」 (Glossary; each term with its English name,
+abbreviation, reference and formula).
 
 To compute the abilities, set 「計算能力值時用哪些題」 (Items used for the abilities) in part 2 to
 「全部的題都算」 (All items, the default) or 「排除某些題」 (Exclude some items), for example a common

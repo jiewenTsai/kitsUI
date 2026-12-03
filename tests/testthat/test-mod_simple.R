@@ -19,7 +19,7 @@ test_that("示範資料：選好欄位、按開始計算，結果與下載都出
     expect_match(output$status$html, "emo3")
     html <- output$results$html
     for (s in c("名詞小辭典", "1 題目", "題目參數（difficulty", "共同題跨波穩定性",
-                "2 每個人的能力值", "分數對照表（手算總分時查表）", "3 接下來：成長模式",
+                "2 每個人的能力值", "分數對照表（手算總分時查表）", "接下來：成長模式（lavaan）",
                 "判斷依據與文獻", "怎麼看", "-wright\"", "-growth\"",
                 "分開估計（建議）", "計分時排除", "growth(model")) {
       expect_match(html, s, fixed = TRUE)
@@ -59,12 +59,18 @@ test_that("示範資料：選好欄位、按開始計算，結果與下載都出
     expect_error(output$scores, "至少要留一題")
     session$setInputs(score_mode = "all")
     # 分開估計 emo3（建議的波次 G4），重新計算：之後沒有題標注意
-    session$setInputs(split_items = "emo3", split_emo3 = "G4", split_run = 1)
+    session$setInputs(split_items = "emo3", split_w_1 = "G4", split_run = 1)
     r <- session$getReturned()()
     expect_length(r$res$stability$flagged, 0)
     expect_true("emo3_G4" %in% r$res$prep$items)
     expect_match(output$results$html, "已經分開估計")
     expect_match(output$method$html, "emo3_G4")
+    expect_match(output$results$html, "取消分開估計")
+    # 取消分開估計：回到原來的結果，emo3 又標注意
+    session$setInputs(split_reset = 1)
+    r <- session$getReturned()()
+    expect_length(r$res$prep$split, 0)
+    expect_equal(r$res$stability$flagged, "emo3")
     # 換欄位：舊的結果拿掉
     session$setInputs(items = paste0("emo", 1:5))
     session$elapse(600)

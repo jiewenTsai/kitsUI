@@ -10,6 +10,44 @@ Simple mode (「簡易模式」), from the first feedback:
   every item passes, open with the ways to handle it when an item is marked. The raw-score table is
   folded under the abilities; the item parameters, the per-wave table, the lavaan code and the
   explanation at the top are folded too.
+* The method paragraph (「方法描述」) is rewritten with the mentor-writing rules: one paragraph per
+  point (model and design, estimation, fit, stability, scoring), plain words, every term defined
+  at first use (PCM, CML, WLE, infit/outfit, logit), the fit range and the largest difference in
+  the sentences, and the 0.43 logit rule derived step by step (ETS category A, Zwick, 2012;
+  1.0 delta ÷ 2.35, Holland & Thayer, 1986). kits is cited (Tsai, 2026). All references were
+  checked against Crossref/OpenAlex; Wright & Linacre (1994) against rasch.org.
+* Two rounds of an undergraduate reader (an agent playing a third-year psychology student) read
+  the glossary and the method paragraph; their points are fixed: one name for each thing on the
+  whole page, every term as 中文（English full name, abbreviation; reference）, the scoring range,
+  the MAR assumption (Rubin, 1976), the origin of the logit scale, the per-wave reliability
+  (1 − mean SE² ÷ variance; Wright & Masters, 1982) with the low waves named, why the LR test is
+  only a reference, what happens to a flagged item that is kept, and the delta step written out.
+  The reference list under the method paragraph has exactly the works it cites; the other works are
+  listed apart in method.txt. Chinese item names are put in 「」 and no space is left between
+  Chinese words.
+* 名詞小辭典 has LaTeX formulas (MathJax) after the KIT scale-score documentation: PCM, logit,
+  WLE, reliability, the single-indicator reliability correction (SI; Savalei, 2019), outfit/infit,
+  DIF with the Wald z, the ETS delta, and missing data. It moved to the bottom, after the R code.
+* Scoring from 1 (1–4) or from 0 (0–3) gives identical results (checked); the page says so, and an
+  item scored from a different start than the others gets its own message instead of the advice to
+  merge categories. Blank cells are not 0 and each ability uses only the answered items.
+* 「接下來：成長模式」 is folded after the R code. growth.R has a second part, the SI correction
+  for one wave predicting the next (in a growth model itself the residuals already hold the
+  measurement error, so i and s do not change), and a method paragraph to paste with its
+  references (Bollen & Curran, 2006; Enders & Bandalos, 2001; Rosseel, 2012). The waves table has
+  `reliability` and `n_extreme`, and the page warns about waves with reliability below .5.
+* Fixes from the third round of the undergraduate app test:
+  - With long Chinese item names the results stayed blank in the browser: a plotly plot drawn
+    inside a folded block (0 wide) threw "axis scaling" and stopped the page. No plot is in a folded
+    block now, the design plot is its own output and taller, and long item names are shortened on
+    the plots (full names in the tables).
+  - 「分開估計」 ticks only the item with the largest difference, and only when a wave can be split
+    off and at least 2 common items remain; inputs use item numbers, not item names; a
+    「取消分開估計」 button returns to the joint result; pairs of waves follow the wave order.
+  - Tables list items in the order of the data file; the wave column is guessed from columns with
+    few values (not a time stamp), preferring wave, then grade, then time.
+* The lavaan code no longer starts with four spaces (it is a `kit_code()` block with a copy
+  button).
 * New plots, all drawn with kits: a design plot in the data check (`plot(kits_resp())`), a Wright
   map (`plot(item, type = "wright")`) and the median (P25 to P75) of each wave
   (`plot(kits_vertical(), type = "median")`). The R code (「用 R 怎麼做」, code.R) draws them too.
