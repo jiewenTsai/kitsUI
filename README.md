@@ -1,4 +1,4 @@
-# kitsUI: building KIT scales
+# kitsUI: Shiny User Interface for 'kits'
 
 English | [中文](README.zh-TW.md)
 

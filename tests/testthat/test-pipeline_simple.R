@@ -51,10 +51,10 @@ test_that("分開估計：emo3 在 G4 當成另一題，之後沒有題標注意
   m <- kitsui_simple_method(res)
   zh <- paste(m$zh, collapse = "\n")
   en <- paste(m$en, collapse = "\n")
-  expect_match(zh, "emo3 在 G4 和其他波次的差異達到不穩定標準。因此把 emo3 在 G4 的作答當作另一題（emo3_G4）")
+  expect_match(zh, "emo3 在 G4 不穩定，所以把它在 G4 的作答當作另一題（emo3_G4）")
   expect_match(zh, "G4 作答 emo1、emo2、emo6、emo3_G4 四題，其中 emo1、emo2 四個波次都有，是共同題")
   expect_match(zh, "同時校準 7 題")
-  expect_match(zh, "分開估計後再檢查一次。")
+  expect_match(zh, "分開估計後，所有共同題都穩定。")
   expect_match(en, "and in G4, persons answered emo1, emo2, emo6, and emo3_G4 \\(four items\\)")
   expect_true(any(grepl("共同題.*只有 2 題", res$prep$warnings)))
   # 排除 emo3 時，分出來的 emo3_G4 也一起排除
@@ -171,7 +171,7 @@ test_that("方法描述有設計、數字、版本與文獻；文獻清單都有
   en <- paste(m$en, collapse = "\n")
   expect_match(zh, "同時校準 6 題在四個波次")
   expect_match(zh, "各題的得分是 0 到 2 分。")
-  expect_match(zh, "G3、G4 的信度低於 .50")
+  expect_match(zh, "G3、G4 低於 .50")
   expect_match(zh, "本研究保留這一題")
   # 成長模式的方法段落範本：引用的文獻都在它的清單裡
   gm <- kitsui_simple_growth_method(4)
@@ -182,14 +182,16 @@ test_that("方法描述有設計、數字、版本與文獻；文獻清單都有
   }
   expect_match(zh, "G1、G2、G3 作答 emo1、emo2、emo3、emo4、emo5 五題")
   expect_match(zh, "kitsUI")
-  expect_match(zh, "1.0 ÷ 2.35 = 0.43 logit")
+  expect_match(zh, "差異至少 0.43 logit 且達 .05 顯著")
+  # 跨波穩定性的段落要短（推導在名詞小辭典）
+  expect_lt(nchar(m$zh[4]), 400)
   for (x in c("partial credit model, PCM", "conditional maximum likelihood, CML", "weighted likelihood estimator, WLE",
               "log odds, logit", "outfit and infit mean square", "Educational Testing Service, ETS",
               "likelihood-ratio test, LR", "differential item functioning, DIF")) {
     expect_match(zh, x, fixed = TRUE)
   }
-  expect_match(zh, "emo3 達到不穩定標準（G3 和 G4 之間最大差 0.62 logit）")
-  expect_match(zh, "infit 在 [0-9.]+ 到 [0-9.]+ 之間")
+  expect_match(zh, "emo3 不穩定（G3 和 G4 之間差 0.62 logit），本研究保留這一題")
+  expect_match(zh, "infit 在 [0-9.]+ 到 [0-9.]+，outfit")
   expect_match(en, "Zwick, 2012")
   expect_match(en, "Holland & Thayer, 1986")
   # 寫作準則：中文不用分號；英文句子不以小寫的題號開頭

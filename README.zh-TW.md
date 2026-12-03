@@ -1,4 +1,4 @@
-# kitsUI：KIT 量尺建構工具
+# kitsUI：kits 的 Shiny 使用者介面（Shiny User Interface for 'kits'）
 
 [English](README.md) | 中文
 

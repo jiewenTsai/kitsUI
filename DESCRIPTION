@@ -1,13 +1,15 @@
 Package: kitsUI
-Title: KIT Scale Construction Tool
-Version: 0.9.1
+Title: Shiny User Interface for 'kits'
+Version: 0.9.2
 Date: 2026-12-03
 Authors@R: person("Jie-Wen", "Tsai", email = "tsai.jiewen@gmail.com", role = c("aut", "cre"))
-Description: KIT scale construction tool: a Shiny application for the KIT developmental
-    scale, built on 'kits': calibrate one wave at a time with the earlier item parameters
-    fixed, check items, link cohorts (internal link) and link to the D-score (external link),
-    and score children. The screens use the shared KIT interface package 'kitDesign'.
-    Launch with \code{run_kitsui()}.
+Description: A Shiny user interface for 'kits', the psychometric tools of the KIT
+    developmental scale: calibrate one wave at a time with the earlier item parameters fixed,
+    check items, link cohorts (internal link) and link to the D-score (external link), and score
+    children. A simple mode calibrates any wide table of item responses at once, checks item fit
+    and the stability of common items across waves, and gives one row of abilities per person
+    for structural equation models. The screens use the shared KIT interface package
+    'kitDesign'. Launch with \code{run_kitsui()}.
 License: GPL-3
 URL: https://github.com/jiewenTsai/kitsUI
 Encoding: UTF-8

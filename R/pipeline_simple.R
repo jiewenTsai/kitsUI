@@ -1069,8 +1069,8 @@ kitsui_simple_method <- function(res) {
             en_list(prep$common), en_n(length(prep$waves)))
   )
   data_zh <- c(
-    # 原文：沒有作答的格子不當作 0 分，每個人的能力值只用他有作答的題估計，這假設沒作答和能力無關（missing at random, MAR; Rubin, 1976）。
-    "\u6c92\u6709\u4f5c\u7b54\u7684\u683c\u5b50\u4e0d\u7576\u4f5c 0 \u5206\uff0c\u6bcf\u500b\u4eba\u7684\u80fd\u529b\u503c\u53ea\u7528\u4ed6\u6709\u4f5c\u7b54\u7684\u984c\u4f30\u8a08\uff0c\u9019\u5047\u8a2d\u6c92\u4f5c\u7b54\u548c\u80fd\u529b\u7121\u95dc\uff08missing at random, MAR; Rubin, 1976\uff09\u3002",
+    # 原文：沒有作答不當作 0 分，能力值只用有作答的題估計（missing at random, MAR; Rubin, 1976）。
+    "\u6c92\u6709\u4f5c\u7b54\u4e0d\u7576\u4f5c 0 \u5206\uff0c\u80fd\u529b\u503c\u53ea\u7528\u6709\u4f5c\u7b54\u7684\u984c\u4f30\u8a08\uff08missing at random, MAR; Rubin, 1976\uff09\u3002",
     # 原文：代表遺漏的代碼（%s）當作沒有作答。
     if (prep$n_coded > 0) sprintf("\u4ee3\u8868\u907a\u6f0f\u7684\u4ee3\u78bc\uff08%s\uff09\u7576\u4f5c\u6c92\u6709\u4f5c\u7b54\u3002", zh_list(prep$codes)),
     # 原文：%s 有分數類別沒有人得到，沒有放進分析。
@@ -1078,7 +1078,7 @@ kitsui_simple_method <- function(res) {
                                         zh_items(prep$dropped$item_id))
   )
   data_en <- c(
-    "Unanswered items were not scored as 0, and each ability was estimated from the items the person answered, which assumes that not answering was unrelated to ability (missing at random, MAR; Rubin, 1976).",
+    "Unanswered items were not scored as 0. Each ability used only the answered items (missing at random, MAR; Rubin, 1976).",
     if (prep$n_coded > 0) sprintf("The missing-value codes (%s) were treated as missing.",
                                   en_list(prep$codes)),
     if (nrow(prep$dropped) > 0) sprintf("Item(s) %s %s left out because no one had one of the scores.",
@@ -1106,17 +1106,12 @@ kitsui_simple_method <- function(res) {
     # 原文：本研究用部分計分模式（partial credit model, PCM; Masters, 1982）同時校準 %d 題%s的參數。
     sprintf("\u672c\u7814\u7a76\u7528\u90e8\u5206\u8a08\u5206\u6a21\u5f0f\uff08partial credit model, PCM; Masters, 1982\uff09\u540c\u6642\u6821\u6e96 %d \u984c%s\u7684\u53c3\u6578\u3002",
             n_items, where_zh),
-    # 原文：資料有 %s 人、%s 列，一列是一個人%s的作答%s。
-    sprintf("\u8cc7\u6599\u6709 %s \u4eba\u3001%s \u5217\uff0c\u4e00\u5217\u662f\u4e00\u500b\u4eba%s\u7684\u4f5c\u7b54%s\u3002", n_people, n_rows,
-            # 原文：在一個波次
-            if (prep$has_wave) "\u5728\u4e00\u500b\u6ce2\u6b21" else "",
-            # 原文：（一個人最多 %d 列），同一個人在每一波各有一個能力值
-            if (prep$has_wave) sprintf("\uff08\u4e00\u500b\u4eba\u6700\u591a %d \u5217\uff09\uff0c\u540c\u4e00\u500b\u4eba\u5728\u6bcf\u4e00\u6ce2\u5404\u6709\u4e00\u500b\u80fd\u529b\u503c",
-                                       length(prep$waves)) else ""),
+    # 原文：資料有 %s 人、%s 列（%s）。
+    sprintf("\u8cc7\u6599\u6709 %s \u4eba\u3001%s \u5217\uff08%s\uff09\u3002", n_people, n_rows,
+            # 原文：一人一波一列 | 一人一列
+            if (prep$has_wave) "\u4e00\u4eba\u4e00\u6ce2\u4e00\u5217" else "\u4e00\u4eba\u4e00\u5217"),
     score_zh,
     paste0(design_zh, collapse = ""), paste0(data_zh, collapse = ""),
-    # 原文：部分計分模式為每一題從 k − 1 分到 k 分的每一步估計一個難度，
-    "\u90e8\u5206\u8a08\u5206\u6a21\u5f0f\u70ba\u6bcf\u4e00\u984c\u5f9e k \u2212 1 \u5206\u5230 k \u5206\u7684\u6bcf\u4e00\u6b65\u4f30\u8a08\u4e00\u500b\u96e3\u5ea6\uff0c",
     # 原文：題目難度和能力值的單位都是對數勝算（log odds, logit），0 是全部步驟難度的平均。
     "\u984c\u76ee\u96e3\u5ea6\u548c\u80fd\u529b\u503c\u7684\u55ae\u4f4d\u90fd\u662f\u5c0d\u6578\u52dd\u7b97\uff08log odds, logit\uff09\uff0c0 \u662f\u5168\u90e8\u6b65\u9a5f\u96e3\u5ea6\u7684\u5e73\u5747\u3002"
   )
@@ -1124,57 +1119,44 @@ kitsui_simple_method <- function(res) {
     sprintf("We concurrently calibrated %s items%s with the partial credit model (PCM; Masters, 1982).",
             en_n(n_items), where_en),
     sprintf("The data had %s persons and %s rows, one row per person%s.", n_people, n_rows,
-            if (prep$has_wave) sprintf(" and wave (at most %s rows per person), so each person had one ability per wave",
-                                       en_n(length(prep$waves))) else ""),
+            if (prep$has_wave) " and wave" else ""),
     score_en,
     design_en, data_en,
-    # 原文：The PCM gives each step of an item, from a score of k − 1 to k, its own difficulty. 
-    paste0("The PCM gives each step of an item, from a score of k \u2212 1 to k, its own difficulty. ",
-           "Item difficulties and person abilities were in the same unit, the log odds (logit), with 0 at the mean of all step difficulties.")
+    "Item difficulties and abilities were in the same unit, the log odds (logit), with 0 at the mean of all step difficulties."
   ), collapse = " ")
 
-  # 2 估計與信度（1 − SE 平方的平均 ÷ 能力值的變異數）
+  # 2 估計與信度（信度 = 1 − SE 平方的平均 ÷ 能力值的變異數，定義在名詞小辭典）
   rel <- range(res$waves$reliability, na.rm = TRUE)
   rel_txt <- sub("^0", "", sprintf("%.2f", rel))
-  # 原文：能力值的信度（1 減去 SE 平方的平均除以能力值的變異數; Wright & Masters, 1982）
-  rel_def_zh <- "\u80fd\u529b\u503c\u7684\u4fe1\u5ea6\uff081 \u6e1b\u53bb SE \u5e73\u65b9\u7684\u5e73\u5747\u9664\u4ee5\u80fd\u529b\u503c\u7684\u8b8a\u7570\u6578; Wright & Masters, 1982\uff09"
-  rel_def_en <- "the reliability of the abilities (1 minus the mean squared SE divided by the variance of the abilities; Wright & Masters, 1982)"
   low_w <- res$waves$wave[!is.na(res$waves$reliability) & res$waves$reliability < 0.5]
+  low_w <- low_w[nzchar(low_w)]
   rel_zh <- paste0(
-    # 原文：各波次%s在 %s 到 %s 之間。
-    if (nrow(res$waves) > 1) sprintf("\u5404\u6ce2\u6b21%s\u5728 %s \u5230 %s \u4e4b\u9593\u3002", rel_def_zh, rel_txt[1], rel_txt[2]) else
-      # 原文：%s是 %s。
-      sprintf("%s\u662f %s\u3002", rel_def_zh, rel_txt[1]),
-    if (length(low_w) > 0 && any(nzchar(low_w))) sprintf(
-      # 原文：%s 的信度低於 .50，這%s的個人能力值誤差較大，解釋個人分數時要小心。
-      "%s \u7684\u4fe1\u5ea6\u4f4e\u65bc .50\uff0c\u9019%s\u7684\u500b\u4eba\u80fd\u529b\u503c\u8aa4\u5dee\u8f03\u5927\uff0c\u89e3\u91cb\u500b\u4eba\u5206\u6578\u6642\u8981\u5c0f\u5fc3\u3002",
-      # 原文：幾波 | 一波
-      zh_list(low_w), if (length(low_w) > 1) "\u5e7e\u6ce2" else "\u4e00\u6ce2")
+    # 原文：各波次能力值的信度（Wright & Masters, 1982）在 %s 到 %s 之間
+    if (nrow(res$waves) > 1) sprintf("\u5404\u6ce2\u6b21\u80fd\u529b\u503c\u7684\u4fe1\u5ea6\uff08Wright & Masters, 1982\uff09\u5728 %s \u5230 %s \u4e4b\u9593", rel_txt[1], rel_txt[2]) else
+      # 原文：能力值的信度（Wright & Masters, 1982）是 %s
+      sprintf("\u80fd\u529b\u503c\u7684\u4fe1\u5ea6\uff08Wright & Masters, 1982\uff09\u662f %s", rel_txt[1]),
+    # 原文：，%s 低於 .50，個人分數要小心解釋。 | 。
+    if (length(low_w) > 0) sprintf("\uff0c%s \u4f4e\u65bc .50\uff0c\u500b\u4eba\u5206\u6578\u8981\u5c0f\u5fc3\u89e3\u91cb\u3002", zh_list(low_w)) else "\u3002"
   )
   rel_en <- paste0(
-    if (nrow(res$waves) > 1) sprintf("Across waves, %s ranged from %s to %s. ", rel_def_en, rel_txt[1], rel_txt[2]) else
-      sprintf("The %s was %s. ", sub("^the ", "", rel_def_en), rel_txt[1]),
-    if (length(low_w) > 0 && any(nzchar(low_w))) sprintf(
-      "Reliability was below .50 in %s, so individual abilities there have large errors. ", en_list(low_w))
+    if (nrow(res$waves) > 1) sprintf("The reliability of the abilities (Wright & Masters, 1982) ranged from %s to %s across waves", rel_txt[1], rel_txt[2]) else
+      sprintf("The reliability of the abilities (Wright & Masters, 1982) was %s", rel_txt[1]),
+    if (length(low_w) > 0) sprintf(", below .50 in %s. ", en_list(low_w)) else ". "
   )
   p2_zh <- paste0(
     # 原文：題目參數用條件最大概似法（conditional maximum likelihood, CML; Andersen, 1970）估計，
     "\u984c\u76ee\u53c3\u6578\u7528\u689d\u4ef6\u6700\u5927\u6982\u4f3c\u6cd5\uff08conditional maximum likelihood, CML; Andersen, 1970\uff09\u4f30\u8a08\uff0c",
-    # 原文：每個人%s的能力值用加權概似估計式（weighted likelihood estimator, WLE; Warm, 1989）估計。
-    sprintf("\u6bcf\u500b\u4eba%s\u7684\u80fd\u529b\u503c\u7528\u52a0\u6b0a\u6982\u4f3c\u4f30\u8a08\u5f0f\uff08weighted likelihood estimator, WLE; Warm, 1989\uff09\u4f30\u8a08\u3002",
-            # 原文：每一波
-            if (prep$has_wave) "\u6bcf\u4e00\u6ce2" else ""),
+    # 原文：能力值用加權概似估計式（weighted likelihood estimator, WLE; Warm, 1989）估計。
+    "\u80fd\u529b\u503c\u7528\u52a0\u6b0a\u6982\u4f3c\u4f30\u8a08\u5f0f\uff08weighted likelihood estimator, WLE; Warm, 1989\uff09\u4f30\u8a08\u3002",
     rel_zh,
-    # 原文：計算使用 kitsUI %s 的簡易模式（Tsai, 2026b），背後是 R 套件 kits %s（Tsai, 2026a）。
-    sprintf("\u8a08\u7b97\u4f7f\u7528 kitsUI %s \u7684\u7c21\u6613\u6a21\u5f0f\uff08Tsai, 2026b\uff09\uff0c\u80cc\u5f8c\u662f R \u5957\u4ef6 kits %s\uff08Tsai, 2026a\uff09\u3002", ver_ui, ver)
+    # 原文：計算使用 kitsUI %s（Tsai, 2026b）與 kits %s（Tsai, 2026a）。
+    sprintf("\u8a08\u7b97\u4f7f\u7528 kitsUI %s\uff08Tsai, 2026b\uff09\u8207 kits %s\uff08Tsai, 2026a\uff09\u3002", ver_ui, ver)
   )
   p2_en <- paste0(
-    "Item parameters were estimated by conditional maximum likelihood (CML; Andersen, 1970), and the ability of ",
-    sprintf("each person%s with the weighted likelihood estimator (WLE; Warm, 1989). ",
-            if (prep$has_wave) " in each wave" else ""),
+    "Item parameters were estimated by conditional maximum likelihood (CML; Andersen, 1970) and ",
+    "abilities by the weighted likelihood estimator (WLE; Warm, 1989). ",
     rel_en,
-    sprintf("We used the simple mode of kitsUI %s (Tsai, 2026b), which runs the R package kits %s (Tsai, 2026a).",
-            ver_ui, ver)
+    sprintf("We used kitsUI %s (Tsai, 2026b) and kits %s (Tsai, 2026a).", ver_ui, ver)
   )
 
   # 3 適配
@@ -1183,25 +1165,23 @@ kitsui_simple_method <- function(res) {
   infit <- rng(res$fit$infit)
   outfit <- rng(res$fit$outfit)
   p3_zh <- paste0(
-    # 原文：題目適配用未加權與加權適配均方（outfit and infit mean square; Wright & Masters, 1982）檢查，期望值是 1，0.6 到 1.4 是量表題適配的範圍（Wright & Linacre, 1994）。
-    "\u984c\u76ee\u9069\u914d\u7528\u672a\u52a0\u6b0a\u8207\u52a0\u6b0a\u9069\u914d\u5747\u65b9\uff08outfit and infit mean square; Wright & Masters, 1982\uff09\u6aa2\u67e5\uff0c\u671f\u671b\u503c\u662f 1\uff0c0.6 \u5230 1.4 \u662f\u91cf\u8868\u984c\u9069\u914d\u7684\u7bc4\u570d\uff08Wright & Linacre, 1994\uff09\u3002",
-    # 原文：infit 在 %s 到 %s 之間，outfit 在 %s 到 %s 之間，
-    sprintf("infit \u5728 %s \u5230 %s \u4e4b\u9593\uff0coutfit \u5728 %s \u5230 %s \u4e4b\u9593\uff0c", infit[1], infit[2], outfit[1], outfit[2]),
-    # 原文：%d 題都在適配範圍內。
-    if (length(misfit) == 0) sprintf("%d \u984c\u90fd\u5728\u9069\u914d\u7bc4\u570d\u5167\u3002", n_items) else
-      # 原文：%s 超出適配範圍。
-      sprintf("%s \u8d85\u51fa\u9069\u914d\u7bc4\u570d\u3002", zh_items(misfit))
+    # 原文：題目適配用未加權與加權適配均方（outfit and infit mean square; Wright & Masters, 1982）檢查，
+    "\u984c\u76ee\u9069\u914d\u7528\u672a\u52a0\u6b0a\u8207\u52a0\u6b0a\u9069\u914d\u5747\u65b9\uff08outfit and infit mean square; Wright & Masters, 1982\uff09\u6aa2\u67e5\uff0c",
+    # 原文：infit 在 %s 到 %s，outfit 在 %s 到 %s，
+    sprintf("infit \u5728 %s \u5230 %s\uff0coutfit \u5728 %s \u5230 %s\uff0c", infit[1], infit[2], outfit[1], outfit[2]),
+    # 原文：都在量表題的適配範圍 0.6 到 1.4 之內（Wright & Linacre, 1994）。
+    if (length(misfit) == 0) "\u90fd\u5728\u91cf\u8868\u984c\u7684\u9069\u914d\u7bc4\u570d 0.6 \u5230 1.4 \u4e4b\u5167\uff08Wright & Linacre, 1994\uff09\u3002" else
+      # 原文：%s 超出量表題的適配範圍 0.6 到 1.4（Wright & Linacre, 1994）。
+      sprintf("%s \u8d85\u51fa\u91cf\u8868\u984c\u7684\u9069\u914d\u7bc4\u570d 0.6 \u5230 1.4\uff08Wright & Linacre, 1994\uff09\u3002", zh_items(misfit))
   )
   p3_en <- paste0(
-    "Item fit was checked with the infit and outfit mean squares (Wright & Masters, 1982), which have an expected value ",
-    "of 1. Values from 0.6 to 1.4, the range for rating scale items, were taken as acceptable (Wright & Linacre, 1994). ",
-    sprintf("Infit ranged from %s to %s and outfit from %s to %s. ", infit[1], infit[2],
-            outfit[1], outfit[2]),
-    if (length(misfit) == 0) sprintf("All %s items were within this range.", en_n(n_items)) else
-      sprintf("%s fell outside this range.", en_list(misfit))
+    sprintf("Item fit was checked with the outfit and infit mean squares (Wright & Masters, 1982). Infit ranged from %s to %s and outfit from %s to %s. ",
+            infit[1], infit[2], outfit[1], outfit[2]),
+    if (length(misfit) == 0) "All items were within 0.6 to 1.4, the range for rating scale items (Wright & Linacre, 1994)." else
+      sprintf("%s fell outside 0.6 to 1.4, the range for rating scale items (Wright & Linacre, 1994).", en_list(misfit))
   )
 
-  # 4 共同題跨波穩定性
+  # 4 共同題跨波穩定性（推導在名詞小辭典，這裡只寫做法、標準與結果）
   p4_zh <- p4_en <- NULL
   if (!is.null(st)) {
     big <- \(items) purrr::map_chr(items, \(it) {
@@ -1211,68 +1191,47 @@ kitsui_simple_method <- function(res) {
     }) |> strsplit("|", fixed = TRUE)
     split <- prep$split
     split_zh <- purrr::imap_chr(split, \(w, it) sprintf(
-      # 原文：%s 在 %s 和其他波次的差異達到不穩定標準。因此把 %s 在 %s 的作答當作另一題（%s）分開估計，%s 就不再用來把 %s 接到其他波次（Kolen & Brennan, 2014）。
-      "%s \u5728 %s \u548c\u5176\u4ed6\u6ce2\u6b21\u7684\u5dee\u7570\u9054\u5230\u4e0d\u7a69\u5b9a\u6a19\u6e96\u3002\u56e0\u6b64\u628a %s \u5728 %s \u7684\u4f5c\u7b54\u7576\u4f5c\u53e6\u4e00\u984c\uff08%s\uff09\u5206\u958b\u4f30\u8a08\uff0c%s \u5c31\u4e0d\u518d\u7528\u4f86\u628a %s \u63a5\u5230\u5176\u4ed6\u6ce2\u6b21\uff08Kolen & Brennan, 2014\uff09\u3002",
-      q(it), zh_list(w), q(it), zh_list(w), q(kitsui_simple_split_name(it, w)), q(it), zh_list(w)))
+      # 原文：%s 在 %s 不穩定，所以把它在 %s 的作答當作另一題（%s），不再用來連結 %s（Kolen & Brennan, 2014）。
+      "%s \u5728 %s \u4e0d\u7a69\u5b9a\uff0c\u6240\u4ee5\u628a\u5b83\u5728 %s \u7684\u4f5c\u7b54\u7576\u4f5c\u53e6\u4e00\u984c\uff08%s\uff09\uff0c\u4e0d\u518d\u7528\u4f86\u9023\u7d50 %s\uff08Kolen & Brennan, 2014\uff09\u3002",
+      q(it), zh_list(w), zh_list(w), q(kitsui_simple_split_name(it, w)), zh_list(w)))
     split_en <- purrr::imap_chr(split, \(w, it) sprintf(paste0(
-      "Item %s differed between %s and the other waves beyond the criterion, so its responses in %s ",
-      "were estimated as a separate item (%s), and %s no longer linked %s to the other waves ",
-      "(Kolen & Brennan, 2014)."), it, en_list(w), en_list(w), kitsui_simple_split_name(it, w),
-      it, en_list(w)))
+      "Item %s was unstable in %s, so its responses there were estimated as a separate item (%s) ",
+      "that did not link %s (Kolen & Brennan, 2014)."), it, en_list(w), kitsui_simple_split_name(it, w),
+      en_list(w)))
     # 原文：LR = %.2f，df = %d，p %s
     lr <- sprintf("LR = %.2f\uff0cdf = %d\uff0cp %s", st$lr$LR, st$lr$df, kitsui_simple_p_text(st$lr$p))
     lr_en <- sprintf("LR = %.2f, df = %d, p %s", st$lr$LR, st$lr$df, kitsui_simple_p_text(st$lr$p))
     flagged <- big(st$flagged)
-    # 原文：所有共同題都沒有達到不穩定標準。
-    result_zh <- if (length(flagged) == 0) "\u6240\u6709\u5171\u540c\u984c\u90fd\u6c92\u6709\u9054\u5230\u4e0d\u7a69\u5b9a\u6a19\u6e96\u3002" else paste0(
-      # 原文：%s 達到不穩定標準（%s 和 %s 之間最大差 %s logit）。本研究保留這一題，解釋這兩波之間的變化時要考慮它的影響。
-      purrr::map_chr(flagged, \(f) sprintf("%s \u9054\u5230\u4e0d\u7a69\u5b9a\u6a19\u6e96\uff08%s \u548c %s \u4e4b\u9593\u6700\u5927\u5dee %s logit\uff09\u3002\u672c\u7814\u7a76\u4fdd\u7559\u9019\u4e00\u984c\uff0c\u89e3\u91cb\u9019\u5169\u6ce2\u4e4b\u9593\u7684\u8b8a\u5316\u6642\u8981\u8003\u616e\u5b83\u7684\u5f71\u97ff\u3002",
-                                           q(f[1]), f[2], f[3], f[4])), collapse = "")
-    result_en <- if (length(flagged) == 0) "No common item met the instability criterion." else
-      paste(purrr::map_chr(flagged, \(f) sprintf(
-        "Item %s met the instability criterion (largest difference %s logits, between %s and %s). We kept this item, and changes between these two waves should be read with it in mind.",
-        f[1], f[4], f[2], f[3])), collapse = " ")
+    result_zh <- if (length(flagged) == 0) {
+      # 原文：分開估計後， | 所有共同題都穩定。
+      paste0(if (length(split) > 0) "\u5206\u958b\u4f30\u8a08\u5f8c\uff0c" else "", "\u6240\u6709\u5171\u540c\u984c\u90fd\u7a69\u5b9a\u3002")
+    } else paste0(purrr::map_chr(flagged, \(f) sprintf(
+      # 原文：%s 不穩定（%s 和 %s 之間差 %s logit），本研究保留這一題。
+      "%s \u4e0d\u7a69\u5b9a\uff08%s \u548c %s \u4e4b\u9593\u5dee %s logit\uff09\uff0c\u672c\u7814\u7a76\u4fdd\u7559\u9019\u4e00\u984c\u3002", q(f[1]), f[2], f[3], f[4])), collapse = "")
+    result_en <- if (length(flagged) == 0) {
+      paste0(if (length(split) > 0) "After this, " else "", "all common items were stable.")
+    } else paste(purrr::map_chr(flagged, \(f) sprintf(
+      "Item %s was unstable (%s logits between %s and %s) and was kept.", f[1], f[4], f[2], f[3])),
+      collapse = " ")
     p4_zh <- paste0(
-      # 原文：共同題的跨波穩定性用差異試題功能（differential item functioning, DIF; Holland & Thayer, 1986）檢查：每個波次各自用 CML 估計題目參數，
-      "\u5171\u540c\u984c\u7684\u8de8\u6ce2\u7a69\u5b9a\u6027\u7528\u5dee\u7570\u8a66\u984c\u529f\u80fd\uff08differential item functioning, DIF; Holland & Thayer, 1986\uff09\u6aa2\u67e5\uff1a\u6bcf\u500b\u6ce2\u6b21\u5404\u81ea\u7528 CML \u4f30\u8a08\u984c\u76ee\u53c3\u6578\uff0c",
-      # 原文：再用 Wald z 檢定（Wald z test，差異除以它的標準誤）比較每一對波次之間同一題同一步的參數差異。
-      "\u518d\u7528 Wald z \u6aa2\u5b9a\uff08Wald z test\uff0c\u5dee\u7570\u9664\u4ee5\u5b83\u7684\u6a19\u6e96\u8aa4\uff09\u6bd4\u8f03\u6bcf\u4e00\u5c0d\u6ce2\u6b21\u4e4b\u9593\u540c\u4e00\u984c\u540c\u4e00\u6b65\u7684\u53c3\u6578\u5dee\u7570\u3002",
-      # 原文：差異至少 0.43 logit、而且在 .05 水準顯著（|z| ≥ 1.96）的題，當作跨波不穩定。
-      "\u5dee\u7570\u81f3\u5c11 0.43 logit\u3001\u800c\u4e14\u5728 .05 \u6c34\u6e96\u986f\u8457\uff08|z| \u2265 1.96\uff09\u7684\u984c\uff0c\u7576\u4f5c\u8de8\u6ce2\u4e0d\u7a69\u5b9a\u3002",
-      # 原文：美國教育測驗服務中心（Educational Testing Service, ETS）把差異不顯著、或小於 1.0 delta 的題歸為 A 級，也就是可以忽略的差異（Zwick, 2012）。
-      "\u7f8e\u570b\u6559\u80b2\u6e2c\u9a57\u670d\u52d9\u4e2d\u5fc3\uff08Educational Testing Service, ETS\uff09\u628a\u5dee\u7570\u4e0d\u986f\u8457\u3001\u6216\u5c0f\u65bc 1.0 delta \u7684\u984c\u6b78\u70ba A \u7d1a\uff0c\u4e5f\u5c31\u662f\u53ef\u4ee5\u5ffd\u7565\u7684\u5dee\u7570\uff08Zwick, 2012\uff09\u3002",
-      # 原文：這個規則原本用在 0、1 分題的 Mantel–Haenszel 方法（Mantel–Haenszel procedure, MH）：
-      "\u9019\u500b\u898f\u5247\u539f\u672c\u7528\u5728 0\u30011 \u5206\u984c\u7684 Mantel\u2013Haenszel \u65b9\u6cd5\uff08Mantel\u2013Haenszel procedure, MH\uff09\uff1a",
-      # 原文：delta 是 MH 共同勝算比取自然對數再乘上 −2.35（Holland & Thayer, 1986）。
-      "delta \u662f MH \u5171\u540c\u52dd\u7b97\u6bd4\u53d6\u81ea\u7136\u5c0d\u6578\u518d\u4e58\u4e0a \u22122.35\uff08Holland & Thayer, 1986\uff09\u3002",
-      # 原文：對數勝算比的單位就是 logit，負號只決定方向，所以 1.0 delta 等於 1.0 ÷ 2.35 = 0.43 logit。
-      "\u5c0d\u6578\u52dd\u7b97\u6bd4\u7684\u55ae\u4f4d\u5c31\u662f logit\uff0c\u8ca0\u865f\u53ea\u6c7a\u5b9a\u65b9\u5411\uff0c\u6240\u4ee5 1.0 delta \u7b49\u65bc 1.0 \u00f7 2.35 = 0.43 logit\u3002",
-      # 原文：本研究把同一個界線用在部分計分模式的每一步，標出的就是不屬於 A 級的題。
-      "\u672c\u7814\u7a76\u628a\u540c\u4e00\u500b\u754c\u7dda\u7528\u5728\u90e8\u5206\u8a08\u5206\u6a21\u5f0f\u7684\u6bcf\u4e00\u6b65\uff0c\u6a19\u51fa\u7684\u5c31\u662f\u4e0d\u5c6c\u65bc A \u7d1a\u7684\u984c\u3002",
-      paste0(split_zh, collapse = ""),
-      # 原文：分開估計後再檢查一次。
-      if (length(split) > 0) "\u5206\u958b\u4f30\u8a08\u5f8c\u518d\u6aa2\u67e5\u4e00\u6b21\u3002" else "",
-      # 原文：概似比檢定（likelihood-ratio test, LR; Andersen, 1973）的結果是 %s，樣本大時很小的差異也會顯著，所以只當整體參考，判斷以每一題的差異大小為準。
-      sprintf("\u6982\u4f3c\u6bd4\u6aa2\u5b9a\uff08likelihood-ratio test, LR; Andersen, 1973\uff09\u7684\u7d50\u679c\u662f %s\uff0c\u6a23\u672c\u5927\u6642\u5f88\u5c0f\u7684\u5dee\u7570\u4e5f\u6703\u986f\u8457\uff0c\u6240\u4ee5\u53ea\u7576\u6574\u9ad4\u53c3\u8003\uff0c\u5224\u65b7\u4ee5\u6bcf\u4e00\u984c\u7684\u5dee\u7570\u5927\u5c0f\u70ba\u6e96\u3002", lr),
-      result_zh
+      # 原文：共同題的跨波穩定性用差異試題功能（differential item functioning, DIF; Holland & Thayer, 1986）檢查：
+      "\u5171\u540c\u984c\u7684\u8de8\u6ce2\u7a69\u5b9a\u6027\u7528\u5dee\u7570\u8a66\u984c\u529f\u80fd\uff08differential item functioning, DIF; Holland & Thayer, 1986\uff09\u6aa2\u67e5\uff1a",
+      # 原文：各波次分開估計，以 Wald z 檢定比較兩兩波次同一步的難度。
+      "\u5404\u6ce2\u6b21\u5206\u958b\u4f30\u8a08\uff0c\u4ee5 Wald z \u6aa2\u5b9a\u6bd4\u8f03\u5169\u5169\u6ce2\u6b21\u540c\u4e00\u6b65\u7684\u96e3\u5ea6\u3002",
+      # 原文：差異至少 0.43 logit 且達 .05 顯著的題當作不穩定，也就是不屬於美國教育測驗服務中心
+      "\u5dee\u7570\u81f3\u5c11 0.43 logit \u4e14\u9054 .05 \u986f\u8457\u7684\u984c\u7576\u4f5c\u4e0d\u7a69\u5b9a\uff0c\u4e5f\u5c31\u662f\u4e0d\u5c6c\u65bc\u7f8e\u570b\u6559\u80b2\u6e2c\u9a57\u670d\u52d9\u4e2d\u5fc3",
+      # 原文：（Educational Testing Service, ETS）的 A 級（Zwick, 2012）。
+      "\uff08Educational Testing Service, ETS\uff09\u7684 A \u7d1a\uff08Zwick, 2012\uff09\u3002",
+      paste0(split_zh, collapse = ""), result_zh,
+      # 原文：概似比檢定（likelihood-ratio test, LR; Andersen, 1973）只當整體參考，%s。
+      sprintf("\u6982\u4f3c\u6bd4\u6aa2\u5b9a\uff08likelihood-ratio test, LR; Andersen, 1973\uff09\u53ea\u7576\u6574\u9ad4\u53c3\u8003\uff0c%s\u3002", lr)
     )
     p4_en <- paste(c(
-      "The stability of the common items across waves was checked as differential item functioning (DIF; Holland & Thayer, 1986).",
-      "Each wave was calibrated on its own by CML, and the same step of the same item was compared between every two waves with a Wald z test, the difference divided by its standard error.",
-      # 原文：An item was taken as unstable when a difference was at least 0.43 logits and significant at .05 (|z| ≥ 1.96).
-      "An item was taken as unstable when a difference was at least 0.43 logits and significant at .05 (|z| \u2265 1.96).",
-      "The Educational Testing Service (ETS) places an item in category A, a negligible difference, when the difference is not significant or is smaller than 1.0 on the delta scale (Zwick, 2012).",
-      # 原文：The rule was made for the Mantel–Haenszel (MH) procedure with items scored 0 or 1, where delta is −2.35 times the natural log of the MH common odds ratio (Holland & Thayer, 1986).
-      "The rule was made for the Mantel\u2013Haenszel (MH) procedure with items scored 0 or 1, where delta is \u22122.35 times the natural log of the MH common odds ratio (Holland & Thayer, 1986).",
-      # 原文：A log odds ratio is in logits and the minus sign only sets the direction, so 1.0 delta is 1.0 ÷ 2.35 = 0.43 logits.
-      "A log odds ratio is in logits and the minus sign only sets the direction, so 1.0 delta is 1.0 \u00f7 2.35 = 0.43 logits.",
-      "We applied the same cutoff to each step of the PCM, so the items flagged here are those outside category A.",
-      split_en,
-      if (length(split) > 0) "The items were then checked again." else NULL,
-      sprintf(paste0("Andersen's (1973) likelihood-ratio (LR) test gave %s. Because even small differences ",
-                     "are significant in large samples, it was used only as an overall check, and items ",
-                     "were judged by the size of their differences."), lr_en),
-      result_en
+      "The stability of the common items across waves was checked as differential item functioning (DIF; Holland & Thayer, 1986):",
+      "each wave was calibrated separately, and the same step was compared between every two waves with a Wald z test.",
+      "An item was unstable when a difference was at least 0.43 logits and significant at .05, that is, outside category A of the Educational Testing Service (ETS; Zwick, 2012).",
+      split_en, result_en,
+      sprintf("Andersen's (1973) likelihood-ratio (LR) test was used only as an overall check, %s.", lr_en)
     ), collapse = " ")
   }
 
@@ -1305,7 +1264,7 @@ kitsui_simple_refs <- function() {
     "(R package version %s) [Computer software]. https://github.com/jiewenTsai/kits"),
     utils::packageVersion("kits")),
     tsai_ui = sprintf(paste0(
-      "Tsai, J.-W. (2026b). kitsUI: KIT scale construction tool (Version %s) [Computer software]. ",
+      "Tsai, J.-W. (2026b). kitsUI: Shiny User Interface for 'kits' (Version %s) [Computer software]. ",
       "https://github.com/jiewenTsai/kitsUI"), kitsui_version()))
 }
 

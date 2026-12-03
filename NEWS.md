@@ -1,3 +1,12 @@
+# kitsUI 0.9.2
+
+* New title: 「kitsUI: Shiny User Interface for 'kits'」 (DESCRIPTION, README, GitHub, the
+  reference in the method paragraph, and `citation("kitsUI")`, which is new).
+* The method paragraph is about half as long. The stability part keeps the rule, the ETS
+  category A reference and the result; how 0.43 logits comes from 1.0 delta is in 名詞小辭典 only.
+* One wave of data: checked that the results show (the blank page was the folded design plot of
+  0.9.1 before d2f5422).
+
 # kitsUI 0.9.1
 
 Simple mode (「簡易模式」), from the first feedback:
