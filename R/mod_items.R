@@ -601,8 +601,8 @@ items_result_ui <- function(ns, sc, pick, n_rows = length(sc), has_attention = T
              "infit\u3001outfit \u63a5\u8fd1 1 \u6700\u597d\u3002",
              # 原文：flag 是 kits 依 infit、outfit 給的判斷：兩個都在 0.6–1.4 之間是 ok。
              "flag \u662f kits \u4f9d infit\u3001outfit \u7d66\u7684\u5224\u65b7\uff1a\u5169\u500b\u90fd\u5728 0.6\u20131.4 \u4e4b\u9593\u662f ok\u3002",
-             # 原文：任一個大於 1.4 是 underfit（比模型預期亂），小於 0.6 是 overfit（比模型預期整齊）。
-             "\u4efb\u4e00\u500b\u5927\u65bc 1.4 \u662f underfit\uff08\u6bd4\u6a21\u578b\u9810\u671f\u4e82\uff09\uff0c\u5c0f\u65bc 0.6 \u662f overfit\uff08\u6bd4\u6a21\u578b\u9810\u671f\u6574\u9f4a\uff09\u3002"),
+             # 原文：任一個大於 1.4 是 underfit（比模式預期亂），小於 0.6 是 overfit（比模式預期整齊）。
+             "\u4efb\u4e00\u500b\u5927\u65bc 1.4 \u662f underfit\uff08\u6bd4\u6a21\u5f0f\u9810\u671f\u4e82\uff09\uff0c\u5c0f\u65bc 0.6 \u662f overfit\uff08\u6bd4\u6a21\u5f0f\u9810\u671f\u6574\u9f4a\uff09\u3002"),
         scroll(ns("fit")),
         dl(ns("dl_fit"))
       ),
@@ -1323,8 +1323,8 @@ items_plot_help <- function(type) {
     fit = paste("\u6bcf\u4e00\u984c\u7684 infit\uff08\u5713\u9ede\uff09\u8207 outfit\uff08\u65b9\u584a\uff09\uff1b\u7070\u8272\u5e36\u662f 0.6\u20131.4\u3002",
                 # 原文：點的顏色只看它自己（infit 或 outfit）在不在帶子裡。
                 "\u9ede\u7684\u984f\u8272\u53ea\u770b\u5b83\u81ea\u5df1\uff08infit \u6216 outfit\uff09\u5728\u4e0d\u5728\u5e36\u5b50\u88e1\u3002"),
-    # 原文：點是各波次的孩子實際通過（得 1 分以上）的百分比，虛線是模型預期的通過百分比。
-    observed = paste("\u9ede\u662f\u5404\u6ce2\u6b21\u7684\u5b69\u5b50\u5be6\u969b\u901a\u904e\uff08\u5f97 1 \u5206\u4ee5\u4e0a\uff09\u7684\u767e\u5206\u6bd4\uff0c\u865b\u7dda\u662f\u6a21\u578b\u9810\u671f\u7684\u901a\u904e\u767e\u5206\u6bd4\u3002",
+    # 原文：點是各波次的孩子實際通過（得 1 分以上）的百分比，虛線是模式預期的通過百分比。
+    observed = paste("\u9ede\u662f\u5404\u6ce2\u6b21\u7684\u5b69\u5b50\u5be6\u969b\u901a\u904e\uff08\u5f97 1 \u5206\u4ee5\u4e0a\uff09\u7684\u767e\u5206\u6bd4\uff0c\u865b\u7dda\u662f\u6a21\u5f0f\u9810\u671f\u7684\u901a\u904e\u767e\u5206\u6bd4\u3002",
                      # 原文：兩者要接近。
                      "\u5169\u8005\u8981\u63a5\u8fd1\u3002"),
     # 原文：點的顏色是「固定了哪些題」的狀態。

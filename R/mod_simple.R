@@ -23,14 +23,14 @@ mod_simple_ui <- function(id) {
         # 原文：從上到下看結果：每一段都有「怎麼看」。最後下載全部結果。
         "\u5f9e\u4e0a\u5230\u4e0b\u770b\u7d50\u679c\uff1a\u6bcf\u4e00\u6bb5\u90fd\u6709\u300c\u600e\u9ebc\u770b\u300d\u3002\u6700\u5f8c\u4e0b\u8f09\u5168\u90e8\u7d50\u679c\u3002"
       ),
-      # 原文：題目參數、適配、跨波穩定性、每一列的能力值（可以直接用在成長模型）、
-      output = paste0("\u984c\u76ee\u53c3\u6578\u3001\u9069\u914d\u3001\u8de8\u6ce2\u7a69\u5b9a\u6027\u3001\u6bcf\u4e00\u5217\u7684\u80fd\u529b\u503c\uff08\u53ef\u4ee5\u76f4\u63a5\u7528\u5728\u6210\u9577\u6a21\u578b\uff09\u3001",
+      # 原文：題目參數、適配、跨波穩定性、每一列的能力值（可以直接用在成長模式）、
+      output = paste0("\u984c\u76ee\u53c3\u6578\u3001\u9069\u914d\u3001\u8de8\u6ce2\u7a69\u5b9a\u6027\u3001\u6bcf\u4e00\u5217\u7684\u80fd\u529b\u503c\uff08\u53ef\u4ee5\u76f4\u63a5\u7528\u5728\u6210\u9577\u6a21\u5f0f\uff09\u3001",
                       # 原文：分數對照表、方法描述與文獻、重現結果的 R 程式。
                       "\u5206\u6578\u5c0d\u7167\u8868\u3001\u65b9\u6cd5\u63cf\u8ff0\u8207\u6587\u737b\u3001\u91cd\u73fe\u7d50\u679c\u7684 R \u7a0b\u5f0f\u3002")
     ),
-    kitDesign::kit_callout(
+    kitDesign::kit_detail(
       # 原文：這個模式在做什麼？
-      shiny::tags$strong("\u9019\u500b\u6a21\u5f0f\u5728\u505a\u4ec0\u9ebc\uff1f"),
+      "\u9019\u500b\u6a21\u5f0f\u5728\u505a\u4ec0\u9ebc\uff1f",
       # 原文：例如情緒表達在 G1–G3 有五題，G4 有四題，其中三題四波都有。
       paste0("\u4f8b\u5982\u60c5\u7dd2\u8868\u9054\u5728 G1\u2013G3 \u6709\u4e94\u984c\uff0cG4 \u6709\u56db\u984c\uff0c\u5176\u4e2d\u4e09\u984c\u56db\u6ce2\u90fd\u6709\u3002",
              # 原文：不用只留三題共同題：把四波疊在一起一次估計全部題目的參數，
@@ -106,8 +106,8 @@ simple_choices_ui <- function(ns) {
     # 原文：3. 開始計算
     shiny::h5("3. \u958b\u59cb\u8a08\u7b97"),
     shiny::tags$small(class = "kit-hint d-block",
-                      # 原文：用部分給分模型一次估計全部的題，約幾秒到一分鐘。
-                      "\u7528\u90e8\u5206\u7d66\u5206\u6a21\u578b\u4e00\u6b21\u4f30\u8a08\u5168\u90e8\u7684\u984c\uff0c\u7d04\u5e7e\u79d2\u5230\u4e00\u5206\u9418\u3002"),
+                      # 原文：用部分計分模式一次估計全部的題，約幾秒到一分鐘。
+                      "\u7528\u90e8\u5206\u8a08\u5206\u6a21\u5f0f\u4e00\u6b21\u4f30\u8a08\u5168\u90e8\u7684\u984c\uff0c\u7d04\u5e7e\u79d2\u5230\u4e00\u5206\u9418\u3002"),
     shiny::uiOutput(ns("ready")),
     # 原文：開始計算
     kitDesign::kit_button(ns("run"), "\u958b\u59cb\u8a08\u7b97", "primary", disabled = TRUE)
@@ -178,7 +178,7 @@ mod_simple_server <- function(id) {
                           "\u4e0d\u662f\u984c\u76ee\u7684\u6b04\uff08\u4f8b\u5982\u7e3d\u5206\u3001\u6027\u5225\u3001\u5e74\u9f61\uff09\u8acb\u4e0d\u8981\u52fe\u3002")
       )
     })
-    # 波次的順序：可以拖曳調整；成長模型的時間（time）照這個順序是 1、2、3…
+    # 波次的順序：可以拖曳調整；成長模式的時間（time）照這個順序是 1、2、3…
     output$order_ui <- shiny::renderUI({
       df <- raw()$data
       w <- input$wave %||% ""
@@ -192,8 +192,8 @@ mod_simple_server <- function(id) {
                               multiple = TRUE,
                               options = list(plugins = list("drag_drop", "remove_button"))),
         shiny::tags$small(class = "kit-hint d-block",
-                          # 原文：成長模型的時間（time）照這個順序編成 1、2、3…。
-                          "\u6210\u9577\u6a21\u578b\u7684\u6642\u9593\uff08time\uff09\u7167\u9019\u500b\u9806\u5e8f\u7de8\u6210 1\u30012\u30013\u2026\u3002")
+                          # 原文：成長模式的時間（time）照這個順序編成 1、2、3…。
+                          "\u6210\u9577\u6a21\u5f0f\u7684\u6642\u9593\uff08time\uff09\u7167\u9019\u500b\u9806\u5e8f\u7de8\u6210 1\u30012\u30013\u2026\u3002")
       )
     })
 
@@ -219,6 +219,11 @@ mod_simple_server <- function(id) {
       shiny::req(length(p$problems) == 0)
       kitsui_simple_design(p)
     }, digits = 0)
+    output$design_plot <- plotly::renderPlotly({
+      p <- shiny::req(prep())
+      shiny::req(length(p$problems) == 0)
+      simple_design_plot(p)
+    })
 
     kitDesign::kit_run_gate(session, output, missing = shiny::reactive({
       r <- raw()
@@ -323,6 +328,8 @@ mod_simple_server <- function(id) {
     output$patterns <- kit_table(tables()$patterns, digits = 0)
     output$table <- kit_table(tables()$table)
     output$stability_plot <- plotly::renderPlotly(simple_stability_plot(res()$stability))
+    output$wright <- plotly::renderPlotly(simple_wright_plot(full()))
+    output$growth <- plotly::renderPlotly(simple_growth_plot(full()))
     output$basis <- shiny::renderUI(simple_basis_ui())
     output$glossary <- shiny::renderUI(simple_glossary_ui())
     output$method <- shiny::renderUI(simple_method_ui(kitsui_simple_method(full())))
@@ -360,7 +367,7 @@ mod_simple_server <- function(id) {
   })
 }
 
-# 資料檢查（按「開始計算」之前）：紅色是要先處理的問題；可以算時是一段說明（不是【完成】）
+# 資料檢查（按「開始計算」之前）：紅色是要先處理的問題；可以算時是一段說明（不是【完成】）與設計圖
 simple_check_ui <- function(ns, p, done = FALSE) {
   if (length(p$problems) > 0) {
     return(kitDesign::kit_status_ui(kitDesign::kit_status(
@@ -386,24 +393,25 @@ simple_check_ui <- function(ns, p, done = FALSE) {
       warn = length(p$warnings) > 0
     ),
     kitDesign::kit_detail(
-      # 原文：資料檢查：每個波次有哪些題
-      "\u8cc7\u6599\u6aa2\u67e5\uff1a\u6bcf\u500b\u6ce2\u6b21\u6709\u54ea\u4e9b\u984c",
+      # 原文：設計圖：每個波次有哪些題
+      "\u8a2d\u8a08\u5716\uff1a\u6bcf\u500b\u6ce2\u6b21\u6709\u54ea\u4e9b\u984c",
       shiny::tags$p(class = "kit-hint",
-                    # 原文：每一格是那個波次有作答的列數；0 表示那一波沒有施測這一題。
-                    "\u6bcf\u4e00\u683c\u662f\u90a3\u500b\u6ce2\u6b21\u6709\u4f5c\u7b54\u7684\u5217\u6578\uff1b0 \u8868\u793a\u90a3\u4e00\u6ce2\u6c92\u6709\u65bd\u6e2c\u9019\u4e00\u984c\u3002",
+                    # 原文：有顏色的格子是那個波次有施測的題，空白是沒有施測；顏色越深，得 1 分以上的人越多。
+                    "\u6709\u984f\u8272\u7684\u683c\u5b50\u662f\u90a3\u500b\u6ce2\u6b21\u6709\u65bd\u6e2c\u7684\u984c\uff0c\u7a7a\u767d\u662f\u6c92\u6709\u65bd\u6e2c\uff1b\u984f\u8272\u8d8a\u6df1\uff0c\u5f97 1 \u5206\u4ee5\u4e0a\u7684\u4eba\u8d8a\u591a\u3002",
                     # 原文：共同題（每一波都有的題）把各波次接在同一把尺上，最好至少 3 題。
-                    "\u5171\u540c\u984c\uff08\u6bcf\u4e00\u6ce2\u90fd\u6709\u7684\u984c\uff09\u628a\u5404\u6ce2\u6b21\u63a5\u5728\u540c\u4e00\u628a\u5c3a\u4e0a\uff0c\u6700\u597d\u81f3\u5c11 3 \u984c\u3002",
-                    # 原文：波次照左邊「波次的順序」排。
-                    "\u6ce2\u6b21\u7167\u5de6\u908a\u300c\u6ce2\u6b21\u7684\u9806\u5e8f\u300d\u6392\u3002"),
-      shiny::tags$div(class = "kit-table-scroll", shiny::tableOutput(ns("design"))),
-      open = TRUE
+                    "\u5171\u540c\u984c\uff08\u6bcf\u4e00\u6ce2\u90fd\u6709\u7684\u984c\uff09\u628a\u5404\u6ce2\u6b21\u63a5\u5728\u540c\u4e00\u628a\u5c3a\u4e0a\uff0c\u6700\u597d\u81f3\u5c11 3 \u984c\u3002"),
+      plotly::plotlyOutput(ns("design_plot"), height = simple_plot_height(waves)),
+      # 原文：每一格的列數
+      kitDesign::kit_detail("\u6bcf\u4e00\u683c\u7684\u5217\u6578", shiny::tags$div(class = "kit-table-scroll",
+                                                       shiny::tableOutput(ns("design")))),
+      open = !done
     )
   )
 }
 
-# 結果：六段，每一段先說怎麼看
+# 結果：三段，每一段先說怎麼看；次要的表收在「點開看」裡
 simple_results_ui <- function(ns, res) {
-  st <- res$stability
+  multi <- length(res$prep$waves) > 1
   section <- \(title, how, ...) shiny::tagList(
     shiny::h4(title),
     # 原文：怎麼看：
@@ -411,83 +419,85 @@ simple_results_ui <- function(ns, res) {
     ...
   )
   scroll <- \(id) shiny::tags$div(class = "kit-table-scroll", shiny::tableOutput(ns(id)))
+  downloads <- \(...) shiny::tags$div(class = "kit-downloads", ...)
   shiny::tagList(
     # 原文：名詞小辭典（看不懂的字先查這裡）
     kitDesign::kit_detail("\u540d\u8a5e\u5c0f\u8fad\u5178\uff08\u770b\u4e0d\u61c2\u7684\u5b57\u5148\u67e5\u9019\u88e1\uff09", shiny::uiOutput(ns("glossary"))),
     section(
-      # 原文：1 題目參數
-      "1 \u984c\u76ee\u53c3\u6578",
-      # 原文：每一題每一個步驟（從 k−1 分到 k 分）一列。difficulty 越大越難，單位是 logit；
-      paste0("\u6bcf\u4e00\u984c\u6bcf\u4e00\u500b\u6b65\u9a5f\uff08\u5f9e k\u22121 \u5206\u5230 k \u5206\uff09\u4e00\u5217\u3002difficulty \u8d8a\u5927\u8d8a\u96e3\uff0c\u55ae\u4f4d\u662f logit\uff1b",
-             # 原文：threshold 是能力值到這裡時，一半的人可以得到這個分數以上。
-             "threshold \u662f\u80fd\u529b\u503c\u5230\u9019\u88e1\u6642\uff0c\u4e00\u534a\u7684\u4eba\u53ef\u4ee5\u5f97\u5230\u9019\u500b\u5206\u6578\u4ee5\u4e0a\u3002",
-             # 原文：每一題的參數只有一組，各波次共用。
-             "\u6bcf\u4e00\u984c\u7684\u53c3\u6578\u53ea\u6709\u4e00\u7d44\uff0c\u5404\u6ce2\u6b21\u5171\u7528\u3002"),
-      scroll("coef"), shiny::tags$div(class = "kit-downloads", ui_download(ns("dl_items")))
+      # 原文：1 題目
+      "1 \u984c\u76ee",
+      # 原文：Wright map 左邊是每個人每一波的能力值，右邊是每一題每個步驟的位置，單位都是 logit。
+      paste0("Wright map \u5de6\u908a\u662f\u6bcf\u500b\u4eba\u6bcf\u4e00\u6ce2\u7684\u80fd\u529b\u503c\uff0c\u53f3\u908a\u662f\u6bcf\u4e00\u984c\u6bcf\u500b\u6b65\u9a5f\u7684\u4f4d\u7f6e\uff0c\u55ae\u4f4d\u90fd\u662f logit\u3002",
+             # 原文：步驟落在大部分人的範圍內，題目就測得到這群人。
+             "\u6b65\u9a5f\u843d\u5728\u5927\u90e8\u5206\u4eba\u7684\u7bc4\u570d\u5167\uff0c\u984c\u76ee\u5c31\u6e2c\u5f97\u5230\u9019\u7fa4\u4eba\u3002",
+             # 原文：下面的表是題目適配：infit、outfit 在 0.6–1.4 之間算適配（Wright & Linacre, 1994）；
+             "\u4e0b\u9762\u7684\u8868\u662f\u984c\u76ee\u9069\u914d\uff1ainfit\u3001outfit \u5728 0.6\u20131.4 \u4e4b\u9593\u7b97\u9069\u914d\uff08Wright & Linacre, 1994\uff09\uff1b",
+             # 原文：flag 不是 ok 的題，看看題意是否不清楚或和其他題測的不一樣。
+             "flag \u4e0d\u662f ok \u7684\u984c\uff0c\u770b\u770b\u984c\u610f\u662f\u5426\u4e0d\u6e05\u695a\u6216\u548c\u5176\u4ed6\u984c\u6e2c\u7684\u4e0d\u4e00\u6a23\u3002"),
+      plotly::plotlyOutput(ns("wright"), height = "380px"),
+      scroll("fit"),
+      shiny::tags$small(class = "kit-hint d-block",
+                        # 原文：n 是用來算適配的列數（滿分和零分的列不算）；pvalue 是平均得分 ÷ 滿分；
+                        "n \u662f\u7528\u4f86\u7b97\u9069\u914d\u7684\u5217\u6578\uff08\u6eff\u5206\u548c\u96f6\u5206\u7684\u5217\u4e0d\u7b97\uff09\uff1bpvalue \u662f\u5e73\u5747\u5f97\u5206 \u00f7 \u6eff\u5206\uff1b",
+                        # 原文：rir 是這題和其他題總分的相關，太低（例如 < .2）也值得看一下。
+                        "rir \u662f\u9019\u984c\u548c\u5176\u4ed6\u984c\u7e3d\u5206\u7684\u76f8\u95dc\uff0c\u592a\u4f4e\uff08\u4f8b\u5982 < .2\uff09\u4e5f\u503c\u5f97\u770b\u4e00\u4e0b\u3002"),
+      kitDesign::kit_detail(
+        # 原文：題目參數（difficulty、threshold）
+        "\u984c\u76ee\u53c3\u6578\uff08difficulty\u3001threshold\uff09",
+        shiny::tags$p(class = "kit-hint",
+                      # 原文：每一題每一個步驟（從 k−1 分到 k 分）一列。difficulty 越大越難；
+                      "\u6bcf\u4e00\u984c\u6bcf\u4e00\u500b\u6b65\u9a5f\uff08\u5f9e k\u22121 \u5206\u5230 k \u5206\uff09\u4e00\u5217\u3002difficulty \u8d8a\u5927\u8d8a\u96e3\uff1b",
+                      # 原文：threshold 是能力值到這裡時，一半的人可以得到這個分數以上。
+                      "threshold \u662f\u80fd\u529b\u503c\u5230\u9019\u88e1\u6642\uff0c\u4e00\u534a\u7684\u4eba\u53ef\u4ee5\u5f97\u5230\u9019\u500b\u5206\u6578\u4ee5\u4e0a\u3002",
+                      # 原文：每一題的參數只有一組，各波次共用。
+                      "\u6bcf\u4e00\u984c\u7684\u53c3\u6578\u53ea\u6709\u4e00\u7d44\uff0c\u5404\u6ce2\u6b21\u5171\u7528\u3002"),
+        scroll("coef")
+      ),
+      simple_stability_ui(ns, res),
+      downloads(ui_download(ns("dl_items")), ui_download(ns("dl_fit")),
+                if (!is.null(res$stability)) ui_download(ns("dl_stability")))
     ),
     section(
-      # 原文：2 題目適配
-      "2 \u984c\u76ee\u9069\u914d",
-      # 原文：infit、outfit 是題目和模型合不合（期望值 1）。0.6–1.4 之間算適配
-      paste0("infit\u3001outfit \u662f\u984c\u76ee\u548c\u6a21\u578b\u5408\u4e0d\u5408\uff08\u671f\u671b\u503c 1\uff09\u30020.6\u20131.4 \u4e4b\u9593\u7b97\u9069\u914d",
-             # 原文：（Wright & Linacre, 1994）；flag 不是 ok 的題，看看題意是否不清楚或和其他題測的不一樣。
-             "\uff08Wright & Linacre, 1994\uff09\uff1bflag \u4e0d\u662f ok \u7684\u984c\uff0c\u770b\u770b\u984c\u610f\u662f\u5426\u4e0d\u6e05\u695a\u6216\u548c\u5176\u4ed6\u984c\u6e2c\u7684\u4e0d\u4e00\u6a23\u3002",
-             # 原文：n 是用來算適配的列數（滿分和零分的列不算）；pvalue 是平均得分 ÷ 滿分；
-             "n \u662f\u7528\u4f86\u7b97\u9069\u914d\u7684\u5217\u6578\uff08\u6eff\u5206\u548c\u96f6\u5206\u7684\u5217\u4e0d\u7b97\uff09\uff1bpvalue \u662f\u5e73\u5747\u5f97\u5206 \u00f7 \u6eff\u5206\uff1b",
-             # 原文：rir 是這題和其他題總分的相關，太低（例如 < .2）也值得看一下。
-             "rir \u662f\u9019\u984c\u548c\u5176\u4ed6\u984c\u7e3d\u5206\u7684\u76f8\u95dc\uff0c\u592a\u4f4e\uff08\u4f8b\u5982 < .2\uff09\u4e5f\u503c\u5f97\u770b\u4e00\u4e0b\u3002"),
-      scroll("fit"), shiny::tags$div(class = "kit-downloads", ui_download(ns("dl_fit")))
-    ),
-    section(
-      # 原文：3 共同題跨波穩定性
-      "3 \u5171\u540c\u984c\u8de8\u6ce2\u7a69\u5b9a\u6027",
-      kitsui_simple_stability_text(st),
-      if (!is.null(st)) shiny::tagList(
-        plotly::plotlyOutput(ns("stability_plot"), height = "280px"),
-        scroll("stability"),
-        simple_split_ui(ns, res),
-        # 原文：每一對波次、每個步驟的差異
-        kitDesign::kit_detail("\u6bcf\u4e00\u5c0d\u6ce2\u6b21\u3001\u6bcf\u500b\u6b65\u9a5f\u7684\u5dee\u7570", scroll("stability_steps")),
-        shiny::tags$div(class = "kit-downloads", ui_download(ns("dl_stability")))
+      # 原文：2 每個人的能力值
+      "2 \u6bcf\u500b\u4eba\u7684\u80fd\u529b\u503c",
+      # 原文：圖是各波次能力值的中位數，線段是 P25 到 P75。
+      paste0(if (multi) "\u5716\u662f\u5404\u6ce2\u6b21\u80fd\u529b\u503c\u7684\u4e2d\u4f4d\u6578\uff0c\u7dda\u6bb5\u662f P25 \u5230 P75\u3002" else "",
+             # 原文：表是每個人一列：ability_t1、ability_t2… 是每一波的能力值（WLE，Warm, 1989），
+             "\u8868\u662f\u6bcf\u500b\u4eba\u4e00\u5217\uff1aability_t1\u3001ability_t2\u2026 \u662f\u6bcf\u4e00\u6ce2\u7684\u80fd\u529b\u503c\uff08WLE\uff0cWarm, 1989\uff09\uff0c",
+             # 原文：單位是 logit，t1、t2… 照波次的順序；ability_se_t1… 是標準誤，題目少時比較大，
+             "\u55ae\u4f4d\u662f logit\uff0ct1\u3001t2\u2026 \u7167\u6ce2\u6b21\u7684\u9806\u5e8f\uff1bability_se_t1\u2026 \u662f\u6a19\u6e96\u8aa4\uff0c\u984c\u76ee\u5c11\u6642\u6bd4\u8f03\u5927\uff0c",
+             # 原文：滿分或零分的人特別大。某一波沒來的人那一欄是空白。各波次做的題不一樣也在同一把尺上，
+             "\u6eff\u5206\u6216\u96f6\u5206\u7684\u4eba\u7279\u5225\u5927\u3002\u67d0\u4e00\u6ce2\u6c92\u4f86\u7684\u4eba\u90a3\u4e00\u6b04\u662f\u7a7a\u767d\u3002\u5404\u6ce2\u6b21\u505a\u7684\u984c\u4e0d\u4e00\u6a23\u4e5f\u5728\u540c\u4e00\u628a\u5c3a\u4e0a\uff0c",
+             # 原文：這張表可以直接拿去跑 SEM（例如 lavaan、Mplus）。畫面只列前 10 人，全部請下載。
+             "\u9019\u5f35\u8868\u53ef\u4ee5\u76f4\u63a5\u62ff\u53bb\u8dd1 SEM\uff08\u4f8b\u5982 lavaan\u3001Mplus\uff09\u3002\u756b\u9762\u53ea\u5217\u524d 10 \u4eba\uff0c\u5168\u90e8\u8acb\u4e0b\u8f09\u3002"),
+      if (multi) plotly::plotlyOutput(ns("growth"), height = "320px"),
+      simple_exclude_ui(ns, res),
+      scroll("scores"),
+      downloads(ui_download(ns("dl_scores")), ui_download(ns("dl_scores_long"))),
+      shiny::tags$small(class = "kit-hint d-block",
+                        # 原文：一列一人一波的版本（scores_long）給多層次模式用。
+                        "\u4e00\u5217\u4e00\u4eba\u4e00\u6ce2\u7684\u7248\u672c\uff08scores_long\uff09\u7d66\u591a\u5c64\u6b21\u6a21\u5f0f\u7528\u3002"),
+      # 原文：各波次的人數、平均、標準差
+      kitDesign::kit_detail("\u5404\u6ce2\u6b21\u7684\u4eba\u6578\u3001\u5e73\u5747\u3001\u6a19\u6e96\u5dee", scroll("waves")),
+      kitDesign::kit_detail(
+        # 原文：分數對照表（手算總分時查表）
+        "\u5206\u6578\u5c0d\u7167\u8868\uff08\u624b\u7b97\u7e3d\u5206\u6642\u67e5\u8868\uff09",
+        shiny::tags$p(class = "kit-hint",
+                      # 原文：每一種作答組合（做了哪些題）的原始分數 → 能力值。raw_original 是用你資料裡的分數
+                      "\u6bcf\u4e00\u7a2e\u4f5c\u7b54\u7d44\u5408\uff08\u505a\u4e86\u54ea\u4e9b\u984c\uff09\u7684\u539f\u59cb\u5206\u6578 \u2192 \u80fd\u529b\u503c\u3002raw_original \u662f\u7528\u4f60\u8cc7\u6599\u88e1\u7684\u5206\u6578",
+                      # 原文：加起來的原始總分；手算總分的人可以直接查表得到能力值。
+                      "\u52a0\u8d77\u4f86\u7684\u539f\u59cb\u7e3d\u5206\uff1b\u624b\u7b97\u7e3d\u5206\u7684\u4eba\u53ef\u4ee5\u76f4\u63a5\u67e5\u8868\u5f97\u5230\u80fd\u529b\u503c\u3002"),
+        scroll("patterns"), scroll("table"),
+        downloads(ui_download(ns("dl_table")))
       )
     ),
     section(
-      # 原文：4 每個人的能力值
-      "4 \u6bcf\u500b\u4eba\u7684\u80fd\u529b\u503c",
-      # 原文：每個人一列：ability_t1、ability_t2… 是每一波的能力值（WLE，Warm, 1989），
-      paste0("\u6bcf\u500b\u4eba\u4e00\u5217\uff1aability_t1\u3001ability_t2\u2026 \u662f\u6bcf\u4e00\u6ce2\u7684\u80fd\u529b\u503c\uff08WLE\uff0cWarm, 1989\uff09\uff0c",
-             # 原文：單位是 logit，t1、t2… 照波次的順序（對照見下面第一張表的 time 與 wave）；
-             "\u55ae\u4f4d\u662f logit\uff0ct1\u3001t2\u2026 \u7167\u6ce2\u6b21\u7684\u9806\u5e8f\uff08\u5c0d\u7167\u898b\u4e0b\u9762\u7b2c\u4e00\u5f35\u8868\u7684 time \u8207 wave\uff09\uff1b",
-             # 原文：ability_se_t1… 是標準誤，題目少時比較大，滿分或零分的人特別大。
-             "ability_se_t1\u2026 \u662f\u6a19\u6e96\u8aa4\uff0c\u984c\u76ee\u5c11\u6642\u6bd4\u8f03\u5927\uff0c\u6eff\u5206\u6216\u96f6\u5206\u7684\u4eba\u7279\u5225\u5927\u3002",
-             # 原文：某一波沒來的人那一欄是空白。各波次做的題不一樣也在同一把尺上，
-             "\u67d0\u4e00\u6ce2\u6c92\u4f86\u7684\u4eba\u90a3\u4e00\u6b04\u662f\u7a7a\u767d\u3002\u5404\u6ce2\u6b21\u505a\u7684\u984c\u4e0d\u4e00\u6a23\u4e5f\u5728\u540c\u4e00\u628a\u5c3a\u4e0a\uff0c",
-             # 原文：這張表可以直接拿去跑 SEM（例如 lavaan、Mplus）。下面先列各波次的平均，再列前 10 人；
-             "\u9019\u5f35\u8868\u53ef\u4ee5\u76f4\u63a5\u62ff\u53bb\u8dd1 SEM\uff08\u4f8b\u5982 lavaan\u3001Mplus\uff09\u3002\u4e0b\u9762\u5148\u5217\u5404\u6ce2\u6b21\u7684\u5e73\u5747\uff0c\u518d\u5217\u524d 10 \u4eba\uff1b",
-             # 原文：全部請下載。也可以下載一列一人一波的版本（給多層次模型用）。
-             "\u5168\u90e8\u8acb\u4e0b\u8f09\u3002\u4e5f\u53ef\u4ee5\u4e0b\u8f09\u4e00\u5217\u4e00\u4eba\u4e00\u6ce2\u7684\u7248\u672c\uff08\u7d66\u591a\u5c64\u6b21\u6a21\u578b\u7528\uff09\u3002"),
-      simple_exclude_ui(ns, res),
-      scroll("waves"), scroll("scores"),
-      shiny::tags$div(class = "kit-downloads", ui_download(ns("dl_scores")),
-                      ui_download(ns("dl_scores_long")))
-    ),
-    section(
-      # 原文：5 分數對照表
-      "5 \u5206\u6578\u5c0d\u7167\u8868",
-      # 原文：每一種作答組合（做了哪些題）的原始分數 → 能力值。raw_original 是用你資料裡的分數
-      paste0("\u6bcf\u4e00\u7a2e\u4f5c\u7b54\u7d44\u5408\uff08\u505a\u4e86\u54ea\u4e9b\u984c\uff09\u7684\u539f\u59cb\u5206\u6578 \u2192 \u80fd\u529b\u503c\u3002raw_original \u662f\u7528\u4f60\u8cc7\u6599\u88e1\u7684\u5206\u6578",
-             # 原文：加起來的原始總分；手算總分的人可以直接查表得到能力值。
-             "\u52a0\u8d77\u4f86\u7684\u539f\u59cb\u7e3d\u5206\uff1b\u624b\u7b97\u7e3d\u5206\u7684\u4eba\u53ef\u4ee5\u76f4\u63a5\u67e5\u8868\u5f97\u5230\u80fd\u529b\u503c\u3002"),
-      scroll("patterns"), scroll("table"),
-      shiny::tags$div(class = "kit-downloads", ui_download(ns("dl_table")))
-    ),
-    section(
-      # 原文：6 接下來：成長模型
-      "6 \u63a5\u4e0b\u4f86\uff1a\u6210\u9577\u6a21\u578b",
-      # 原文：只有一次施測，不適用成長模型。
-      if (length(res$prep$waves) < 2) "\u53ea\u6709\u4e00\u6b21\u65bd\u6e2c\uff0c\u4e0d\u9069\u7528\u6210\u9577\u6a21\u578b\u3002" else paste0(
-        # 原文：下載「每人一列的能力值」（scores.csv），直接用 lavaan 的潛在成長模型（growth()）分析。
-        "\u4e0b\u8f09\u300c\u6bcf\u4eba\u4e00\u5217\u7684\u80fd\u529b\u503c\u300d\uff08scores.csv\uff09\uff0c\u76f4\u63a5\u7528 lavaan \u7684\u6f5b\u5728\u6210\u9577\u6a21\u578b\uff08growth()\uff09\u5206\u6790\u3002",
+      # 原文：3 接下來：成長模式
+      "3 \u63a5\u4e0b\u4f86\uff1a\u6210\u9577\u6a21\u5f0f",
+      # 原文：只有一次施測，不適用成長模式。
+      if (!multi) "\u53ea\u6709\u4e00\u6b21\u65bd\u6e2c\uff0c\u4e0d\u9069\u7528\u6210\u9577\u6a21\u5f0f\u3002" else paste0(
+        # 原文：下載「每人一列的能力值」（scores.csv），用 lavaan 的潛在成長模式（growth()）分析。
+        "\u4e0b\u8f09\u300c\u6bcf\u4eba\u4e00\u5217\u7684\u80fd\u529b\u503c\u300d\uff08scores.csv\uff09\uff0c\u7528 lavaan \u7684\u6f5b\u5728\u6210\u9577\u6a21\u5f0f\uff08growth()\uff09\u5206\u6790\u3002",
         # 原文：時間的係數是 0、1、2…：截距 i 是第一波的平均能力值，斜率 s 是每一波的平均成長。
         "\u6642\u9593\u7684\u4fc2\u6578\u662f 0\u30011\u30012\u2026\uff1a\u622a\u8ddd i \u662f\u7b2c\u4e00\u6ce2\u7684\u5e73\u5747\u80fd\u529b\u503c\uff0c\u659c\u7387 s \u662f\u6bcf\u4e00\u6ce2\u7684\u5e73\u5747\u6210\u9577\u3002",
         # 原文：某一波沒來的人照樣放進來（missing = \"fiml\"）。能力值的單位是 logit：
@@ -496,31 +506,63 @@ simple_results_ui <- function(ns, res) {
         "\u4f8b\u5982\u6bcf\u4e00\u6ce2\u5e73\u5747\u6210\u9577 0.5 logit\u3001\u5404\u6ce2\u7684\u6a19\u6e96\u5dee\u7d04 1.2\uff0c\u5c31\u662f\u6bcf\u4e00\u6ce2\u6210\u9577\u7d04 0.4 \u500b\u6a19\u6e96\u5dee\u3002",
         # 原文：題目少時能力值有誤差（ability_se），報告裡可以說明；
         "\u984c\u76ee\u5c11\u6642\u80fd\u529b\u503c\u6709\u8aa4\u5dee\uff08ability_se\uff09\uff0c\u5831\u544a\u88e1\u53ef\u4ee5\u8aaa\u660e\uff1b",
-        # 原文：更嚴謹的做法（例如把測量模型和成長模型一起估）請和老師討論。
-        "\u66f4\u56b4\u8b39\u7684\u505a\u6cd5\uff08\u4f8b\u5982\u628a\u6e2c\u91cf\u6a21\u578b\u548c\u6210\u9577\u6a21\u578b\u4e00\u8d77\u4f30\uff09\u8acb\u548c\u8001\u5e2b\u8a0e\u8ad6\u3002"
+        # 原文：更嚴謹的做法（例如把測量模式和成長模式一起估）請和老師討論。
+        "\u66f4\u56b4\u8b39\u7684\u505a\u6cd5\uff08\u4f8b\u5982\u628a\u6e2c\u91cf\u6a21\u5f0f\u548c\u6210\u9577\u6a21\u5f0f\u4e00\u8d77\u4f30\uff09\u8acb\u548c\u8001\u5e2b\u8a0e\u8ad6\u3002"
       ),
-      if (length(res$prep$waves) >= 2) {
+      if (multi) kitDesign::kit_detail(
+        # 原文：lavaan 的程式（growth.R）
+        "lavaan \u7684\u7a0b\u5f0f\uff08growth.R\uff09",
         shiny::tags$pre(shiny::tags$code(kitsui_simple_growth_code(length(res$prep$waves))))
-      }
+      )
     ),
     # 原文：下載與引用
     shiny::h4("\u4e0b\u8f09\u8207\u5f15\u7528"),
-    shiny::tags$div(class = "kit-downloads", ui_download(ns("dl_all"))),
+    downloads(ui_download(ns("dl_all"))),
     shiny::tags$small(class = "kit-hint d-block",
                       # 原文：zip 裡有每一張結果表（CSV）、方法描述與文獻（method.txt）、
                       "zip \u88e1\u6709\u6bcf\u4e00\u5f35\u7d50\u679c\u8868\uff08CSV\uff09\u3001\u65b9\u6cd5\u63cf\u8ff0\u8207\u6587\u737b\uff08method.txt\uff09\u3001",
-                      # 原文：重現結果的 R 程式（code.R）、成長模型的例子（growth.R），
-                      "\u91cd\u73fe\u7d50\u679c\u7684 R \u7a0b\u5f0f\uff08code.R\uff09\u3001\u6210\u9577\u6a21\u578b\u7684\u4f8b\u5b50\uff08growth.R\uff09\uff0c",
+                      # 原文：重現結果的 R 程式（code.R）、成長模式的例子（growth.R），
+                      "\u91cd\u73fe\u7d50\u679c\u7684 R \u7a0b\u5f0f\uff08code.R\uff09\u3001\u6210\u9577\u6a21\u5f0f\u7684\u4f8b\u5b50\uff08growth.R\uff09\uff0c",
                       # 原文：以及說明每個檔案的 README.txt；用示範資料時也附上 emo_demo.csv。
                       "\u4ee5\u53ca\u8aaa\u660e\u6bcf\u500b\u6a94\u6848\u7684 README.txt\uff1b\u7528\u793a\u7bc4\u8cc7\u6599\u6642\u4e5f\u9644\u4e0a emo_demo.csv\u3002"),
     kitDesign::kit_details_row(
       # 原文：判斷依據與文獻
-      kitDesign::kit_detail("\u5224\u65b7\u4f9d\u64da\u8207\u6587\u737b", shiny::uiOutput(ns("basis")), open = TRUE),
+      kitDesign::kit_detail("\u5224\u65b7\u4f9d\u64da\u8207\u6587\u737b", shiny::uiOutput(ns("basis"))),
       # 原文：方法描述（可以貼進論文）
       kitDesign::kit_detail("\u65b9\u6cd5\u63cf\u8ff0\uff08\u53ef\u4ee5\u8cbc\u9032\u8ad6\u6587\uff09", shiny::uiOutput(ns("method"))),
       kitDesign::kit_code_panel(ns("code"))
     )
   )
+}
+
+# 共同題跨波穩定性：有題標「注意」（或已經分開估計過）時攤開提示；全部通過時收起來
+simple_stability_ui <- function(ns, res) {
+  st <- res$stability
+  if (is.null(st)) return(NULL)
+  scroll <- \(id) shiny::tags$div(class = "kit-table-scroll", shiny::tableOutput(ns(id)))
+  body <- shiny::tagList(
+    shiny::tags$p(class = "kit-hint", kitsui_simple_stability_text(st)),
+    plotly::plotlyOutput(ns("stability_plot"), height = simple_plot_height(nrow(st$items))),
+    scroll("stability"),
+    # 原文：每一對波次、每個步驟的差異
+    kitDesign::kit_detail("\u6bcf\u4e00\u5c0d\u6ce2\u6b21\u3001\u6bcf\u500b\u6b65\u9a5f\u7684\u5dee\u7570", scroll("stability_steps"))
+  )
+  if (length(st$flagged) == 0 && length(res$prep$split) == 0) {
+    # 原文：共同題跨波穩定性：全部通過（點開看細節）
+    return(kitDesign::kit_detail("\u5171\u540c\u984c\u8de8\u6ce2\u7a69\u5b9a\u6027\uff1a\u5168\u90e8\u901a\u904e\uff08\u9ede\u958b\u770b\u7d30\u7bc0\uff09", body))
+  }
+  shiny::tagList(
+    # 原文：共同題跨波穩定性
+    shiny::h5("\u5171\u540c\u984c\u8de8\u6ce2\u7a69\u5b9a\u6027"),
+    simple_split_ui(ns, res),
+    # 原文：穩定性的細節：每一題的差異
+    kitDesign::kit_detail("\u7a69\u5b9a\u6027\u7684\u7d30\u7bc0\uff1a\u6bcf\u4e00\u984c\u7684\u5dee\u7570", body, open = length(st$flagged) > 0)
+  )
+}
+
+# 一列一格的橫向圖：高度跟著列數
+simple_plot_height <- function(n) {
+  paste0(120 + 40 * max(n, 1), "px")
 }
 
 # 標「注意」的題怎麼處理：分開估計（建議）、計分時排除、保留
@@ -553,8 +595,8 @@ simple_split_ui <- function(ns, res) {
                      "\u4f9d\u64da\uff1a\u628a\u4e0d\u7a69\u5b9a\u7684\u5171\u540c\u984c\u79fb\u51fa\u5171\u540c\u984c\u7d44\uff08Kolen & Brennan, 2014\uff09\u3002"),
       # 原文：計分時排除：
       shiny::tags$li(shiny::tags$strong("\u8a08\u5206\u6642\u6392\u9664\uff1a"),
-                     # 原文：在「4 每個人的能力值」選「排除某些題」。這題仍然用來接尺，
-                     "\u5728\u300c4 \u6bcf\u500b\u4eba\u7684\u80fd\u529b\u503c\u300d\u9078\u300c\u6392\u9664\u67d0\u4e9b\u984c\u300d\u3002\u9019\u984c\u4ecd\u7136\u7528\u4f86\u63a5\u5c3a\uff0c",
+                     # 原文：在「2 每個人的能力值」選「排除某些題」。這題仍然用來接尺，
+                     "\u5728\u300c2 \u6bcf\u500b\u4eba\u7684\u80fd\u529b\u503c\u300d\u9078\u300c\u6392\u9664\u67d0\u4e9b\u984c\u300d\u3002\u9019\u984c\u4ecd\u7136\u7528\u4f86\u63a5\u5c3a\uff0c",
                      # 原文：只是不算進個人分數，所以不能修正接尺的偏差；適合題目本身有問題、不想用來計分時。
                      "\u53ea\u662f\u4e0d\u7b97\u9032\u500b\u4eba\u5206\u6578\uff0c\u6240\u4ee5\u4e0d\u80fd\u4fee\u6b63\u63a5\u5c3a\u7684\u504f\u5dee\uff1b\u9069\u5408\u984c\u76ee\u672c\u8eab\u6709\u554f\u984c\u3001\u4e0d\u60f3\u7528\u4f86\u8a08\u5206\u6642\u3002"),
       # 原文：保留： | 不改，在報告說明這題跨波不穩定。
@@ -602,8 +644,8 @@ simple_exclude_ui <- function(ns, res) {
         class = "kit-hint d-block",
         # 原文：題目參數不會重新估計，這些題仍然用來把各波次接在一起，分數仍然在同一把尺上；
         "\u984c\u76ee\u53c3\u6578\u4e0d\u6703\u91cd\u65b0\u4f30\u8a08\uff0c\u9019\u4e9b\u984c\u4ecd\u7136\u7528\u4f86\u628a\u5404\u6ce2\u6b21\u63a5\u5728\u4e00\u8d77\uff0c\u5206\u6578\u4ecd\u7136\u5728\u540c\u4e00\u628a\u5c3a\u4e0a\uff1b",
-        # 原文：只是不算進個人分數。跨波不穩定的共同題，建議用「3」的「分開估計」。
-        "\u53ea\u662f\u4e0d\u7b97\u9032\u500b\u4eba\u5206\u6578\u3002\u8de8\u6ce2\u4e0d\u7a69\u5b9a\u7684\u5171\u540c\u984c\uff0c\u5efa\u8b70\u7528\u300c3\u300d\u7684\u300c\u5206\u958b\u4f30\u8a08\u300d\u3002",
+        # 原文：只是不算進個人分數。跨波不穩定的共同題，建議用「1 題目」裡的「分開估計」。
+        "\u53ea\u662f\u4e0d\u7b97\u9032\u500b\u4eba\u5206\u6578\u3002\u8de8\u6ce2\u4e0d\u7a69\u5b9a\u7684\u5171\u540c\u984c\uff0c\u5efa\u8b70\u7528\u300c1 \u984c\u76ee\u300d\u88e1\u7684\u300c\u5206\u958b\u4f30\u8a08\u300d\u3002",
         # 原文：排除分開估計過的題（例如 emo3）時，它分出來的題（emo3_G4）也一起排除。
         "\u6392\u9664\u5206\u958b\u4f30\u8a08\u904e\u7684\u984c\uff08\u4f8b\u5982 emo3\uff09\u6642\uff0c\u5b83\u5206\u51fa\u4f86\u7684\u984c\uff08emo3_G4\uff09\u4e5f\u4e00\u8d77\u6392\u9664\u3002",
         # 原文：下面的能力值、分數對照表、下載與方法描述都會跟著換。
@@ -653,6 +695,40 @@ simple_stability_plot <- function(st) {
     kitDesign::kit_plotly_style()
 }
 
+# 設計圖：kits 的 plot(kits_resp())，y 軸換成波次的名稱（圖上的字用英文）
+simple_design_plot <- function(p) {
+  waves <- if (p$has_wave) p$waves else "all"
+  time <- if (p$has_wave) p$persons$time else rep(1L, nrow(p$X))
+  resp <- kits::kits_resp(p$X, persons = tibble::tibble(visit_id = rownames(p$X), wave_m = time))
+  g <- plotly::plotly_build(plot(resp))
+  tr <- g$x$data[[1]]
+  at <- as.integer(as.character(tr$y))
+  g$x$data[[1]]$y <- waves[at]
+  g$x$data[[1]]$text <- matrix(sub("^wave [0-9]+", "", tr$text), nrow(tr$text))
+  g$x$data[[1]]$text[] <- paste0(rep(waves[at], ncol(tr$text)), g$x$data[[1]]$text)
+  plotly::layout(g, yaxis = list(title = "Wave"),
+                 title = list(text = "Design: the items of each wave (colour = share scoring 1 or more)"))
+}
+
+# Wright map：kits 的 plot(item, type = "wright")，能力值是每一列（一人一波）
+simple_wright_plot <- function(res) {
+  plot(res$item, type = "wright", scores = res$scores)
+}
+
+# 各波次能力值的中位數與 P25、P75：kits 的 plot(kits_vertical(), type = "median")
+simple_growth_plot <- function(res) {
+  waves <- res$prep$waves
+  shiny::req(length(waves) > 1)
+  s <- res$scores
+  v <- kits::kits_vertical(data.frame(theta = s$theta, wave_m = s$time))
+  plot(v, type = "median", age_ticks = seq_along(waves)) |>
+    plotly::layout(
+      title = list(text = "Ability of each wave: median (bars = P25 to P75)"),
+      xaxis = list(title = "Wave", tickvals = seq_along(waves), ticktext = waves),
+      yaxis = list(title = "ability (logit)")
+    )
+}
+
 # 判斷依據：每一步的做法與文獻
 simple_basis_ui <- function() {
   basis <- kitsui_simple_basis()
@@ -695,10 +771,10 @@ SIMPLE_ZIP_FILES <- c(
   stability_steps.csv = "\u5171\u540c\u984c\u8de8\u6ce2\u7a69\u5b9a\u6027\uff1a\u6bcf\u4e00\u5c0d\u6ce2\u6b21\u3001\u6bcf\u500b\u6b65\u9a5f\u7684\u5dee\u7570",
   # 原文：各波次能力值的人數、平均、標準差
   waves.csv = "\u5404\u6ce2\u6b21\u80fd\u529b\u503c\u7684\u4eba\u6578\u3001\u5e73\u5747\u3001\u6a19\u6e96\u5dee",
-  # 原文：每人一列的能力值（id、ability_t1…、ability_se_t1…）：跑 SEM、成長模型用這個
-  scores.csv = "\u6bcf\u4eba\u4e00\u5217\u7684\u80fd\u529b\u503c\uff08id\u3001ability_t1\u2026\u3001ability_se_t1\u2026\uff09\uff1a\u8dd1 SEM\u3001\u6210\u9577\u6a21\u578b\u7528\u9019\u500b",
-  # 原文：一列一人一波的能力值（id、wave、time、ability、ability_se）：給多層次模型用
-  scores_long.csv = "\u4e00\u5217\u4e00\u4eba\u4e00\u6ce2\u7684\u80fd\u529b\u503c\uff08id\u3001wave\u3001time\u3001ability\u3001ability_se\uff09\uff1a\u7d66\u591a\u5c64\u6b21\u6a21\u578b\u7528",
+  # 原文：每人一列的能力值（id、ability_t1…、ability_se_t1…）：跑 SEM、成長模式用這個
+  scores.csv = "\u6bcf\u4eba\u4e00\u5217\u7684\u80fd\u529b\u503c\uff08id\u3001ability_t1\u2026\u3001ability_se_t1\u2026\uff09\uff1a\u8dd1 SEM\u3001\u6210\u9577\u6a21\u5f0f\u7528\u9019\u500b",
+  # 原文：一列一人一波的能力值（id、wave、time、ability、ability_se）：給多層次模式用
+  scores_long.csv = "\u4e00\u5217\u4e00\u4eba\u4e00\u6ce2\u7684\u80fd\u529b\u503c\uff08id\u3001wave\u3001time\u3001ability\u3001ability_se\uff09\uff1a\u7d66\u591a\u5c64\u6b21\u6a21\u5f0f\u7528",
   # 原文：作答組合：每一種包含哪些題、哪些波次、幾列
   patterns.csv = "\u4f5c\u7b54\u7d44\u5408\uff1a\u6bcf\u4e00\u7a2e\u5305\u542b\u54ea\u4e9b\u984c\u3001\u54ea\u4e9b\u6ce2\u6b21\u3001\u5e7e\u5217",
   # 原文：分數對照表：每一種作答組合的原始分數 -> 能力值
@@ -707,8 +783,8 @@ SIMPLE_ZIP_FILES <- c(
   method.txt = "\u65b9\u6cd5\u63cf\u8ff0\uff08\u4e2d\u6587\u3001\u82f1\u6587\uff09\u3001\u5224\u65b7\u4f9d\u64da\u8207\u6587\u737b",
   # 原文：重現這些結果的 R 程式
   code.R = "\u91cd\u73fe\u9019\u4e9b\u7d50\u679c\u7684 R \u7a0b\u5f0f",
-  # 原文：成長模型的例子（lavaan 的潛在成長模型）
-  growth.R = "\u6210\u9577\u6a21\u578b\u7684\u4f8b\u5b50\uff08lavaan \u7684\u6f5b\u5728\u6210\u9577\u6a21\u578b\uff09",
+  # 原文：成長模式的例子（lavaan 的潛在成長模式）
+  growth.R = "\u6210\u9577\u6a21\u5f0f\u7684\u4f8b\u5b50\uff08lavaan \u7684\u6f5b\u5728\u6210\u9577\u6a21\u5f0f\uff09",
   # 原文：示範資料（用示範資料時才有）
   emo_demo.csv = "\u793a\u7bc4\u8cc7\u6599\uff08\u7528\u793a\u7bc4\u8cc7\u6599\u6642\u624d\u6709\uff09",
   # 原文：這個說明

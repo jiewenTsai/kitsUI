@@ -27,7 +27,7 @@ kit_chart_role <- function(role) {
 #'
 #' 用在 kits 依類別上色的圖：類別機率曲線（分數）、觀察與預期（波次）、垂直連結（世代）。
 #' 只換線與點的顏色；點的形狀、透明度（之前的回合較淡）都不動。
-#' @param skip 不換色的組（例如觀察與預期圖的 "model"：灰色的模型預期線）
+#' @param skip 不換色的組（例如觀察與預期圖的 "model"：灰色的模式預期線）
 #' @noRd
 kit_chart_categorical <- function(p, skip = character()) {
   p <- plotly::plotly_build(p)

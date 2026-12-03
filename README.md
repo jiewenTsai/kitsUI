@@ -41,21 +41,24 @@ All items are calibrated at once with the partial credit model (CML). Items not 
 The common items put all waves on one scale. For example, emotion expression has five items in G1–G3 and four in G4,
 and three of them are common: keep all items.
 
-Results:
+Before you press Start, a design plot shows which items each wave answered. The results come in three
+parts; the less used tables are folded away:
 
-- Item parameters.
-- Item fit (0.6–1.4).
-- Stability of the common items across waves. There is one rule: a step difference between two waves of at least
-  0.43 logits that is significant at .05 is 「注意」 (Check). This is the ETS category A boundary in logits.
-  The LR test is for reference only.
-- The ability (WLE) of each person, one row per person (wide format, ready for SEM).
-- The raw-score table of every response combination.
+1. 「題目」 (Items): a Wright map (abilities and item steps on one scale), item fit (0.6–1.4), and
+   the item parameters (folded). Stability of the common items across waves follows. There is one
+   rule: a step difference between two waves of at least 0.43 logits that is significant at .05 is
+   「注意」 (Check). This is the ETS category A boundary in logits; the LR test is for reference
+   only. When every item passes, this part stays folded; when an item is marked, it opens with the
+   ways to handle it.
+2. 「每個人的能力值」 (Ability of each person): the median (P25 to P75) of each wave, and the ability
+   (WLE) of each person, one row per person (wide format, ready for SEM). The raw-score table of
+   every response combination is folded below.
+3. 「接下來：成長模式」 (Next: growth model): a latent growth model with lavaan.
 
-To compute the abilities, go to 「4 每個人的能力值」 (4 Ability of each person) and set
-「計算能力值時用哪些題」 (Items used for the abilities) to 「全部的題都算」 (All items, the default) or
-「排除某些題」 (Exclude some items), for example a common item that is not stable. Items marked 「注意」
-are ticked already. The item parameters stay those of the joint calibration, so the abilities stay on
-the same scale.
+To compute the abilities, set 「計算能力值時用哪些題」 (Items used for the abilities) in part 2 to
+「全部的題都算」 (All items, the default) or 「排除某些題」 (Exclude some items), for example a common
+item that is not stable. The item parameters stay those of the joint calibration, so the abilities
+stay on the same scale.
 
 Downloads: each table as CSV, and a zip with a method paragraph (Chinese and English), the references and the R code.
 The page shows the rules and the references under 「判斷依據與文獻」 (Rules and references).

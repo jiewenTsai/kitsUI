@@ -1,3 +1,19 @@
+# kitsUI 0.9.1
+
+Simple mode (「簡易模式」), from the first feedback:
+
+* Wording: 「模型」 is now 「模式」 and 「部分給分」 is 「部分計分」 (部分計分模式), in the whole app.
+* The method paragraph (「方法描述」) gave an error on the cloud: the kitsUI version is now read like
+  the header does, not with `packageVersion()` (the cloud does not install kitsUI as a package).
+* Shorter page (about a third of the length) in three parts: 「1 題目」, 「2 每個人的能力值」,
+  「3 接下來：成長模式」. The stability of the common items is now under the item fit: folded when
+  every item passes, open with the ways to handle it when an item is marked. The raw-score table is
+  folded under the abilities; the item parameters, the per-wave table, the lavaan code and the
+  explanation at the top are folded too.
+* New plots, all drawn with kits: a design plot in the data check (`plot(kits_resp())`), a Wright
+  map (`plot(item, type = "wright")`) and the median (P25 to P75) of each wave
+  (`plot(kits_vertical(), type = "median")`). The R code (「用 R 怎麼做」, code.R) draws them too.
+
 # kitsUI 0.9.0
 
 New tab 「簡易模式」 (simple mode), for people who do not need the KIT workflow (fixed sets, rounds,

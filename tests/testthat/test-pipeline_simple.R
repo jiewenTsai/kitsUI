@@ -222,7 +222,7 @@ test_that("唯一的共同題不能分開估計；各波次接不起來時停下
   expect_match(kitsui_simple_error(simpleError("Hessian is not positive")), "沒有收斂")
 })
 
-test_that("作答組合的波次照波次的順序；成長模型的程式照波次數", {
+test_that("作答組合的波次照波次的順序；成長模式的程式照波次數", {
   res <- kitsui_simple_run(demo_prep(wave_order = paste0("G", 4:1)))
   expect_equal(res$patterns$waves[res$patterns$n_items == 5], "G3、G2、G1")
   g <- kitsui_simple_growth_code(4)
@@ -234,7 +234,7 @@ test_that("作答組合的波次照波次的順序；成長模型的程式照波
   expect_true(all(nchar(strsplit(g, "\n")[[1]], type = "width") <= 70))
 })
 
-test_that("成長模型的程式能跑（lavaan）", {
+test_that("成長模式的程式能跑（lavaan）", {
   skip_if_not_installed("lavaan")
   res <- kitsui_simple_run(demo_prep())
   dir <- withr::local_tempdir()

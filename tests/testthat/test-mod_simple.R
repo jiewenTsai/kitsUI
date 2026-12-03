@@ -18,12 +18,18 @@ test_that("示範資料：選好欄位、按開始計算，結果與下載都出
     expect_match(output$check$html, "已經計算，結果在下面")
     expect_match(output$status$html, "emo3")
     html <- output$results$html
-    for (s in c("名詞小辭典", "1 題目參數", "2 題目適配", "3 共同題跨波穩定性", "4 每個人的能力值",
-                "5 分數對照表", "6 接下來：成長模型", "判斷依據與文獻", "怎麼看",
+    for (s in c("名詞小辭典", "1 題目", "題目參數（difficulty", "共同題跨波穩定性",
+                "2 每個人的能力值", "分數對照表（手算總分時查表）", "3 接下來：成長模式",
+                "判斷依據與文獻", "怎麼看", "-wright\"", "-growth\"",
                 "分開估計（建議）", "計分時排除", "growth(model")) {
       expect_match(html, s, fixed = TRUE)
     }
     expect_match(output$coef, "difficulty")
+    expect_s3_class(output$design_plot, "json")
+    expect_match(output$design_plot, "Design")
+    expect_match(output$wright, "Wright map")
+    expect_match(output$growth, "median")
+    expect_match(output$growth, "G4")
     expect_match(output$stability, "注意")
     expect_match(output$waves, "ability_mean")
     expect_match(output$basis$html, "Zwick")

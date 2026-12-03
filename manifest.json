@@ -2796,7 +2796,7 @@
       "checksum": "a88997c1027ddd8ceaa5e0b0204884b6"
     },
     "DESCRIPTION": {
-      "checksum": "7885151affc565f0843303e6738ee868"
+      "checksum": "e71e20a9f0870f0144532448f6297f63"
     },
     "inst/manual/img/t1_data_design.webp": {
       "checksum": "fb7b25542d3ffbcaad6897e8402cb2ac"
@@ -2883,10 +2883,10 @@
       "checksum": "5b75b524e3a69a0ffd5ee33a53589e9a"
     },
     "inst/manual/kitsui_manual_body.html": {
-      "checksum": "bacfcb932d7e8270c5daa815c5da07fd"
+      "checksum": "0973817f4c250a85e9c0428b512befbf"
     },
     "inst/manual/kitsui_manual.html": {
-      "checksum": "ee7ee14c07c683d684f9d9b04281ea47"
+      "checksum": "fb9729cc21eed35b90f523310afd4641"
     },
     "inst/validation/results/snapshot_md5.txt": {
       "checksum": "2c43ce44e210b58c15f16663f1a558b8"
@@ -2901,7 +2901,7 @@
       "checksum": "c5cfd36d75fc8e0fa559bb0c54745623"
     },
     "NEWS.md": {
-      "checksum": "d34f023a3a6821a686003123b13e1465"
+      "checksum": "f830ef956877d3b60c60a325a3cf0ddc"
     },
     "R/_disable_autoload.R": {
       "checksum": "b91376190cebf9415e20074975167885"
@@ -2919,7 +2919,7 @@
       "checksum": "8b4c8cc4d49e0593b2552816d78724f7"
     },
     "R/kit_chart.R": {
-      "checksum": "3c5524bca67aed55cf32517294ca4a63"
+      "checksum": "e4d218cb4fcdb2f0e6171c7e5295e119"
     },
     "R/kit_tabs.R": {
       "checksum": "a304f9cc2fac2550b7f686d454aa7c8c"
@@ -2934,7 +2934,7 @@
       "checksum": "11f8ec12ce88b6aecfa2cd9dfd005467"
     },
     "R/mod_items.R": {
-      "checksum": "088233afba3e865a5009f1d8835e15bb"
+      "checksum": "530dd6ef66c95abbf408533e7feb5860"
     },
     "R/mod_link.R": {
       "checksum": "71e48fcbba848c2291f7ecf94b8b646b"
@@ -2943,7 +2943,7 @@
       "checksum": "e8e749a6a113e4b9e24ba7570fa50caa"
     },
     "R/mod_simple.R": {
-      "checksum": "d433a373c862d927c6a4592ef64349d2"
+      "checksum": "67df5940035dfe06e1d57868cc8795b1"
     },
     "R/pipeline_bank.R": {
       "checksum": "aeef8a1c3194f8694155f85074d69f60"
@@ -2973,7 +2973,7 @@
       "checksum": "d9eb6b93e4c4cb63088bcea598008e2b"
     },
     "R/pipeline_simple.R": {
-      "checksum": "026cca149928163d84abe6fdc2bc320b"
+      "checksum": "80549f2a0330158fc7c69fce6ce7cf3a"
     },
     "R/pipeline_status.R": {
       "checksum": "9e6056000f61c56fd39a7370fe785747"
@@ -2991,10 +2991,10 @@
       "checksum": "a67f0e8342f84e415c862b6cb3e4e812"
     },
     "README.md": {
-      "checksum": "a89ed15f84ddfef22ff914dd92a6e939"
+      "checksum": "54ef5c460755f70226674f2de61c8790"
     },
     "README.zh-TW.md": {
-      "checksum": "bb564afeae8fcf5bb6fa254d1bff7b21"
+      "checksum": "83069371bb93a6d56d779c3d6484cf70"
     }
   },
   "users": null

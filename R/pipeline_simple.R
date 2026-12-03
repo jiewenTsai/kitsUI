@@ -216,8 +216,8 @@ kitsui_simple_prepare <- function(df, id, wave = "", items, missing = "", wave_o
     warnings <- c(warnings, paste0(
       # 原文：這些題不放進計算： | ；
       "\u9019\u4e9b\u984c\u4e0d\u653e\u9032\u8a08\u7b97\uff1a", paste(dropped$reason, collapse = "\uff1b"),
-      # 原文：。部分給分模型估不出沒有人得到的分數。想保留時，可以把相鄰的分數合併後再上傳
-      "\u3002\u90e8\u5206\u7d66\u5206\u6a21\u578b\u4f30\u4e0d\u51fa\u6c92\u6709\u4eba\u5f97\u5230\u7684\u5206\u6578\u3002\u60f3\u4fdd\u7559\u6642\uff0c\u53ef\u4ee5\u628a\u76f8\u9130\u7684\u5206\u6578\u5408\u4f75\u5f8c\u518d\u4e0a\u50b3",
+      # 原文：。部分計分模式估不出沒有人得到的分數。想保留時，可以把相鄰的分數合併後再上傳
+      "\u3002\u90e8\u5206\u8a08\u5206\u6a21\u5f0f\u4f30\u4e0d\u51fa\u6c92\u6709\u4eba\u5f97\u5230\u7684\u5206\u6578\u3002\u60f3\u4fdd\u7559\u6642\uff0c\u53ef\u4ee5\u628a\u76f8\u9130\u7684\u5206\u6578\u5408\u4f75\u5f8c\u518d\u4e0a\u50b3",
       # 原文：（例如沒有人得 4 分時，把 4 分和 3 分併成 3 分）。
       "\uff08\u4f8b\u5982\u6c92\u6709\u4eba\u5f97 4 \u5206\u6642\uff0c\u628a 4 \u5206\u548c 3 \u5206\u4f75\u6210 3 \u5206\uff09\u3002"
     ))
@@ -631,15 +631,15 @@ kitsui_simple_status <- function(res) {
     warnings <- c(warnings, sprintf(paste0(
       # 原文：共同題跨波穩定性：%s 在某些波次之間差異達 0.43 logit 以上而且顯著，
       "\u5171\u540c\u984c\u8de8\u6ce2\u7a69\u5b9a\u6027\uff1a%s \u5728\u67d0\u4e9b\u6ce2\u6b21\u4e4b\u9593\u5dee\u7570\u9054 0.43 logit \u4ee5\u4e0a\u800c\u4e14\u986f\u8457\uff0c",
-      # 原文：怎麼處理見「3 共同題跨波穩定性」。
-      "\u600e\u9ebc\u8655\u7406\u898b\u300c3 \u5171\u540c\u984c\u8de8\u6ce2\u7a69\u5b9a\u6027\u300d\u3002"
+      # 原文：怎麼處理見「1 題目」的「共同題跨波穩定性」。
+      "\u600e\u9ebc\u8655\u7406\u898b\u300c1 \u984c\u76ee\u300d\u7684\u300c\u5171\u540c\u984c\u8de8\u6ce2\u7a69\u5b9a\u6027\u300d\u3002"
     # 原文：、
     ), paste(st$flagged, collapse = "\u3001")))
   }
   misfit <- res$fit$item_id[res$fit$flag != "ok"]
   if (length(misfit) > 0) {
-    # 原文：適配：%s 不在 0.6–1.4 之間，見「2 題目適配」。
-    warnings <- c(warnings, sprintf("\u9069\u914d\uff1a%s \u4e0d\u5728 0.6\u20131.4 \u4e4b\u9593\uff0c\u898b\u300c2 \u984c\u76ee\u9069\u914d\u300d\u3002",
+    # 原文：適配：%s 不在 0.6–1.4 之間，見「1 題目」的適配表。
+    warnings <- c(warnings, sprintf("\u9069\u914d\uff1a%s \u4e0d\u5728 0.6\u20131.4 \u4e4b\u9593\uff0c\u898b\u300c1 \u984c\u76ee\u300d\u7684\u9069\u914d\u8868\u3002",
                                     # 原文：、
                                     paste(misfit, collapse = "\u3001")))
   }
@@ -742,10 +742,10 @@ KITSUI_SIMPLE_REFS <- c(
 kitsui_simple_basis <- function() {
   tibble::tribble(
     ~step, ~rule, ~refs,
-    # 原文：模型
-    "\u6a21\u578b",
-    # 原文：部分給分模型（partial credit model），0、1、2… 分的題都可以用；只有 0/1 的題就是 Rasch 模型。
-    "\u90e8\u5206\u7d66\u5206\u6a21\u578b\uff08partial credit model\uff09\uff0c0\u30011\u30012\u2026 \u5206\u7684\u984c\u90fd\u53ef\u4ee5\u7528\uff1b\u53ea\u6709 0/1 \u7684\u984c\u5c31\u662f Rasch \u6a21\u578b\u3002",
+    # 原文：模式
+    "\u6a21\u5f0f",
+    # 原文：部分計分模式（partial credit model），0、1、2… 分的題都可以用；只有 0/1 的題就是 Rasch 模式。
+    "\u90e8\u5206\u8a08\u5206\u6a21\u5f0f\uff08partial credit model\uff09\uff0c0\u30011\u30012\u2026 \u5206\u7684\u984c\u90fd\u53ef\u4ee5\u7528\uff1b\u53ea\u6709 0/1 \u7684\u984c\u5c31\u662f Rasch \u6a21\u5f0f\u3002",
     "masters",
     # 原文：一次校準全部的題
     "\u4e00\u6b21\u6821\u6e96\u5168\u90e8\u7684\u984c",
@@ -781,10 +781,10 @@ kitsui_simple_basis <- function() {
     "kolen",
     # 原文：限制
     "\u9650\u5236",
-    # 原文：ETS 的規則原本是給 0/1 題的 Mantel–Haenszel 方法用的；這裡把同一個大小標準套用在部分給分
-    paste0("ETS \u7684\u898f\u5247\u539f\u672c\u662f\u7d66 0/1 \u984c\u7684 Mantel\u2013Haenszel \u65b9\u6cd5\u7528\u7684\uff1b\u9019\u88e1\u628a\u540c\u4e00\u500b\u5927\u5c0f\u6a19\u6e96\u5957\u7528\u5728\u90e8\u5206\u7d66\u5206",
-           # 原文：模型每個步驟、每一對波次的差異上，是換算後的借用。比較的次數多時，也比較容易偶然標出一題。
-           "\u6a21\u578b\u6bcf\u500b\u6b65\u9a5f\u3001\u6bcf\u4e00\u5c0d\u6ce2\u6b21\u7684\u5dee\u7570\u4e0a\uff0c\u662f\u63db\u7b97\u5f8c\u7684\u501f\u7528\u3002\u6bd4\u8f03\u7684\u6b21\u6578\u591a\u6642\uff0c\u4e5f\u6bd4\u8f03\u5bb9\u6613\u5076\u7136\u6a19\u51fa\u4e00\u984c\u3002",
+    # 原文：ETS 的規則原本是給 0/1 題的 Mantel–Haenszel 方法用的；這裡把同一個大小標準套用在部分計分
+    paste0("ETS \u7684\u898f\u5247\u539f\u672c\u662f\u7d66 0/1 \u984c\u7684 Mantel\u2013Haenszel \u65b9\u6cd5\u7528\u7684\uff1b\u9019\u88e1\u628a\u540c\u4e00\u500b\u5927\u5c0f\u6a19\u6e96\u5957\u7528\u5728\u90e8\u5206\u8a08\u5206",
+           # 原文：模式每個步驟、每一對波次的差異上，是換算後的借用。比較的次數多時，也比較容易偶然標出一題。
+           "\u6a21\u5f0f\u6bcf\u500b\u6b65\u9a5f\u3001\u6bcf\u4e00\u5c0d\u6ce2\u6b21\u7684\u5dee\u7570\u4e0a\uff0c\u662f\u63db\u7b97\u5f8c\u7684\u501f\u7528\u3002\u6bd4\u8f03\u7684\u6b21\u6578\u591a\u6642\uff0c\u4e5f\u6bd4\u8f03\u5bb9\u6613\u5076\u7136\u6a19\u51fa\u4e00\u984c\u3002",
            # 原文：差異是相對的：一題真的變了，其他共同題也可能跟著被標出來。
            "\u5dee\u7570\u662f\u76f8\u5c0d\u7684\uff1a\u4e00\u984c\u771f\u7684\u8b8a\u4e86\uff0c\u5176\u4ed6\u5171\u540c\u984c\u4e5f\u53ef\u80fd\u8ddf\u8457\u88ab\u6a19\u51fa\u4f86\u3002",
            # 原文：先處理差異最大的那一題，再算一次，看其他題是否就通過。
@@ -794,8 +794,8 @@ kitsui_simple_basis <- function() {
     "\u80fd\u529b\u503c",
     # 原文：用校準好的題目參數，估計每一列（一個人的一次施測）的能力值（WLE，加權最大概似估計）。
     paste0("\u7528\u6821\u6e96\u597d\u7684\u984c\u76ee\u53c3\u6578\uff0c\u4f30\u8a08\u6bcf\u4e00\u5217\uff08\u4e00\u500b\u4eba\u7684\u4e00\u6b21\u65bd\u6e2c\uff09\u7684\u80fd\u529b\u503c\uff08WLE\uff0c\u52a0\u6b0a\u6700\u5927\u6982\u4f3c\u4f30\u8a08\uff09\u3002",
-           # 原文：各波次做的題不一樣也在同一把尺上，可以直接用在成長模型。
-           "\u5404\u6ce2\u6b21\u505a\u7684\u984c\u4e0d\u4e00\u6a23\u4e5f\u5728\u540c\u4e00\u628a\u5c3a\u4e0a\uff0c\u53ef\u4ee5\u76f4\u63a5\u7528\u5728\u6210\u9577\u6a21\u578b\u3002"),
+           # 原文：各波次做的題不一樣也在同一把尺上，可以直接用在成長模式。
+           "\u5404\u6ce2\u6b21\u505a\u7684\u984c\u4e0d\u4e00\u6a23\u4e5f\u5728\u540c\u4e00\u628a\u5c3a\u4e0a\uff0c\u53ef\u4ee5\u76f4\u63a5\u7528\u5728\u6210\u9577\u6a21\u5f0f\u3002"),
     "warm"
   )
 }
@@ -832,8 +832,8 @@ kitsui_simple_glossary <- function() {
     "\u689d\u4ef6\u6700\u5927\u6982\u4f3c\u6cd5\uff1a\u4f30\u8a08\u984c\u76ee\u53c3\u6578\u7684\u65b9\u6cd5\uff0c\u4e0d\u7528\u5047\u8a2d\u80fd\u529b\u7684\u5206\u5e03\u3002",
     # 原文：infit、outfit
     "infit\u3001outfit",
-    # 原文：題目和模型合不合，期望值是 1。大於 1.4：作答比模型預期的亂（題意不清楚、測到別的東西）；
-    paste0("\u984c\u76ee\u548c\u6a21\u578b\u5408\u4e0d\u5408\uff0c\u671f\u671b\u503c\u662f 1\u3002\u5927\u65bc 1.4\uff1a\u4f5c\u7b54\u6bd4\u6a21\u578b\u9810\u671f\u7684\u4e82\uff08\u984c\u610f\u4e0d\u6e05\u695a\u3001\u6e2c\u5230\u5225\u7684\u6771\u897f\uff09\uff1b",
+    # 原文：題目和模式合不合，期望值是 1。大於 1.4：作答比模式預期的亂（題意不清楚、測到別的東西）；
+    paste0("\u984c\u76ee\u548c\u6a21\u5f0f\u5408\u4e0d\u5408\uff0c\u671f\u671b\u503c\u662f 1\u3002\u5927\u65bc 1.4\uff1a\u4f5c\u7b54\u6bd4\u6a21\u5f0f\u9810\u671f\u7684\u4e82\uff08\u984c\u610f\u4e0d\u6e05\u695a\u3001\u6e2c\u5230\u5225\u7684\u6771\u897f\uff09\uff1b",
            # 原文：小於 0.6：作答比預期的整齊（和別的題太像）。
            "\u5c0f\u65bc 0.6\uff1a\u4f5c\u7b54\u6bd4\u9810\u671f\u7684\u6574\u9f4a\uff08\u548c\u5225\u7684\u984c\u592a\u50cf\uff09\u3002"),
     # 原文：n（適配表）
@@ -874,7 +874,7 @@ kitsui_simple_method <- function(res) {
   n_people <- length(unique(prep$persons$id))
   st <- res$stability
   ver <- as.character(utils::packageVersion("kits"))
-  ver_ui <- as.character(utils::packageVersion("kitsUI"))
+  ver_ui <- kitsui_version()
   groups <- kitsui_simple_design_groups(prep)
   misfit <- res$fit$item_id[res$fit$flag != "ok"]
   has_split <- length(prep$split) > 0
@@ -963,8 +963,8 @@ kitsui_simple_method <- function(res) {
   wave_en <- if (prep$has_wave) sprintf("%d waves (%s)", length(prep$waves),
                                         en_list(prep$waves)) else "one occasion"
   zh <- paste0(
-    # 原文：本研究以部分給分模型（Masters, 1982）同時校準 %d 題在 %s 的作答（%s 人，共 %s 列）。
-    sprintf("\u672c\u7814\u7a76\u4ee5\u90e8\u5206\u7d66\u5206\u6a21\u578b\uff08Masters, 1982\uff09\u540c\u6642\u6821\u6e96 %d \u984c\u5728 %s \u7684\u4f5c\u7b54\uff08%s \u4eba\uff0c\u5171 %s \u5217\uff09\u3002",
+    # 原文：本研究以部分計分模式（Masters, 1982）同時校準 %d 題在 %s 的作答（%s 人，共 %s 列）。
+    sprintf("\u672c\u7814\u7a76\u4ee5\u90e8\u5206\u8a08\u5206\u6a21\u5f0f\uff08Masters, 1982\uff09\u540c\u6642\u6821\u6e96 %d \u984c\u5728 %s \u7684\u4f5c\u7b54\uff08%s \u4eba\uff0c\u5171 %s \u5217\uff09\u3002",
             ncol(prep$X), wave_zh,
             kitDesign::kit_num(n_people), kitDesign::kit_num(n_rows)),
     design_zh,
@@ -1085,32 +1085,35 @@ kitsui_simple_code <- function(res, file = NULL, id, wave = "", encoding = NULL)
     "X <- X[keep, , drop = FALSE]",
     if (has_wave) sprintf("waves <- data[[%s]][keep]", kitsui_r(wave)),
     split_lines,
-    # 原文：# 1 題目參數：一次校準全部的題
-    "# 1 \u984c\u76ee\u53c3\u6578\uff1a\u4e00\u6b21\u6821\u6e96\u5168\u90e8\u7684\u984c",
+    # 原文：# 1 題目：一次校準全部的題
+    "# 1 \u984c\u76ee\uff1a\u4e00\u6b21\u6821\u6e96\u5168\u90e8\u7684\u984c",
     "item <- kits_item(X)",
     "coef(item)",
-    # 原文：# 2 題目適配：infit、outfit 在 0.6–1.4 之間
-    "# 2 \u984c\u76ee\u9069\u914d\uff1ainfit\u3001outfit \u5728 0.6\u20131.4 \u4e4b\u9593",
+    # 原文：# 題目適配：infit、outfit 在 0.6–1.4 之間
+    "# \u984c\u76ee\u9069\u914d\uff1ainfit\u3001outfit \u5728 0.6\u20131.4 \u4e4b\u9593",
     "kits_itemfit(X, item)",
     if (has_wave && length(prep$waves) > 1) c(
-      # 原文：# 3 共同題跨波穩定性：差異 >= 0.43 logit 而且 |z| >= 1.96
-      "# 3 \u5171\u540c\u984c\u8de8\u6ce2\u7a69\u5b9a\u6027\uff1a\u5dee\u7570 >= 0.43 logit \u800c\u4e14 |z| >= 1.96",
+      # 原文：# 共同題跨波穩定性：差異 >= 0.43 logit 而且 |z| >= 1.96
+      "# \u5171\u540c\u984c\u8de8\u6ce2\u7a69\u5b9a\u6027\uff1a\u5dee\u7570 >= 0.43 logit \u800c\u4e14 |z| >= 1.96",
       "dif <- kits_dif(X, group = waves, item = item)",
       "attr(dif, \"diff\") |>",
       "  filter(abs(diff) >= 0.43, abs(z) >= 1.96)"
     ),
     if (length(exclude) > 0) c(
-      # 原文：# 4 每一列（一人一波）的能力值（WLE）：計分不用這些題，題目參數不變
-      "# 4 \u6bcf\u4e00\u5217\uff08\u4e00\u4eba\u4e00\u6ce2\uff09\u7684\u80fd\u529b\u503c\uff08WLE\uff09\uff1a\u8a08\u5206\u4e0d\u7528\u9019\u4e9b\u984c\uff0c\u984c\u76ee\u53c3\u6578\u4e0d\u8b8a",
+      # 原文：# 2 每一列（一人一波）的能力值（WLE）：計分不用這些題，題目參數不變
+      "# 2 \u6bcf\u4e00\u5217\uff08\u4e00\u4eba\u4e00\u6ce2\uff09\u7684\u80fd\u529b\u503c\uff08WLE\uff09\uff1a\u8a08\u5206\u4e0d\u7528\u9019\u4e9b\u984c\uff0c\u984c\u76ee\u53c3\u6578\u4e0d\u8b8a",
       sprintf("X_score <- X[, !colnames(X) %%in%% %s, drop = FALSE]", kitsui_r(exclude)),
       "X_score <- X_score[rowSums(!is.na(X_score)) > 0, , drop = FALSE]",
       "scores <- kits_subj(X_score, item)"
     ) else c(
-      # 原文：# 4 每一列（一人一波）的能力值（WLE）
-      "# 4 \u6bcf\u4e00\u5217\uff08\u4e00\u4eba\u4e00\u6ce2\uff09\u7684\u80fd\u529b\u503c\uff08WLE\uff09",
+      # 原文：# 2 每一列（一人一波）的能力值（WLE）
+      "# 2 \u6bcf\u4e00\u5217\uff08\u4e00\u4eba\u4e00\u6ce2\uff09\u7684\u80fd\u529b\u503c\uff08WLE\uff09",
       "scores <- kits_subj(X, item)"
     ),
     "scores",
+    # 原文：# Wright map：能力值（左）和題目的步驟（右）在同一把尺上
+    "# Wright map\uff1a\u80fd\u529b\u503c\uff08\u5de6\uff09\u548c\u984c\u76ee\u7684\u6b65\u9a5f\uff08\u53f3\uff09\u5728\u540c\u4e00\u628a\u5c3a\u4e0a",
+    "plot(item, type = \"wright\", scores = scores)",
     if (has_wave) c(
       # 原文：# 每人一列（寬格式，給 SEM）：ability_t1、ability_t2…
       "# \u6bcf\u4eba\u4e00\u5217\uff08\u5bec\u683c\u5f0f\uff0c\u7d66 SEM\uff09\uff1aability_t1\u3001ability_t2\u2026",
@@ -1126,10 +1129,17 @@ kitsui_simple_code <- function(res, file = NULL, id, wave = "", encoding = NULL)
       "    names_from = time, values_from = c(ability, ability_se),",
       "    names_glue = \"{.value}_t{time}\"",
       "  )",
-      "scores_wide"
+      "scores_wide",
+      # 原文：# 各波次能力值的中位數（線段是 P25 到 P75）
+      "# \u5404\u6ce2\u6b21\u80fd\u529b\u503c\u7684\u4e2d\u4f4d\u6578\uff08\u7dda\u6bb5\u662f P25 \u5230 P75\uff09",
+      "scores |>",
+      "  left_join(visits, by = \"visit_id\") |>",
+      "  transmute(theta, wave_m = time) |>",
+      "  kits_vertical() |>",
+      "  plot(type = \"median\")"
     ),
-    # 原文：# 5 分數對照表：每一種作答組合，原始分數 -> 能力值
-    "# 5 \u5206\u6578\u5c0d\u7167\u8868\uff1a\u6bcf\u4e00\u7a2e\u4f5c\u7b54\u7d44\u5408\uff0c\u539f\u59cb\u5206\u6578 -> \u80fd\u529b\u503c",
+    # 原文：# 分數對照表：每一種作答組合，原始分數 -> 能力值
+    "# \u5206\u6578\u5c0d\u7167\u8868\uff1a\u6bcf\u4e00\u7a2e\u4f5c\u7b54\u7d44\u5408\uff0c\u539f\u59cb\u5206\u6578 -> \u80fd\u529b\u503c",
     "combos <- list(", paste0(combo_lines, c(rep(",", length(combo_lines) - 1), "")), ")",
     "pars <- coef(item)",
     "combos |>",
@@ -1138,7 +1148,7 @@ kitsui_simple_code <- function(res, file = NULL, id, wave = "", encoding = NULL)
     paste(collapse = "\n")
 }
 
-#' 接成長模型的例子：lavaan 的潛在成長模型（下載的 scores.csv）
+#' 接成長模式的例子：lavaan 的潛在成長模式（下載的 scores.csv）
 #' @param n_waves 波次的數目（時間的係數是 0、1、2…）
 #' @noRd
 kitsui_simple_growth_code <- function(n_waves = 4) {
@@ -1149,8 +1159,8 @@ kitsui_simple_growth_code <- function(n_waves = 4) {
     # 原文：# scores.csv：一個人一列，每個波次一欄（ability_t1、ability_t2…）
     "# scores.csv\uff1a\u4e00\u500b\u4eba\u4e00\u5217\uff0c\u6bcf\u500b\u6ce2\u6b21\u4e00\u6b04\uff08ability_t1\u3001ability_t2\u2026\uff09",
     "scores <- readr::read_csv(\"scores.csv\")",
-    # 原文：# 潛在成長模型：i 是第一波的平均，s 是每一波的平均成長
-    "# \u6f5b\u5728\u6210\u9577\u6a21\u578b\uff1ai \u662f\u7b2c\u4e00\u6ce2\u7684\u5e73\u5747\uff0cs \u662f\u6bcf\u4e00\u6ce2\u7684\u5e73\u5747\u6210\u9577",
+    # 原文：# 潛在成長模式：i 是第一波的平均，s 是每一波的平均成長
+    "# \u6f5b\u5728\u6210\u9577\u6a21\u5f0f\uff1ai \u662f\u7b2c\u4e00\u6ce2\u7684\u5e73\u5747\uff0cs \u662f\u6bcf\u4e00\u6ce2\u7684\u5e73\u5747\u6210\u9577",
     "model <- \"",
     "  i =~", load(rep(1, n_waves)),
     "  s =~", load(seq_len(n_waves) - 1),
