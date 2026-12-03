@@ -54,10 +54,17 @@ parts; the less used tables are folded away:
    (WLE) of each person, one row per person (wide format, ready for SEM). The raw-score table of
    every response combination is folded below.
 
-After the downloads and the R code, three folded blocks: 「接下來：成長模式」 (Next: growth model;
-lavaan code for a latent growth model and for the single-indicator reliability correction, with a
-method paragraph to paste), and 「名詞小辭典」 (Glossary; each term with its English name,
-abbreviation, reference and formula).
+After the downloads and the R code, two folded blocks: 「接下來：成長模式」 (Next: growth model;
+lavaan code for a latent growth model, with a method paragraph to paste), and 「名詞小辭典」
+(Glossary; each term with its English name, abbreviation, reference and formula).
+
+The tab 「測驗資訊」 (Test information), next to the simple mode, shows the result of the last run,
+one row per wave: items, persons, the shares of zero and perfect scores (floor and ceiling; noted
+above 15%), Cronbach's α, McDonald's ω, the person separation reliability, and the marginal
+reliability (Green et al., 1984) with the estimated ability variance in its place
+(`kits::kits_marginal_rel()`; the one to report). It also gives the lavaan code for the
+single-indicator reliability correction (SI), with each error variance fixed at
+(1 − marginal reliability) × Var(WLE), and a method paragraph.
 
 To compute the abilities, set 「計算能力值時用哪些題」 (Items used for the abilities) in part 2 to
 「全部的題都算」 (All items, the default) or 「排除某些題」 (Exclude some items), for example a common

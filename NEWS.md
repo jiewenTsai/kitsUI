@@ -1,3 +1,25 @@
+# kitsUI 0.9.4
+
+* New tab 「測驗資訊」 (Test information) next to the simple mode, for the result of the last run,
+  one row per wave: items, persons, floor and ceiling (shares of zero and perfect scores, noted
+  above 15%, the KIT screening rule), Cronbach's α, McDonald's ω, the person separation
+  reliability and the marginal reliability. The marginal reliability is the corrected one of
+  kits 0.27.0 (`kits::kits_marginal_rel()`): the conditional reliability
+  σ²I(θ) / (σ²I(θ) + 1) averaged over the ability distribution N(μ, σ²) estimated from the wave
+  (Green et al., 1984), where `mirt::marginal_rxx()` puts 1 for σ² and N(0, 1) for the
+  distribution. The tab also has the lavaan code for the single-indicator reliability correction
+  (SI) with each error variance fixed at (1 − marginal reliability) × Var(WLE) for this data, and
+  its method paragraph. On the demo data the standardized residual variance of the last wave
+  goes from −3.69 (error variance = mean SE², as before) to −0.23.
+* The simple mode no longer shows the reliability table (it is in the new tab) and drops the
+  separation reliability without the extreme SEs. Part 2 says where to look, and names the waves
+  with more than 15% zero or perfect scores or a marginal reliability below .5.
+* The method paragraph reports the marginal reliability (Green et al., 1984) instead of the
+  separation reliability, α and ω, and names the waves with more than 15% zero or perfect scores.
+* `growth.R` keeps only the latent growth model; the SI code is `si.R` (in the zip and the new
+  tab). `reliability.csv` in the zip is now `test_info.csv`.
+* Needs kits (>= 0.27.0).
+
 # kitsUI 0.9.3
 
 * 「2 每個人的能力值」 has a reliability table, one row per wave (`reliability.csv` in the zip):

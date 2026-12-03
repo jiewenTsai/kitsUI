@@ -533,17 +533,19 @@ kitsui_simple_run <- function(prep, exclude = character(), split = list()) {
 #' @param res kitsui_simple_run() 的校準部分（item、coef）
 #' @return list(scores, table, patterns, waves（各波次的人數、平均、標準差）, exclude, n_unscored)
 #' @noRd
-#' 各波次的信度：Cronbach's α、McDonald's ω、分離信度、分離信度（排除滿分與 0 分）
+#' 測驗資訊（每一波一列）：題數、人數、地板、天花板、α、ω、分離信度、邊際信度
 #'
-#' α 與 ω 用原始分數，只用這一波每一題都有作答的列（complete cases）；ω 是單因素模式
-#' （stats::factanal，相關矩陣）的 omega total。分離信度是 1 − SE 平方的平均 ÷ 能力值的變異數
-#' （Wright & Masters, 1982）；滿分與 0 分的列 SE 很大，另外算一個「排除極值 SE」的版本：
-#' SE 平方的平均不算他們，能力值的變異數仍用全部的列（使用者 12-03 定）。
+#' 地板、天花板是 0 分、滿分（有作答的題都拿最高分）的比例。α 與 ω 用原始分數，只用這一波每一題都有
+#' 作答的列（complete cases）；ω 是單因素模式（stats::factanal，相關矩陣）的 omega total。
+#' 分離信度是 1 − SE 平方的平均 ÷ 能力值的變異數（Wright & Masters, 1982）。邊際信度是修正式
+#' （kits::kits_marginal_rel()）：條件信度 σ²I(θ) / (σ²I(θ) + 1) 在 N(μ, σ²) 上的平均，μ、σ² 由這一波的
+#' 資料估（題目參數固定）；error_var = (1 − 邊際信度) × Var(WLE) 是單指標信度校正（SI）的誤差變異數。
 #' @param X 計分用的作答矩陣（列名是 visit_id）
 #' @param persons prep$persons（visit_id、wave、time）
 #' @param scores kitsui_simple_score() 的 scores（wave、raw、raw_max、theta、se）
+#' @param item 題目參數（kits_item）
 #' @noRd
-kitsui_simple_reliability <- function(X, persons, scores) {
+kitsui_simple_reliability <- function(X, persons, scores, item) {
   wave_of <- persons$wave[match(rownames(X), persons$visit_id)]
   time_of <- persons$time[match(rownames(X), persons$visit_id)]
   waves <- unique(data.frame(wave = wave_of, time = time_of))
@@ -564,15 +566,44 @@ kitsui_simple_reliability <- function(X, persons, scores) {
       sum(lam)^2 / (sum(lam)^2 + sum(f$uniquenesses))
     }, error = \(e) NA_real_) else NA_real_
     s <- scores[scores$wave == wave, , drop = FALSE]
-    extreme <- s$raw == 0 | s$raw == s$raw_max
-    tibble::tibble(time = time, wave = wave, n = nrow(s), n_complete = nrow(cc), alpha = alpha,
-                   omega = omega, separation = sep(s$theta, s$se),
-                   separation_nonextreme = if (any(!extreme) && nrow(s) >= 3 && stats::var(s$theta) > 0) {
-                     1 - mean(s$se[!extreme]^2) / stats::var(s$theta)
-                   } else NA_real_,
-                   n_extreme = sum(extreme))
+    m <- tryCatch(suppressMessages(kits::kits_marginal_rel(Xw, item)), error = \(e) NULL)
+    tibble::tibble(time = time, wave = wave, n_items = ncol(Xw), n = nrow(s),
+                   floor = mean(s$raw == 0), ceiling = mean(s$raw == s$raw_max),
+                   alpha = alpha, omega = omega, separation = sep(s$theta, s$se),
+                   marginal = if (is.null(m)) NA_real_ else m$marginal,
+                   n_complete = nrow(cc),
+                   ability_mean = if (is.null(m)) NA_real_ else m$mean,
+                   ability_sd = if (is.null(m)) NA_real_ else m$sd,
+                   var_wle = if (nrow(s) >= 2) stats::var(s$theta) else NA_real_,
+                   error_var = if (is.null(m)) NA_real_ else m$error_var)
   })
   dplyr::bind_rows(rows)
+}
+
+# 地板或天花板超過這個比例（KIT 篩選表的門檻）時提醒：常態的能力分布不合，邊際信度只是概略的值
+KITSUI_SIMPLE_EXTREME_CUT <- 0.15
+
+#' 比例寫成百分比：整數就不帶小數，否則一位（14.75% 寫 14.8%，不會看起來像到了 15%）
+#' @noRd
+kitsui_pct <- function(x) {
+  v <- 100 * x
+  ifelse(is.na(v), NA_character_,
+         ifelse(abs(v - round(v)) < 1e-9, sprintf("%.0f%%", v), sprintf("%.1f%%", v)))
+}
+
+#' 要注意的波次，一個問題一句（例如「G4 滿分 25%」「G4 邊際信度 .45」）：測驗資訊與簡易模式共用
+#' @noRd
+kitsui_testinfo_issues <- function(rl) {
+  cut <- KITSUI_SIMPLE_EXTREME_CUT
+  name <- ifelse(nzchar(rl$wave), paste0(rl$wave, " "), "")
+  r2 <- \(x) sub("^(-?)0\\.", "\\1.", sprintf("%.2f", x))
+  low <- !is.na(rl$marginal) & rl$marginal < 0.5
+  # 原文：%s滿分 %s（超過 15%%）
+  list(extreme = c(sprintf("%s\u6eff\u5206 %s\uff08\u8d85\u904e 15%%\uff09", name, kitsui_pct(rl$ceiling))[rl$ceiling > cut],
+                   # 原文：%s0 分 %s（超過 15%%）
+                   sprintf("%s0 \u5206 %s\uff08\u8d85\u904e 15%%\uff09", name, kitsui_pct(rl$floor))[rl$floor > cut]),
+       # 原文：%s邊際信度 %s（低於 .5）
+       low = sprintf("%s\u908a\u969b\u4fe1\u5ea6 %s\uff08\u4f4e\u65bc .5\uff09", name, r2(rl$marginal))[low])
 }
 
 kitsui_simple_score <- function(prep, res, exclude = character()) {
@@ -602,7 +633,7 @@ kitsui_simple_score <- function(prep, res, exclude = character()) {
     dplyr::summarise(n = dplyr::n(), mean = mean(.data$theta), sd = stats::sd(.data$theta),
                      .by = c("time", "wave")) |>
     dplyr::arrange(.data$time)
-  reliability <- kitsui_simple_reliability(X, prep$persons, scores)
+  reliability <- kitsui_simple_reliability(X, prep$persons, scores, res$item)
   list(scores = scores, table = table, patterns = patterns, waves = waves, reliability = reliability,
        exclude = exclude,
        n_unscored = sum(!keep))
@@ -796,6 +827,10 @@ KITSUI_SIMPLE_REFS <- c(
                     # 原文：Psychometrika, 16(3), 297–334. https://doi.org/10.1007/BF02310555
                     "Psychometrika, 16(3), 297\u2013334. https://doi.org/10.1007/BF02310555"),
   mcdonald = "McDonald, R. P. (1999). Test theory: A unified treatment. Lawrence Erlbaum Associates.",
+  green = paste0("Green, B. F., Bock, R. D., Humphreys, L. G., Linn, R. L., & Reckase, M. D. (1984). ",
+                 "Technical guidelines for assessing computerized adaptive tests. Journal of Educational ",
+                 # 原文：Measurement, 21(4), 347–360. https://doi.org/10.1111/j.1745-3984.1984.tb01039.x
+                 "Measurement, 21(4), 347\u2013360. https://doi.org/10.1111/j.1745-3984.1984.tb01039.x"),
   bollen = paste0("Bollen, K. A., & Curran, P. J. (2006). Latent curve models: A structural equation ",
                   "perspective. Wiley. https://doi.org/10.1002/0471746096"),
   enders = paste0("Enders, C. K., & Bandalos, D. L. (2001). The relative performance of full information ",
@@ -896,9 +931,18 @@ kitsui_simple_basis <- function() {
     "\u80fd\u529b\u503c",
     # 原文：用校準好的題目參數，以 WLE 估計每一列（一個人的一次施測）的能力值，只用有作答的題。
     paste0("\u7528\u6821\u6e96\u597d\u7684\u984c\u76ee\u53c3\u6578\uff0c\u4ee5 WLE \u4f30\u8a08\u6bcf\u4e00\u5217\uff08\u4e00\u500b\u4eba\u7684\u4e00\u6b21\u65bd\u6e2c\uff09\u7684\u80fd\u529b\u503c\uff0c\u53ea\u7528\u6709\u4f5c\u7b54\u7684\u984c\u3002",
-           # 原文：各波次做的題不一樣也在同一把尺上。每一波的信度是 1 − SE 平方的平均 ÷ 能力值的變異數。
-           "\u5404\u6ce2\u6b21\u505a\u7684\u984c\u4e0d\u4e00\u6a23\u4e5f\u5728\u540c\u4e00\u628a\u5c3a\u4e0a\u3002\u6bcf\u4e00\u6ce2\u7684\u4fe1\u5ea6\u662f 1 \u2212 SE \u5e73\u65b9\u7684\u5e73\u5747 \u00f7 \u80fd\u529b\u503c\u7684\u8b8a\u7570\u6578\u3002"),
-    "warm,wright_masters,rubin"
+           # 原文：各波次做的題不一樣也在同一把尺上。
+           "\u5404\u6ce2\u6b21\u505a\u7684\u984c\u4e0d\u4e00\u6a23\u4e5f\u5728\u540c\u4e00\u628a\u5c3a\u4e0a\u3002"),
+    "warm,rubin",
+    # 原文：信度、地板與天花板
+    "\u4fe1\u5ea6\u3001\u5730\u677f\u8207\u5929\u82b1\u677f",
+    # 原文：每一波的信度用修正式的邊際信度：條件信度在這一波估計的能力分布上取平均。
+    paste0("\u6bcf\u4e00\u6ce2\u7684\u4fe1\u5ea6\u7528\u4fee\u6b63\u5f0f\u7684\u908a\u969b\u4fe1\u5ea6\uff1a\u689d\u4ef6\u4fe1\u5ea6\u5728\u9019\u4e00\u6ce2\u4f30\u8a08\u7684\u80fd\u529b\u5206\u5e03\u4e0a\u53d6\u5e73\u5747\u3002",
+           # 原文：0 分或滿分超過 15% 時提醒，這時能力分布不像常態，邊際信度只是概略的值。
+           "0 \u5206\u6216\u6eff\u5206\u8d85\u904e 15% \u6642\u63d0\u9192\uff0c\u9019\u6642\u80fd\u529b\u5206\u5e03\u4e0d\u50cf\u5e38\u614b\uff0c\u908a\u969b\u4fe1\u5ea6\u53ea\u662f\u6982\u7565\u7684\u503c\u3002",
+           # 原文：α、ω、分離信度列在測驗資訊分頁當參考。
+           "\u03b1\u3001\u03c9\u3001\u5206\u96e2\u4fe1\u5ea6\u5217\u5728\u6e2c\u9a57\u8cc7\u8a0a\u5206\u9801\u7576\u53c3\u8003\u3002"),
+    "green,wright_masters"
   )
 }
 
@@ -956,21 +1000,42 @@ kitsui_simple_glossary <- function() {
            # 原文：（standard error, SE），表裡叫 ability_se。WLE 是真分數加上平均為 0 的誤差 \\(e_j\\)。
            "\uff08standard error, SE\uff09\uff0c\u8868\u88e1\u53eb ability_se\u3002WLE \u662f\u771f\u5206\u6578\u52a0\u4e0a\u5e73\u5747\u70ba 0 \u7684\u8aa4\u5dee \\(e_j\\)\u3002"),
     "\\hat{\\theta}_j^{WLE} = \\theta_j + e_j",
+    # 原文：地板與天花板（floor and ceiling）
+    "\u5730\u677f\u8207\u5929\u82b1\u677f\uff08floor and ceiling\uff09",
+    # 原文：0 分與滿分（有作答的題都拿最高分）的人在這一波所占的比例。超過 15% 時，題目對這一波太難或太容易，
+    paste0("0 \u5206\u8207\u6eff\u5206\uff08\u6709\u4f5c\u7b54\u7684\u984c\u90fd\u62ff\u6700\u9ad8\u5206\uff09\u7684\u4eba\u5728\u9019\u4e00\u6ce2\u6240\u5360\u7684\u6bd4\u4f8b\u3002\u8d85\u904e 15% \u6642\uff0c\u984c\u76ee\u5c0d\u9019\u4e00\u6ce2\u592a\u96e3\u6216\u592a\u5bb9\u6613\uff0c",
+           # 原文：能力值的誤差大，能力分布也不像常態，邊際信度只是概略的值。
+           "\u80fd\u529b\u503c\u7684\u8aa4\u5dee\u5927\uff0c\u80fd\u529b\u5206\u5e03\u4e5f\u4e0d\u50cf\u5e38\u614b\uff0c\u908a\u969b\u4fe1\u5ea6\u53ea\u662f\u6982\u7565\u7684\u503c\u3002"),
+    NA,
+    # 原文：邊際信度（marginal reliability; Green et al., 1984）
+    "\u908a\u969b\u4fe1\u5ea6\uff08marginal reliability; Green et al., 1984\uff09",
+    # 原文：先在每一個能力值 \\(\\theta\\) 算這個分數有多可靠（條件信度），再按這一波的能力分布取平均。
+    paste0("\u5148\u5728\u6bcf\u4e00\u500b\u80fd\u529b\u503c \\(\\theta\\) \u7b97\u9019\u500b\u5206\u6578\u6709\u591a\u53ef\u9760\uff08\u689d\u4ef6\u4fe1\u5ea6\uff09\uff0c\u518d\u6309\u9019\u4e00\u6ce2\u7684\u80fd\u529b\u5206\u5e03\u53d6\u5e73\u5747\u3002",
+           # 原文：\\(I(\\theta)\\) 是作答的題的測驗資訊（每題得分在 \\(\\theta\\) 下的變異數加總）。
+           "\\(I(\\theta)\\) \u662f\u4f5c\u7b54\u7684\u984c\u7684\u6e2c\u9a57\u8cc7\u8a0a\uff08\u6bcf\u984c\u5f97\u5206\u5728 \\(\\theta\\) \u4e0b\u7684\u8b8a\u7570\u6578\u52a0\u7e3d\uff09\u3002",
+           # 原文：\\(\\mu\\)、\\(\\sigma^2\\) 是用這一波的資料估的能力平均數與變異數（題目參數固定）。
+           "\\(\\mu\\)\u3001\\(\\sigma^2\\) \u662f\u7528\u9019\u4e00\u6ce2\u7684\u8cc7\u6599\u4f30\u7684\u80fd\u529b\u5e73\u5747\u6578\u8207\u8b8a\u7570\u6578\uff08\u984c\u76ee\u53c3\u6578\u56fa\u5b9a\uff09\u3002",
+           # 原文：mirt 的 marginal_rxx() 把 \\(\\sigma^2\\) 當成 1、能力分布當成 N(0, 1)，
+           "mirt \u7684 marginal_rxx() \u628a \\(\\sigma^2\\) \u7576\u6210 1\u3001\u80fd\u529b\u5206\u5e03\u7576\u6210 N(0, 1)\uff0c",
+           # 原文：\\(\\sigma^2\\) 不等於 1 時會偏，這裡用估出的 \\(\\sigma^2\\)。
+           "\\(\\sigma^2\\) \u4e0d\u7b49\u65bc 1 \u6642\u6703\u504f\uff0c\u9019\u88e1\u7528\u4f30\u51fa\u7684 \\(\\sigma^2\\)\u3002",
+           # 原文：取條件信度的平均，滿分、0 分的人的大誤差不會把它拉低（分離信度會）。測驗資訊分頁的 marginal 欄。
+           "\u53d6\u689d\u4ef6\u4fe1\u5ea6\u7684\u5e73\u5747\uff0c\u6eff\u5206\u30010 \u5206\u7684\u4eba\u7684\u5927\u8aa4\u5dee\u4e0d\u6703\u628a\u5b83\u62c9\u4f4e\uff08\u5206\u96e2\u4fe1\u5ea6\u6703\uff09\u3002\u6e2c\u9a57\u8cc7\u8a0a\u5206\u9801\u7684 marginal \u6b04\u3002"),
+    paste0("\\rho_m = \\int \\frac{\\sigma^2 I(\\theta)}{\\sigma^2 I(\\theta) + 1}\\,",
+           "\\phi(\\theta; \\mu, \\sigma^2)\\,d\\theta"),
     # 原文：分離信度（person separation reliability; Wright & Masters, 1982）
     "\u5206\u96e2\u4fe1\u5ea6\uff08person separation reliability; Wright & Masters, 1982\uff09",
-    # 原文：WLE 能力值的變異數裡，真分數占多少，在信度表的 separation 欄。滿分與 0 分的人 SE 很大，
-    paste0("WLE \u80fd\u529b\u503c\u7684\u8b8a\u7570\u6578\u88e1\uff0c\u771f\u5206\u6578\u5360\u591a\u5c11\uff0c\u5728\u4fe1\u5ea6\u8868\u7684 separation \u6b04\u3002\u6eff\u5206\u8207 0 \u5206\u7684\u4eba SE \u5f88\u5927\uff0c",
-           # 原文：會讓誤差變大、分離信度變低，所以另外列排除極值 SE 的版本（separation_nonextreme 欄）：
-           "\u6703\u8b93\u8aa4\u5dee\u8b8a\u5927\u3001\u5206\u96e2\u4fe1\u5ea6\u8b8a\u4f4e\uff0c\u6240\u4ee5\u53e6\u5916\u5217\u6392\u9664\u6975\u503c SE \u7684\u7248\u672c\uff08separation_nonextreme \u6b04\uff09\uff1a",
-           # 原文：SE 平方的平均不算他們，能力值的變異數仍用全部的人；n_extreme 是他們的人數。
-           "SE \u5e73\u65b9\u7684\u5e73\u5747\u4e0d\u7b97\u4ed6\u5011\uff0c\u80fd\u529b\u503c\u7684\u8b8a\u7570\u6578\u4ecd\u7528\u5168\u90e8\u7684\u4eba\uff1bn_extreme \u662f\u4ed6\u5011\u7684\u4eba\u6578\u3002"),
+    # 原文：WLE 能力值的變異數裡，真分數占多少，在測驗資訊分頁的 separation 欄。滿分與 0 分的人 SE 很大，
+    paste0("WLE \u80fd\u529b\u503c\u7684\u8b8a\u7570\u6578\u88e1\uff0c\u771f\u5206\u6578\u5360\u591a\u5c11\uff0c\u5728\u6e2c\u9a57\u8cc7\u8a0a\u5206\u9801\u7684 separation \u6b04\u3002\u6eff\u5206\u8207 0 \u5206\u7684\u4eba SE \u5f88\u5927\uff0c",
+           # 原文：這兩群人多時，分離信度會比邊際信度低很多。
+           "\u9019\u5169\u7fa4\u4eba\u591a\u6642\uff0c\u5206\u96e2\u4fe1\u5ea6\u6703\u6bd4\u908a\u969b\u4fe1\u5ea6\u4f4e\u5f88\u591a\u3002"),
     "\\rho = 1 - \\frac{\\frac{1}{N}\\sum_j SE_j^2}{\\mathrm{Var}(\\hat{\\theta}^{WLE})}",
     # 原文：Cronbach's α（coefficient alpha; Cronbach, 1951）
     "Cronbach's \u03b1\uff08coefficient alpha; Cronbach, 1951\uff09",
     # 原文：用原始分數算的內部一致性：\\(k\\) 題，\\(\\sigma_i^2\\) 是第 \\(i\\) 題的變異數，\\(\\sigma_X^2\\) 是總分的變異數。
     paste0("\u7528\u539f\u59cb\u5206\u6578\u7b97\u7684\u5167\u90e8\u4e00\u81f4\u6027\uff1a\\(k\\) \u984c\uff0c\\(\\sigma_i^2\\) \u662f\u7b2c \\(i\\) \u984c\u7684\u8b8a\u7570\u6578\uff0c\\(\\sigma_X^2\\) \u662f\u7e3d\u5206\u7684\u8b8a\u7570\u6578\u3002",
-           # 原文：只用這一波每一題都有作答的人（信度表的 n_complete 欄）。
-           "\u53ea\u7528\u9019\u4e00\u6ce2\u6bcf\u4e00\u984c\u90fd\u6709\u4f5c\u7b54\u7684\u4eba\uff08\u4fe1\u5ea6\u8868\u7684 n_complete \u6b04\uff09\u3002"),
+           # 原文：只用這一波每一題都有作答的人（測驗資訊分頁的 n_complete 欄）。
+           "\u53ea\u7528\u9019\u4e00\u6ce2\u6bcf\u4e00\u984c\u90fd\u6709\u4f5c\u7b54\u7684\u4eba\uff08\u6e2c\u9a57\u8cc7\u8a0a\u5206\u9801\u7684 n_complete \u6b04\uff09\u3002"),
     "\\alpha = \\frac{k}{k - 1}\\left(1 - \\frac{\\sum_i \\sigma_i^2}{\\sigma_X^2}\\right)",
     # 原文：McDonald's ω（omega total; McDonald, 1999）
     "McDonald's \u03c9\uff08omega total; McDonald, 1999\uff09",
@@ -985,11 +1050,11 @@ kitsui_simple_glossary <- function() {
     paste0("\u80fd\u529b\u503c\u542b\u6709\u8aa4\u5dee\uff0c\u7576\u9810\u6e2c\u8b8a\u9805\u653e\u9032\u8ff4\u6b78\u6216\u7d50\u69cb\u65b9\u7a0b\u6a21\u5f0f\uff08structural equation modeling, SEM\uff09\u6642\uff0c",
            # 原文：係數會被低估（Cole & Preacher, 2014）。SI 把每一波的能力值當作潛在變項的唯一指標，
            "\u4fc2\u6578\u6703\u88ab\u4f4e\u4f30\uff08Cole & Preacher, 2014\uff09\u3002SI \u628a\u6bcf\u4e00\u6ce2\u7684\u80fd\u529b\u503c\u7576\u4f5c\u6f5b\u5728\u8b8a\u9805\u7684\u552f\u4e00\u6307\u6a19\uff0c",
-           # 原文：負荷固定為 1，誤差變異數固定為這一波 SE 平方的平均。程式見 growth.R 第 2 段。
-           "\u8ca0\u8377\u56fa\u5b9a\u70ba 1\uff0c\u8aa4\u5dee\u8b8a\u7570\u6578\u56fa\u5b9a\u70ba\u9019\u4e00\u6ce2 SE \u5e73\u65b9\u7684\u5e73\u5747\u3002\u7a0b\u5f0f\u898b growth.R \u7b2c 2 \u6bb5\u3002",
-           # 原文：信度低於 .5 的波次，校正後的結果不可靠（例如標準化係數大於 1）。
-           "\u4fe1\u5ea6\u4f4e\u65bc .5 \u7684\u6ce2\u6b21\uff0c\u6821\u6b63\u5f8c\u7684\u7d50\u679c\u4e0d\u53ef\u9760\uff08\u4f8b\u5982\u6a19\u6e96\u5316\u4fc2\u6578\u5927\u65bc 1\uff09\u3002"),
-    "(1 - \\rho)\\,\\mathrm{Var}(\\hat{\\theta}^{WLE}) \\approx \\frac{1}{N} \\sum_{j} SE_j^2",
+           # 原文：負荷固定為 1，誤差變異數固定為（1 − 邊際信度）× 能力值的變異數（測驗資訊分頁的 error_var 欄）。
+           "\u8ca0\u8377\u56fa\u5b9a\u70ba 1\uff0c\u8aa4\u5dee\u8b8a\u7570\u6578\u56fa\u5b9a\u70ba\uff081 \u2212 \u908a\u969b\u4fe1\u5ea6\uff09\u00d7 \u80fd\u529b\u503c\u7684\u8b8a\u7570\u6578\uff08\u6e2c\u9a57\u8cc7\u8a0a\u5206\u9801\u7684 error_var \u6b04\uff09\u3002",
+           # 原文：程式在測驗資訊分頁。邊際信度低於 .5 的波次，校正後的結果不可靠（例如標準化係數大於 1）。
+           "\u7a0b\u5f0f\u5728\u6e2c\u9a57\u8cc7\u8a0a\u5206\u9801\u3002\u908a\u969b\u4fe1\u5ea6\u4f4e\u65bc .5 \u7684\u6ce2\u6b21\uff0c\u6821\u6b63\u5f8c\u7684\u7d50\u679c\u4e0d\u53ef\u9760\uff08\u4f8b\u5982\u6a19\u6e96\u5316\u4fc2\u6578\u5927\u65bc 1\uff09\u3002"),
+    "\\mathrm{Var}(e) = (1 - \\rho_m)\\,\\mathrm{Var}(\\hat{\\theta}^{WLE})",
     # 原文：未加權與加權適配均方（outfit and infit mean square; Wright & Masters, 1982）
     "\u672a\u52a0\u6b0a\u8207\u52a0\u6b0a\u9069\u914d\u5747\u65b9\uff08outfit and infit mean square; Wright & Masters, 1982\uff09",
     # 原文：題目和模式合不合，期望值是 1。\\(E_{ij}\\) 是模式預期的得分，\\(W_{ij}\\) 是它的變異數。
@@ -1184,7 +1249,7 @@ kitsui_simple_method <- function(res) {
     score_en, design_en, data_en
   ), collapse = " ")
 
-  # 2 估計與信度：分離信度（全部、排除滿分與 0 分）、α、ω（定義在名詞小辭典）
+  # 2 估計與信度：修正式邊際信度（定義在名詞小辭典）；地板或天花板超過 15% 的波次點名
   rl <- res$reliability
   r2 <- \(x) sub("^(-?)0\\.", "\\1.", sprintf("%.2f", x))
   span <- \(x, zh = TRUE) {
@@ -1195,35 +1260,44 @@ kitsui_simple_method <- function(res) {
     if (zh) sprintf("%s \u5230 %s", r2(min(x)), r2(max(x))) else sprintf("%s to %s", r2(min(x)), r2(max(x)))
   }
   many <- nrow(rl) > 1
-  low_w <- rl$wave[!is.na(rl$separation) & rl$separation < 0.5 & nzchar(rl$wave)]
   # 原文：到 | 在  |  之間 | 是 
   verb_zh <- \(x) if (many && grepl("\u5230", x)) paste0("\u5728 ", x, " \u4e4b\u9593") else paste0("\u662f ", x)
   verb_en <- \(x) if (many && grepl("to", x)) paste0("ranged from ", x) else paste0("was ", x)
+  named <- nzchar(rl$wave)
+  low <- !is.na(rl$marginal) & rl$marginal < 0.5
+  cut <- KITSUI_SIMPLE_EXTREME_CUT
+  pct <- kitsui_pct
+  ext_zh <- c(
+    # 原文：%s有 %s 的人滿分
+    sprintf("%s\u6709 %s \u7684\u4eba\u6eff\u5206", ifelse(named, paste0(rl$wave, " "), ""), pct(rl$ceiling))[rl$ceiling > cut],
+    # 原文：%s有 %s 的人 0 分
+    sprintf("%s\u6709 %s \u7684\u4eba 0 \u5206", ifelse(named, paste0(rl$wave, " "), ""), pct(rl$floor))[rl$floor > cut]
+  )
+  ext_en <- c(
+    sprintf("%s of the persons%s had a perfect score", pct(rl$ceiling), ifelse(named, paste0(" in ", rl$wave), ""))[rl$ceiling > cut],
+    sprintf("%s of the persons%s had a zero score", pct(rl$floor), ifelse(named, paste0(" in ", rl$wave), ""))[rl$floor > cut]
+  )
   rel_zh <- paste0(
-    # 原文：%s能力值的分離信度（person separation reliability; Wright & Masters, 1982）%s，誤差不算滿分與 0 分的人的 SE 時%s。
-    sprintf("%s\u80fd\u529b\u503c\u7684\u5206\u96e2\u4fe1\u5ea6\uff08person separation reliability; Wright & Masters, 1982\uff09%s\uff0c\u8aa4\u5dee\u4e0d\u7b97\u6eff\u5206\u8207 0 \u5206\u7684\u4eba\u7684 SE \u6642%s\u3002",
-            # 原文：各波次
-            if (many) "\u5404\u6ce2\u6b21" else "", verb_zh(span(rl$separation)),
-            verb_zh(span(rl$separation_nonextreme))),
-    # 原文：原始分數的 Cronbach's α（Cronbach, 1951）%s
-    if (!is.na(span(rl$alpha))) sprintf("\u539f\u59cb\u5206\u6578\u7684 Cronbach's \u03b1\uff08Cronbach, 1951\uff09%s", verb_zh(span(rl$alpha))),
-    # 原文：，McDonald's ω（McDonald, 1999）%s
-    if (!is.na(span(rl$omega))) sprintf("\uff0cMcDonald's \u03c9\uff08McDonald, 1999\uff09%s", verb_zh(span(rl$omega))),
-    # 原文：。
-    if (!is.na(span(rl$alpha))) "\u3002",
-    # 原文：%s 的分離信度低於 .50，個人分數要小心解釋。
-    if (length(low_w) > 0) sprintf("%s \u7684\u5206\u96e2\u4fe1\u5ea6\u4f4e\u65bc .50\uff0c\u500b\u4eba\u5206\u6578\u8981\u5c0f\u5fc3\u89e3\u91cb\u3002", zh_list(low_w))
+    if (!is.na(span(rl$marginal))) sprintf(
+      # 原文：%s能力值的邊際信度（marginal reliability; Green et al., 1984）%s，以資料估計的能力平均數與變異數計算。
+      "%s\u80fd\u529b\u503c\u7684\u908a\u969b\u4fe1\u5ea6\uff08marginal reliability; Green et al., 1984\uff09%s\uff0c\u4ee5\u8cc7\u6599\u4f30\u8a08\u7684\u80fd\u529b\u5e73\u5747\u6578\u8207\u8b8a\u7570\u6578\u8a08\u7b97\u3002",
+      # 原文：各波次
+      if (many) "\u5404\u6ce2\u6b21" else "", verb_zh(span(rl$marginal))),
+    # 原文：%s，超過 15%%，邊際信度假設的常態能力分布在這裡不完全成立，數值應保守解讀。
+    if (length(ext_zh) > 0) sprintf("%s\uff0c\u8d85\u904e 15%%\uff0c\u908a\u969b\u4fe1\u5ea6\u5047\u8a2d\u7684\u5e38\u614b\u80fd\u529b\u5206\u5e03\u5728\u9019\u88e1\u4e0d\u5b8c\u5168\u6210\u7acb\uff0c\u6578\u503c\u61c9\u4fdd\u5b88\u89e3\u8b80\u3002", zh_list(ext_zh)),
+    # 原文：%s邊際信度低於 .50，個人分數要小心解釋。
+    if (any(low)) sprintf("%s\u908a\u969b\u4fe1\u5ea6\u4f4e\u65bc .50\uff0c\u500b\u4eba\u5206\u6578\u8981\u5c0f\u5fc3\u89e3\u91cb\u3002",
+                          # 原文： 的
+                          if (any(named[low])) paste0(zh_list(rl$wave[low]), " \u7684") else "")
   )
   rel_en <- paste0(
-    sprintf("The person separation reliability of the abilities (Wright & Masters, 1982) %s%s, and %s when the SEs of persons with a zero or perfect score were left out of the error variance. ",
-            verb_en(span(rl$separation, FALSE)), if (many) " across waves" else "",
-            sub("^ranged from|^was", "", verb_en(span(rl$separation_nonextreme, FALSE))) |> trimws()),
-    # 原文：Cronbach's α (Cronbach, 1951) of the raw scores %s
-    if (!is.na(span(rl$alpha))) sprintf("Cronbach's \u03b1 (Cronbach, 1951) of the raw scores %s", verb_en(span(rl$alpha, FALSE))),
-    # 原文：, and McDonald's ω (McDonald, 1999) %s
-    if (!is.na(span(rl$omega))) sprintf(", and McDonald's \u03c9 (McDonald, 1999) %s", verb_en(span(rl$omega, FALSE))),
-    if (!is.na(span(rl$alpha))) ". ",
-    if (length(low_w) > 0) sprintf("The separation reliability was below .50 in %s. ", en_list(low_w))
+    if (!is.na(span(rl$marginal, FALSE))) sprintf(
+      "The marginal reliability of the abilities (Green et al., 1984), computed with the ability mean and variance estimated from the data, %s%s. ",
+      verb_en(span(rl$marginal, FALSE)), if (many) " across waves" else ""),
+    if (length(ext_en) > 0) sprintf("%s, more than 15%%, so the normal ability distribution assumed by the marginal reliability did not fully hold and the value should be read with care. ",
+                                    en_list(ext_en) |> (\(x) paste0(toupper(substr(x, 1, 1)), substring(x, 2)))()),
+    if (any(low)) sprintf("The marginal reliability was below .50%s. ",
+                          if (any(named[low])) paste0(" in ", en_list(rl$wave[low])) else "")
   )
   p2_zh <- paste0(
     # 原文：題目參數採用條件最大概似法（conditional maximum likelihood, CML; Andersen, 1970）估計，
@@ -1326,7 +1400,7 @@ kitsui_simple_method <- function(res) {
     if (length(res$exclude) == 1) "was" else "were")
 
   keys <- c("masters", "kolen"[multi], "warm", "wright", "wright_masters", "rubin",
-            "cronbach"[any(!is.na(res$reliability$alpha))], "mcdonald"[any(!is.na(res$reliability$omega))],
+            "green"[any(!is.na(res$reliability$marginal))],
             "andersen1970",
             if (!is.null(st)) c("andersen", "holland", "zwick"))
   # 中文和中文之間不留空格（題名、波次名是中文時，例如「大一、大二 作答 我會…」）
@@ -1500,38 +1574,95 @@ kitsui_simple_growth_method <- function(n_waves = 4) {
   # 原文：、
   times <- paste(seq_len(n_waves) - 1, collapse = "\u3001")
   list(
-    zh = c(
-      # 原文：各波次的能力值以潛在成長模式（latent growth model, LGM; Bollen & Curran, 2006）分析，
-      paste0("\u5404\u6ce2\u6b21\u7684\u80fd\u529b\u503c\u4ee5\u6f5b\u5728\u6210\u9577\u6a21\u5f0f\uff08latent growth model, LGM; Bollen & Curran, 2006\uff09\u5206\u6790\uff0c",
-             # 原文：時間的係數是 %s，截距代表第一波的平均能力值，斜率代表每一波的平均成長。
-             sprintf("\u6642\u9593\u7684\u4fc2\u6578\u662f %s\uff0c\u622a\u8ddd\u4ee3\u8868\u7b2c\u4e00\u6ce2\u7684\u5e73\u5747\u80fd\u529b\u503c\uff0c\u659c\u7387\u4ee3\u8868\u6bcf\u4e00\u6ce2\u7684\u5e73\u5747\u6210\u9577\u3002", times),
-             # 原文：缺席的波次以全訊息最大概似法（full information maximum likelihood, FIML; Enders & Bandalos, 2001）處理，
-             "\u7f3a\u5e2d\u7684\u6ce2\u6b21\u4ee5\u5168\u8a0a\u606f\u6700\u5927\u6982\u4f3c\u6cd5\uff08full information maximum likelihood, FIML; Enders & Bandalos, 2001\uff09\u8655\u7406\uff0c",
-             # 原文：分析使用 R 套件 lavaan（Rosseel, 2012）。
-             "\u5206\u6790\u4f7f\u7528 R \u5957\u4ef6 lavaan\uff08Rosseel, 2012\uff09\u3002"),
-      # 原文：以前一波的能力值預測後一波時，為了避免測量誤差使係數被低估（Cole & Preacher, 2014），
-      paste0("\u4ee5\u524d\u4e00\u6ce2\u7684\u80fd\u529b\u503c\u9810\u6e2c\u5f8c\u4e00\u6ce2\u6642\uff0c\u70ba\u4e86\u907f\u514d\u6e2c\u91cf\u8aa4\u5dee\u4f7f\u4fc2\u6578\u88ab\u4f4e\u4f30\uff08Cole & Preacher, 2014\uff09\uff0c",
-             # 原文：使用單指標信度校正（single-indicator reliability correction, SI; Savalei, 2019）：
-             "\u4f7f\u7528\u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08single-indicator reliability correction, SI; Savalei, 2019\uff09\uff1a",
-             # 原文：每一波的能力值是潛在變項的唯一指標，負荷固定為 1，誤差變異數固定為該波 SE 平方的平均
-             "\u6bcf\u4e00\u6ce2\u7684\u80fd\u529b\u503c\u662f\u6f5b\u5728\u8b8a\u9805\u7684\u552f\u4e00\u6307\u6a19\uff0c\u8ca0\u8377\u56fa\u5b9a\u70ba 1\uff0c\u8aa4\u5dee\u8b8a\u7570\u6578\u56fa\u5b9a\u70ba\u8a72\u6ce2 SE \u5e73\u65b9\u7684\u5e73\u5747",
-             # 原文：（Wright & Masters, 1982）。
-             "\uff08Wright & Masters, 1982\uff09\u3002")
-    ),
-    en = c(
-      paste0("The abilities across waves were analyzed with a latent growth model (LGM; Bollen & Curran, 2006), ",
-             sprintf("with time coded %s, so the intercept is the mean ability in the first wave and the slope is the mean growth per wave. ",
-                     paste(seq_len(n_waves) - 1, collapse = ", ")),
-             "Missed waves were handled by full information maximum likelihood (FIML; Enders & Bandalos, 2001), ",
-             "with the R package lavaan (Rosseel, 2012)."),
-      paste0("When the ability in one wave predicted the next, the single-indicator reliability correction ",
-             "(SI; Savalei, 2019) was used so that measurement error would not bias the coefficients toward zero ",
-             "(Cole & Preacher, 2014). Each ability was the only indicator of a latent variable, with its loading ",
-             "fixed at 1 and its error variance fixed at the mean squared SE of that wave (Wright & Masters, 1982).")
-    ),
-    refs = sort(unname(KITSUI_SIMPLE_REFS[c("bollen", "enders", "rosseel2012", "cole", "savalei",
-                                            "wright_masters")]))
+    # 原文：各波次的能力值以潛在成長模式（latent growth model, LGM; Bollen & Curran, 2006）分析，
+    zh = paste0("\u5404\u6ce2\u6b21\u7684\u80fd\u529b\u503c\u4ee5\u6f5b\u5728\u6210\u9577\u6a21\u5f0f\uff08latent growth model, LGM; Bollen & Curran, 2006\uff09\u5206\u6790\uff0c",
+                # 原文：時間的係數是 %s，截距代表第一波的平均能力值，斜率代表每一波的平均成長。
+                sprintf("\u6642\u9593\u7684\u4fc2\u6578\u662f %s\uff0c\u622a\u8ddd\u4ee3\u8868\u7b2c\u4e00\u6ce2\u7684\u5e73\u5747\u80fd\u529b\u503c\uff0c\u659c\u7387\u4ee3\u8868\u6bcf\u4e00\u6ce2\u7684\u5e73\u5747\u6210\u9577\u3002", times),
+                # 原文：缺席的波次以全訊息最大概似法（full information maximum likelihood, FIML; Enders & Bandalos, 2001）處理，
+                "\u7f3a\u5e2d\u7684\u6ce2\u6b21\u4ee5\u5168\u8a0a\u606f\u6700\u5927\u6982\u4f3c\u6cd5\uff08full information maximum likelihood, FIML; Enders & Bandalos, 2001\uff09\u8655\u7406\uff0c",
+                # 原文：分析使用 R 套件 lavaan（Rosseel, 2012）。
+                "\u5206\u6790\u4f7f\u7528 R \u5957\u4ef6 lavaan\uff08Rosseel, 2012\uff09\u3002"),
+    en = paste0("The abilities across waves were analyzed with a latent growth model (LGM; Bollen & Curran, 2006), ",
+                sprintf("with time coded %s, so the intercept is the mean ability in the first wave and the slope is the mean growth per wave. ",
+                        paste(seq_len(n_waves) - 1, collapse = ", ")),
+                "Missed waves were handled by full information maximum likelihood (FIML; Enders & Bandalos, 2001), ",
+                "with the R package lavaan (Rosseel, 2012)."),
+    refs = sort(unname(KITSUI_SIMPLE_REFS[c("bollen", "enders", "rosseel2012")]))
   )
+}
+
+#' 單指標信度校正（SI）的方法段落範本：誤差變異數用 (1 − 邊際信度) × Var(WLE)
+#' @noRd
+kitsui_simple_si_method <- function() {
+  list(
+    # 原文：以前一波的能力值預測後一波時，為了避免測量誤差使係數被低估（Cole & Preacher, 2014），
+    zh = paste0("\u4ee5\u524d\u4e00\u6ce2\u7684\u80fd\u529b\u503c\u9810\u6e2c\u5f8c\u4e00\u6ce2\u6642\uff0c\u70ba\u4e86\u907f\u514d\u6e2c\u91cf\u8aa4\u5dee\u4f7f\u4fc2\u6578\u88ab\u4f4e\u4f30\uff08Cole & Preacher, 2014\uff09\uff0c",
+                # 原文：使用單指標信度校正（single-indicator reliability correction, SI; Savalei, 2019）：
+                "\u4f7f\u7528\u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08single-indicator reliability correction, SI; Savalei, 2019\uff09\uff1a",
+                # 原文：每一波的能力值是潛在變項的唯一指標，負荷固定為 1，誤差變異數固定為
+                "\u6bcf\u4e00\u6ce2\u7684\u80fd\u529b\u503c\u662f\u6f5b\u5728\u8b8a\u9805\u7684\u552f\u4e00\u6307\u6a19\uff0c\u8ca0\u8377\u56fa\u5b9a\u70ba 1\uff0c\u8aa4\u5dee\u8b8a\u7570\u6578\u56fa\u5b9a\u70ba",
+                # 原文：（1 − 該波的邊際信度）× 該波能力值的變異數。邊際信度（marginal reliability; Green et al., 1984）
+                "\uff081 \u2212 \u8a72\u6ce2\u7684\u908a\u969b\u4fe1\u5ea6\uff09\u00d7 \u8a72\u6ce2\u80fd\u529b\u503c\u7684\u8b8a\u7570\u6578\u3002\u908a\u969b\u4fe1\u5ea6\uff08marginal reliability; Green et al., 1984\uff09",
+                # 原文：以資料估計的能力平均數與變異數計算。
+                "\u4ee5\u8cc7\u6599\u4f30\u8a08\u7684\u80fd\u529b\u5e73\u5747\u6578\u8207\u8b8a\u7570\u6578\u8a08\u7b97\u3002"),
+    en = paste0("When the ability in one wave predicted the next, the single-indicator reliability correction ",
+                "(SI; Savalei, 2019) was used so that measurement error would not bias the coefficients toward zero ",
+                "(Cole & Preacher, 2014). Each ability was the only indicator of a latent variable, with its loading ",
+                # 原文：fixed at 1 and its error variance fixed at (1 − marginal reliability) times the variance of the 
+                "fixed at 1 and its error variance fixed at (1 \u2212 marginal reliability) times the variance of the ",
+                "abilities in that wave. The marginal reliability (Green et al., 1984) was computed with the ability ",
+                "mean and variance estimated from the data."),
+    refs = sort(unname(KITSUI_SIMPLE_REFS[c("cole", "savalei", "green")]))
+  )
+}
+
+#' SI 的 lavaan 語法：每一波的誤差變異數是測驗資訊的 error_var（這一份資料算的數字）
+#' @param rl res$reliability（time、error_var）
+#' @noRd
+kitsui_simple_si_code <- function(rl) {
+  t <- rl$time
+  ev <- sprintf("%.4f", rl$error_var)
+  lines <- c(
+    sprintf("  f%d =~ 1*ability_t%d", t, t),
+    sprintf("  ability_t%d ~~ %s*ability_t%d", t, ev, t)[!is.na(rl$error_var)],
+    if (length(t) > 1) sprintf("  f%d ~ f%d", t[-1], t[-length(t)])
+  )
+  other <- c(
+    # 原文：# 用能力值預測其他變項 y 時（先用 id 把 y 併進 scores），
+    "# \u7528\u80fd\u529b\u503c\u9810\u6e2c\u5176\u4ed6\u8b8a\u9805 y \u6642\uff08\u5148\u7528 id \u628a y \u4f75\u9032 scores\uff09\uff0c",
+    # 原文：# 留 f 和誤差變異數那兩行，把最後的路徑換成：
+    "# \u7559 f \u548c\u8aa4\u5dee\u8b8a\u7570\u6578\u90a3\u5169\u884c\uff0c\u628a\u6700\u5f8c\u7684\u8def\u5f91\u63db\u6210\uff1a",
+    sprintf("#   y ~ f%d", t[1])
+  )
+  paste(c(
+    "library(lavaan)",
+    # 原文：# scores.csv：一個人一列，每個波次一欄（ability_t1、ability_t2…）
+    "# scores.csv\uff1a\u4e00\u500b\u4eba\u4e00\u5217\uff0c\u6bcf\u500b\u6ce2\u6b21\u4e00\u6b04\uff08ability_t1\u3001ability_t2\u2026\uff09",
+    "scores <- readr::read_csv(\"scores.csv\")",
+    other,
+    # 原文：# 單指標信度校正（SI）：能力值是潛在變項 f 的唯一指標，
+    "# \u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08SI\uff09\uff1a\u80fd\u529b\u503c\u662f\u6f5b\u5728\u8b8a\u9805 f \u7684\u552f\u4e00\u6307\u6a19\uff0c",
+    # 原文：# 負荷固定為 1，誤差變異數固定為
+    "# \u8ca0\u8377\u56fa\u5b9a\u70ba 1\uff0c\u8aa4\u5dee\u8b8a\u7570\u6578\u56fa\u5b9a\u70ba",
+    # 原文：# (1 - 邊際信度) × 能力值的變異數（測驗資訊的 error_var 欄）
+    "# (1 - \u908a\u969b\u4fe1\u5ea6) \u00d7 \u80fd\u529b\u503c\u7684\u8b8a\u7570\u6578\uff08\u6e2c\u9a57\u8cc7\u8a0a\u7684 error_var \u6b04\uff09",
+    "model_si <- \"",
+    lines,
+    "\"",
+    "fit_si <- sem(model_si, data = scores, missing = \"fiml\")",
+    "summary(fit_si, standardized = TRUE)",
+    if (length(t) > 1) c(
+      # 原文：# 沒有校正的版本：比較兩個 summary 裡 Regressions 的 Std.all
+      "# \u6c92\u6709\u6821\u6b63\u7684\u7248\u672c\uff1a\u6bd4\u8f03\u5169\u500b summary \u88e1 Regressions \u7684 Std.all",
+    # 原文：# （f2 ~ f1 對 ability_t2 ~ ability_t1…），校正後通常比較大
+    "# \uff08f2 ~ f1 \u5c0d ability_t2 ~ ability_t1\u2026\uff09\uff0c\u6821\u6b63\u5f8c\u901a\u5e38\u6bd4\u8f03\u5927",
+      "model_raw <- \"",
+      sprintf("  ability_t%d ~ ability_t%d", t[-1], t[-length(t)]),
+      "\"",
+      "fit_raw <- sem(model_raw, data = scores, missing = \"fiml\")",
+      "summary(fit_raw, standardized = TRUE)"
+    )
+  ), collapse = "\n")
 }
 
 #' 接成長模式的例子：lavaan 的潛在成長模式（下載的 scores.csv）
@@ -1545,8 +1676,8 @@ kitsui_simple_growth_code <- function(n_waves = 4) {
     # 原文：# scores.csv：一個人一列，每個波次一欄（ability_t1、ability_t2…）
     "# scores.csv\uff1a\u4e00\u500b\u4eba\u4e00\u5217\uff0c\u6bcf\u500b\u6ce2\u6b21\u4e00\u6b04\uff08ability_t1\u3001ability_t2\u2026\uff09",
     "scores <- readr::read_csv(\"scores.csv\")",
-    # 原文：# 1 潛在成長模式：i 是第一波的平均，s 是每一波的平均成長。
-    "# 1 \u6f5b\u5728\u6210\u9577\u6a21\u5f0f\uff1ai \u662f\u7b2c\u4e00\u6ce2\u7684\u5e73\u5747\uff0cs \u662f\u6bcf\u4e00\u6ce2\u7684\u5e73\u5747\u6210\u9577\u3002",
+    # 原文：# 潛在成長模式：i 是第一波的平均，s 是每一波的平均成長。
+    "# \u6f5b\u5728\u6210\u9577\u6a21\u5f0f\uff1ai \u662f\u7b2c\u4e00\u6ce2\u7684\u5e73\u5747\uff0cs \u662f\u6bcf\u4e00\u6ce2\u7684\u5e73\u5747\u6210\u9577\u3002",
     # 原文：# 各波的殘差已經包含測量誤差，i、s 不必再校正
     "# \u5404\u6ce2\u7684\u6b98\u5dee\u5df2\u7d93\u5305\u542b\u6e2c\u91cf\u8aa4\u5dee\uff0ci\u3001s \u4e0d\u5fc5\u518d\u6821\u6b63",
     "model <- \"",
@@ -1556,29 +1687,7 @@ kitsui_simple_growth_code <- function(n_waves = 4) {
     # 原文：# 有人某一波沒來：全訊息最大概似（FIML）
     "# \u6709\u4eba\u67d0\u4e00\u6ce2\u6c92\u4f86\uff1a\u5168\u8a0a\u606f\u6700\u5927\u6982\u4f3c\uff08FIML\uff09",
     "fit <- growth(model, data = scores, missing = \"fiml\")",
-    "summary(fit, fit.measures = TRUE, standardized = TRUE)",
-    "",
-    # 原文：# 2 能力值當預測變項時（例如前一波預測後一波），係數會因為
-    "# 2 \u80fd\u529b\u503c\u7576\u9810\u6e2c\u8b8a\u9805\u6642\uff08\u4f8b\u5982\u524d\u4e00\u6ce2\u9810\u6e2c\u5f8c\u4e00\u6ce2\uff09\uff0c\u4fc2\u6578\u6703\u56e0\u70ba",
-    # 原文：# 測量誤差被低估，用單指標信度校正（SI）：能力值是潛在變項 f
-    "# \u6e2c\u91cf\u8aa4\u5dee\u88ab\u4f4e\u4f30\uff0c\u7528\u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08SI\uff09\uff1a\u80fd\u529b\u503c\u662f\u6f5b\u5728\u8b8a\u9805 f",
-    # 原文：# 的唯一指標，誤差變異數固定為這一波 ability_se 平方的平均
-    "# \u7684\u552f\u4e00\u6307\u6a19\uff0c\u8aa4\u5dee\u8b8a\u7570\u6578\u56fa\u5b9a\u70ba\u9019\u4e00\u6ce2 ability_se \u5e73\u65b9\u7684\u5e73\u5747",
-    sprintf("t <- 1:%d", n_waves),
-    "ev <- colMeans(scores[paste0(\"ability_se_t\", t)]^2, na.rm = TRUE)",
-    "si <- paste0(",
-    "  \"f\", t, \" =~ 1*ability_t\", t, \"\\n\",",
-    "  \"ability_t\", t, \" ~~ \", round(ev, 4), \"*ability_t\", t, \"\\n\"",
-    ")",
-    "paths <- paste0(\"f\", t[-1], \" ~ f\", t[-length(t)], collapse = \"\\n\")",
-    "model_si <- paste0(paste(si, collapse = \"\"), paths)",
-    "fit_si <- sem(model_si, data = scores, missing = \"fiml\")",
-    "summary(fit_si, standardized = TRUE)",
-    # 原文：# 沒有校正的版本，比較兩者的 Std.all
-    "# \u6c92\u6709\u6821\u6b63\u7684\u7248\u672c\uff0c\u6bd4\u8f03\u5169\u8005\u7684 Std.all",
-    "paths_raw <- gsub(\"f\", \"ability_t\", paths)",
-    "fit_raw <- sem(paths_raw, data = scores, missing = \"fiml\")",
-    "summary(fit_raw, standardized = TRUE)"
+    "summary(fit, fit.measures = TRUE, standardized = TRUE)"
   ), collapse = "\n")
 }
 

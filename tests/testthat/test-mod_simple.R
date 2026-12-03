@@ -14,7 +14,8 @@ test_that("示範資料：選好欄位、按開始計算，結果與下載都出
     expect_null(output$results)
     session$setInputs(run = 1)
     r <- session$getReturned()()
-    expect_equal(r$res$stability$flagged, "emo3")
+    expect_equal(r$stability$flagged, "emo3")
+    expect_equal(r$reliability$wave, paste0("G", 1:4))
     expect_match(output$check$html, "已經計算，結果在下面")
     expect_match(output$status$html, "emo3")
     html <- output$results$html
@@ -25,8 +26,8 @@ test_that("示範資料：選好欄位、按開始計算，結果與下載都出
       expect_match(html, s, fixed = TRUE)
     }
     expect_match(output$coef, "difficulty")
-    expect_match(output$reliability, "separation_nonextreme")
-    expect_match(output$reliability, "omega")
+    expect_match(html, "見「測驗資訊」分頁", fixed = TRUE)
+    expect_match(html, "G4", fixed = TRUE)
     expect_s3_class(output$design_plot, "json")
     expect_match(output$design_plot, "Design")
     expect_match(output$wright, "Wright map")
@@ -47,8 +48,8 @@ test_that("示範資料：選好欄位、按開始計算，結果與下載都出
     zipfile <- kit_test_dl_file(output, session, "dl_all")
     expect_setequal(zip::zip_list(zipfile)$filename,
                     c("items.csv", "fit.csv", "stability.csv", "stability_steps.csv",
-                      "waves.csv", "reliability.csv", "scores.csv", "scores_long.csv", "patterns.csv", "table.csv", "method.txt",
-                      "code.R", "growth.R", "emo_demo.csv", "README.txt"))
+                      "waves.csv", "test_info.csv", "scores.csv", "scores_long.csv", "patterns.csv", "table.csv", "method.txt",
+                      "code.R", "growth.R", "si.R", "emo_demo.csv", "README.txt"))
     # 計分時排除 emo3：能力值換了，題目參數不變
     before <- kit_test_dl_csv(output, session, "dl_scores")$ability_t4
     session$setInputs(score_mode = "exclude", exclude = "emo3")
@@ -63,16 +64,16 @@ test_that("示範資料：選好欄位、按開始計算，結果與下載都出
     # 分開估計 emo3（建議的波次 G4），重新計算：之後沒有題標注意
     session$setInputs(split_items = "emo3", split_w_1 = "G4", split_run = 1)
     r <- session$getReturned()()
-    expect_length(r$res$stability$flagged, 0)
-    expect_true("emo3_G4" %in% r$res$prep$items)
+    expect_length(r$stability$flagged, 0)
+    expect_true("emo3_G4" %in% r$prep$items)
     expect_match(output$results$html, "已經分開估計")
     expect_match(output$method$html, "emo3_G4")
     expect_match(output$results$html, "取消分開估計")
     # 取消分開估計：回到原來的結果，emo3 又標注意
     session$setInputs(split_reset = 1)
     r <- session$getReturned()()
-    expect_length(r$res$prep$split, 0)
-    expect_equal(r$res$stability$flagged, "emo3")
+    expect_length(r$prep$split, 0)
+    expect_equal(r$stability$flagged, "emo3")
     # 換欄位：舊的結果拿掉
     session$setInputs(items = paste0("emo", 1:5))
     session$elapse(600)
@@ -108,7 +109,7 @@ test_that("上傳的資料有問題：紅色列出問題，不能計算；遺漏
     session$elapse(600)
     expect_match(output$check$html, "可以計算")
     session$setInputs(run = 1)
-    expect_false(is.null(session$getReturned()()$res))
+    expect_false(is.null(session$getReturned()()))
   })
 })
 
@@ -116,4 +117,25 @@ test_that("簡易模式在 app 裡是一個分頁（不是流程的一步）", {
   html <- as.character(kit_ui(NULL))
   expect_match(html, "簡易模式")
   expect_match(html, "simple-run")
+})
+
+test_that("測驗資訊分頁：還沒算時是說明；算好後有表、提醒、SI 語法與下載", {
+  res <- shiny::reactiveVal(NULL)
+  shiny::testServer(mod_testinfo_server, args = list(simple = res), {
+    expect_match(output$body$html, "還沒有結果")
+    res(kitsui_simple_run(kitsui_simple_prepare(kitsui_simple_demo(), "id", "wave", paste0("emo", 1:6))))
+    session$flushReact()
+    html <- output$body$html
+    for (s in c("測驗資訊", "地板或天花板超過 15%", "G4 滿分 25%", "單指標信度校正（SI）",
+                "ability_t4 ~~", "f4 ~ f3", "SI 的方法段落範本",
+                "ability_t1 是 G1、ability_t2 是 G2", "什麼時候要用")) {
+      expect_match(html, s, fixed = TRUE)
+    }
+    for (s in c("n_items", "floor", "ceiling", "alpha", "omega", "separation", "marginal", "error_var", "25%")) {
+      expect_match(output$table, s, fixed = TRUE)
+    }
+    d <- kit_test_dl_csv(output, session, "dl_testinfo")
+    expect_equal(nrow(d), 4)
+    expect_true(all(c("marginal", "error_var", "ability_sd") %in% names(d)))
+  })
 })

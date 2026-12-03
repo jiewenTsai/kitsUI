@@ -43,9 +43,9 @@ kit_ui <- function(request) {
     shiny::tags$head(shiny::tags$style(KITSUI_CSS)),
     if (kitDesign::kit_is_cloud()) kitsui_cloud_banner(),
     if (!kit_pandoc_ok()) kit_pandoc_notice(),
-    # 「簡易模式」「使用手冊」不是流程的一步：放最右邊、虛線框
+    # 「簡易模式」「測驗資訊」「使用手冊」不是流程的一步：放最右邊、虛線框
     kitDesign::kit_flow_tabs(
-      id = "tabs", aside = c("simple", "manual"),
+      id = "tabs", aside = c("simple", "testinfo", "manual"),
       # 原文：① 資料
       shiny::tabPanel("\u2460 \u8cc7\u6599", value = "data", mod_data_ui("data")),
       # 原文：② 題目校準
@@ -57,6 +57,9 @@ kit_ui <- function(request) {
       # 簡易模式：不用量尺連結，寬格式作答一次校準（pipeline_simple.R）
       # 原文：簡易模式
       shiny::tabPanel("\u7c21\u6613\u6a21\u5f0f", value = "simple", mod_simple_ui("simple")),
+      # 測驗資訊：簡易模式那一次結果的地板、天花板、各類信度與 SI 語法（mod_testinfo.R）
+      # 原文：測驗資訊
+      shiny::tabPanel("\u6e2c\u9a57\u8cc7\u8a0a", value = "testinfo", mod_testinfo_ui("testinfo")),
       # 原文：使用手冊
       shiny::tabPanel("\u4f7f\u7528\u624b\u518a", value = "manual", kit_manual_ui())
     ),
@@ -84,7 +87,8 @@ kit_server <- function(input, output, session) {
   items <- mod_items_server("items", data, goto)
   links <- mod_link_server("link", data, items, goto)
   score <- mod_score_server("score", data, items, links, goto, next_round)
-  mod_simple_server("simple")
+  simple <- mod_simple_server("simple")
+  mod_testinfo_server("testinfo", simple)
   # 有這一回合的結果時，離開頁面前先問一次
   shiny::observe(kitDesign::kit_unload_guard(!is.null(items()), session))
   # 步驟分頁的進度：做完的打 ✓，還不能做的灰色（kit_tabs.R）

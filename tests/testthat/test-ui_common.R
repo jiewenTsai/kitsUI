@@ -35,7 +35,7 @@ test_that("頁面用 kitDesign：主題、樣式與小程式（離開前提醒�
   expect_match(html$html, paste0("kitsUI v", ver$version, " · kits v", utils::packageVersion("kits"),
                                  " · ", ver$date, " · <a"), fixed = TRUE)
   expect_match(html$html, "kitsUI/blob/main/inst/validation/validation.md", fixed = TRUE)
-  expect_match(html$html, 'data-kit-aside="simple|manual"', fixed = TRUE)
+  expect_match(html$html, 'data-kit-aside="simple|testinfo|manual"', fixed = TRUE)
   expect_match(html$head, ".kit-kitjoin-local code", fixed = TRUE)
   expect_match(as.character(kitsui_cloud_banner()), "kit-cloud-banner")
   expect_match(as.character(kitsui_cloud_banner()), "#kit-cloud-terms")

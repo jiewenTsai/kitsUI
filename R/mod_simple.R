@@ -343,7 +343,6 @@ mod_simple_server <- function(id) {
     output$stability <- kit_table(tables()$stability)
     output$stability_steps <- kit_table(tables()$stability_steps)
     output$waves <- kit_table(tables()$waves)
-    output$reliability <- kit_table(tables()$reliability)
     output$scores <- kit_table(utils::head(tables()$scores, 10))
     output$patterns <- kit_table(tables()$patterns, digits = 0)
     output$table <- kit_table(tables()$table)
@@ -370,8 +369,6 @@ mod_simple_server <- function(id) {
     csv("dl_scores_long", "\u4e0b\u8f09\u4e00\u5217\u4e00\u4eba\u4e00\u6ce2\u7684\u80fd\u529b\u503c\uff08CSV\uff09", "scores_long")
     # 原文：下載分數對照表（CSV）
     csv("dl_table", "\u4e0b\u8f09\u5206\u6578\u5c0d\u7167\u8868\uff08CSV\uff09", "table")
-    # 原文：下載信度（CSV）
-    csv("dl_reliability", "\u4e0b\u8f09\u4fe1\u5ea6\uff08CSV\uff09", "reliability")
     output$dl_all_ui <- shiny::renderUI(download_button_ui(
       # 原文：下載全部結果（zip）
       session, "dl_all", "\u4e0b\u8f09\u5168\u90e8\u7d50\u679c\uff08zip\uff09", "simple_results", "zip",
@@ -385,7 +382,8 @@ mod_simple_server <- function(id) {
     })
     # 原文：kits 版
     output$code <- kitDesign::kit_render_code_panel(\() list("kits \u7248" = code_text()))
-    result
+    # 給「測驗資訊」分頁：這一次的結果（還沒算、或算不出能力值時是 NULL）
+    shiny::reactive(if (is.null(result()$res)) NULL else tryCatch(full(), error = \(e) NULL))
   })
 }
 
@@ -501,17 +499,6 @@ simple_results_ui <- function(ns, res) {
              "\u9019\u5f35\u8868\u53ef\u4ee5\u76f4\u63a5\u62ff\u53bb\u8dd1 SEM\uff08\u4f8b\u5982 lavaan\u3001Mplus\uff09\u3002\u756b\u9762\u53ea\u5217\u524d 10 \u4eba\uff0c\u5168\u90e8\u8acb\u4e0b\u8f09\u3002"),
       if (multi) plotly::plotlyOutput(ns("growth"), height = "320px"),
       simple_reliability_ui(res),
-      # 原文：信度
-      shiny::h5("\u4fe1\u5ea6"),
-      shiny::tags$p(class = "kit-hint",
-                    # 原文：separation 是能力值的分離信度，separation_nonextreme 是誤差不算滿分與 0 分的人的 SE 時的分離信度
-                    "separation \u662f\u80fd\u529b\u503c\u7684\u5206\u96e2\u4fe1\u5ea6\uff0cseparation_nonextreme \u662f\u8aa4\u5dee\u4e0d\u7b97\u6eff\u5206\u8207 0 \u5206\u7684\u4eba\u7684 SE \u6642\u7684\u5206\u96e2\u4fe1\u5ea6",
-                    # 原文：（n_extreme 是他們的人數）；alpha、omega 用原始分數，只用每一題都有作答的人（n_complete）。
-                    "\uff08n_extreme \u662f\u4ed6\u5011\u7684\u4eba\u6578\uff09\uff1balpha\u3001omega \u7528\u539f\u59cb\u5206\u6578\uff0c\u53ea\u7528\u6bcf\u4e00\u984c\u90fd\u6709\u4f5c\u7b54\u7684\u4eba\uff08n_complete\uff09\u3002",
-                    # 原文：定義與公式見名詞小辭典。
-                    "\u5b9a\u7fa9\u8207\u516c\u5f0f\u898b\u540d\u8a5e\u5c0f\u8fad\u5178\u3002"),
-      scroll("reliability"),
-      shiny::tags$div(class = "kit-downloads", ui_download(ns("dl_reliability"))),
       simple_exclude_ui(ns, res),
       scroll("scores"),
       downloads(ui_download(ns("dl_scores")), ui_download(ns("dl_scores_long"))),
@@ -536,10 +523,10 @@ simple_results_ui <- function(ns, res) {
     shiny::h4("\u4e0b\u8f09\u8207\u5f15\u7528"),
     downloads(ui_download(ns("dl_all"))),
     shiny::tags$small(class = "kit-hint d-block",
-                      # 原文：zip 裡有每一張結果表（CSV）、方法描述與文獻（method.txt）、
-                      "zip \u88e1\u6709\u6bcf\u4e00\u5f35\u7d50\u679c\u8868\uff08CSV\uff09\u3001\u65b9\u6cd5\u63cf\u8ff0\u8207\u6587\u737b\uff08method.txt\uff09\u3001",
-                      # 原文：重現結果的 R 程式（code.R）、成長模式的例子（growth.R），
-                      "\u91cd\u73fe\u7d50\u679c\u7684 R \u7a0b\u5f0f\uff08code.R\uff09\u3001\u6210\u9577\u6a21\u5f0f\u7684\u4f8b\u5b50\uff08growth.R\uff09\uff0c",
+                      # 原文：zip 裡有每一張結果表（CSV，含測驗資訊 test_info.csv）、方法描述與文獻（method.txt）、
+                      "zip \u88e1\u6709\u6bcf\u4e00\u5f35\u7d50\u679c\u8868\uff08CSV\uff0c\u542b\u6e2c\u9a57\u8cc7\u8a0a test_info.csv\uff09\u3001\u65b9\u6cd5\u63cf\u8ff0\u8207\u6587\u737b\uff08method.txt\uff09\u3001",
+                      # 原文：重現結果的 R 程式（code.R）、成長模式的例子（growth.R）、SI 的語法（si.R），
+                      "\u91cd\u73fe\u7d50\u679c\u7684 R \u7a0b\u5f0f\uff08code.R\uff09\u3001\u6210\u9577\u6a21\u5f0f\u7684\u4f8b\u5b50\uff08growth.R\uff09\u3001SI \u7684\u8a9e\u6cd5\uff08si.R\uff09\uff0c",
                       # 原文：以及說明每個檔案的 README.txt；用示範資料時也附上 emo_demo.csv。
                       "\u4ee5\u53ca\u8aaa\u660e\u6bcf\u500b\u6a94\u6848\u7684 README.txt\uff1b\u7528\u793a\u7bc4\u8cc7\u6599\u6642\u4e5f\u9644\u4e0a emo_demo.csv\u3002"),
     kitDesign::kit_details_row(
@@ -571,16 +558,16 @@ simple_results_ui <- function(ns, res) {
         "\u4f8b\u5982\u6bcf\u4e00\u6ce2\u5e73\u5747\u6210\u9577 0.5 logit\u3001\u5404\u6ce2\u7684\u6a19\u6e96\u5dee\u7d04 1.2\uff0c\u5c31\u662f\u6bcf\u4e00\u6ce2\u6210\u9577\u7d04 0.4 \u500b\u6a19\u6e96\u5dee\u3002",
         # 原文：成長模式各波的殘差已經包含測量誤差；把能力值當預測變項時（例如前一波預測後一波），
         "\u6210\u9577\u6a21\u5f0f\u5404\u6ce2\u7684\u6b98\u5dee\u5df2\u7d93\u5305\u542b\u6e2c\u91cf\u8aa4\u5dee\uff1b\u628a\u80fd\u529b\u503c\u7576\u9810\u6e2c\u8b8a\u9805\u6642\uff08\u4f8b\u5982\u524d\u4e00\u6ce2\u9810\u6e2c\u5f8c\u4e00\u6ce2\uff09\uff0c",
-        # 原文：用程式第 2 段的單指標信度校正（SI），做法見名詞小辭典。
-        "\u7528\u7a0b\u5f0f\u7b2c 2 \u6bb5\u7684\u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08SI\uff09\uff0c\u505a\u6cd5\u898b\u540d\u8a5e\u5c0f\u8fad\u5178\u3002",
+        # 原文：用「測驗資訊」分頁的單指標信度校正（SI）語法。
+        "\u7528\u300c\u6e2c\u9a57\u8cc7\u8a0a\u300d\u5206\u9801\u7684\u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08SI\uff09\u8a9e\u6cd5\u3002",
         # 原文：要加性別這類其他變項時，用 id 合併：
         "\u8981\u52a0\u6027\u5225\u9019\u985e\u5176\u4ed6\u8b8a\u9805\u6642\uff0c\u7528 id \u5408\u4f75\uff1a",
         # 原文：dplyr::left_join(scores, dplyr::distinct(你的資料, id, 性別), by = \"id\")。
         "dplyr::left_join(scores, dplyr::distinct(\u4f60\u7684\u8cc7\u6599, id, \u6027\u5225), by = \"id\")\u3002"
       )),
       kitDesign::kit_code(kitsui_simple_growth_code(length(res$prep$waves)), label = "growth.R"),
-      # 原文：方法段落範本（用了 growth.R 才貼；第二段只在做了 SI 時貼）
-      shiny::tags$p(shiny::tags$strong("\u65b9\u6cd5\u6bb5\u843d\u7bc4\u672c\uff08\u7528\u4e86 growth.R \u624d\u8cbc\uff1b\u7b2c\u4e8c\u6bb5\u53ea\u5728\u505a\u4e86 SI \u6642\u8cbc\uff09")),
+      # 原文：方法段落範本（用了 growth.R 才貼）
+      shiny::tags$p(shiny::tags$strong("\u65b9\u6cd5\u6bb5\u843d\u7bc4\u672c\uff08\u7528\u4e86 growth.R \u624d\u8cbc\uff09")),
       simple_method_ui(kitsui_simple_growth_method(length(res$prep$waves)))
     ),
     # 原文：名詞小辭典
@@ -619,21 +606,26 @@ simple_plot_height <- function(n, extra = 0) {
   paste0(120 + extra + 40 * max(n, 1), "px")
 }
 
-# 信度低的波次：提醒誤差大（滿分、0 分的人多時常見）
+# 信度與地板、天花板在「測驗資訊」分頁：這裡一句話指過去；有波次要注意時用橘色框
 simple_reliability_ui <- function(res) {
-  w <- res$reliability
-  low <- w[!is.na(w$separation) & w$separation < 0.5, ]
-  if (nrow(low) == 0) return(NULL)
-  # 原文：%s 的分離信度 %s（滿分或 0 分 %s 人）
-  txt <- sprintf("%s \u7684\u5206\u96e2\u4fe1\u5ea6 %s\uff08\u6eff\u5206\u6216 0 \u5206 %s \u4eba\uff09", low$wave,
-                 sub("^(-?)0\\.", "\\1.", sprintf("%.2f", low$separation)), low$n_extreme)
+  rl <- res$reliability
+  r2 <- \(x) sub("^(-?)0\\.", "\\1.", sprintf("%.2f", x))
+  m <- rl$marginal[!is.na(rl$marginal)]
+  # 原文：（邊際信度 %s）
+  rng <- if (length(m) == 0) "" else if (length(m) == 1) sprintf("\uff08\u908a\u969b\u4fe1\u5ea6 %s\uff09", r2(m)) else
+    # 原文：（各波次的邊際信度 %s 到 %s）
+    sprintf("\uff08\u5404\u6ce2\u6b21\u7684\u908a\u969b\u4fe1\u5ea6 %s \u5230 %s\uff09", r2(min(m)), r2(max(m)))
+  issues <- unlist(kitsui_testinfo_issues(rl))
+  if (length(issues) == 0) {
+    return(shiny::tags$p(class = "kit-hint",
+                         # 原文：信度、0 分與滿分的比例（地板、天花板）見「測驗資訊」分頁 | 。
+                         paste0("\u4fe1\u5ea6\u30010 \u5206\u8207\u6eff\u5206\u7684\u6bd4\u4f8b\uff08\u5730\u677f\u3001\u5929\u82b1\u677f\uff09\u898b\u300c\u6e2c\u9a57\u8cc7\u8a0a\u300d\u5206\u9801", rng, "\u3002")))
+  }
   kitDesign::kit_callout(
-    # 原文：有波次的分離信度低於 .5： | 、 | 。
-    shiny::tags$strong("\u6709\u6ce2\u6b21\u7684\u5206\u96e2\u4fe1\u5ea6\u4f4e\u65bc .5\uff1a"), paste(txt, collapse = "\u3001"), "\u3002",
-    # 原文：這些波次的能力值誤差很大，個人分數要小心解釋；把能力值當預測變項做單指標信度校正（SI）時，
-    "\u9019\u4e9b\u6ce2\u6b21\u7684\u80fd\u529b\u503c\u8aa4\u5dee\u5f88\u5927\uff0c\u500b\u4eba\u5206\u6578\u8981\u5c0f\u5fc3\u89e3\u91cb\uff1b\u628a\u80fd\u529b\u503c\u7576\u9810\u6e2c\u8b8a\u9805\u505a\u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08SI\uff09\u6642\uff0c",
-    # 原文：結果也可能不可靠。題目太少或太容易（很多人滿分）時常見。
-    "\u7d50\u679c\u4e5f\u53ef\u80fd\u4e0d\u53ef\u9760\u3002\u984c\u76ee\u592a\u5c11\u6216\u592a\u5bb9\u6613\uff08\u5f88\u591a\u4eba\u6eff\u5206\uff09\u6642\u5e38\u898b\u3002",
+    # 原文：有波次要注意： | 、
+    shiny::tags$strong("\u6709\u6ce2\u6b21\u8981\u6ce8\u610f\uff1a"), paste(issues, collapse = "\u3001"),
+    # 原文：。這些波次的能力值誤差大，個人分數要小心解釋。細節見「測驗資訊」分頁 | 。
+    "\u3002\u9019\u4e9b\u6ce2\u6b21\u7684\u80fd\u529b\u503c\u8aa4\u5dee\u5927\uff0c\u500b\u4eba\u5206\u6578\u8981\u5c0f\u5fc3\u89e3\u91cb\u3002\u7d30\u7bc0\u898b\u300c\u6e2c\u9a57\u8cc7\u8a0a\u300d\u5206\u9801", rng, "\u3002",
     warn = TRUE
   )
 }
@@ -759,7 +751,7 @@ simple_tables <- function(res) {
         dplyr::rename(wave_1 = "group_1", wave_2 = "group_2")
     },
     waves = dplyr::rename(res$waves, ability_mean = "mean", ability_sd = "sd"),
-    reliability = res$reliability,
+    test_info = res$reliability,
     scores = kitsui_simple_wide(res$scores, res$prep$has_wave),
     scores_long = kitsui_display_names(res$scores),
     patterns = res$patterns,
@@ -878,8 +870,8 @@ SIMPLE_ZIP_FILES <- c(
   stability_steps.csv = "\u5171\u540c\u984c\u8de8\u6ce2\u7a69\u5b9a\u6027\uff1a\u6bcf\u4e00\u5c0d\u6ce2\u6b21\u3001\u6bcf\u500b\u6b65\u9a5f\u7684\u5dee\u7570",
   # 原文：各波次能力值的人數、平均、標準差
   waves.csv = "\u5404\u6ce2\u6b21\u80fd\u529b\u503c\u7684\u4eba\u6578\u3001\u5e73\u5747\u3001\u6a19\u6e96\u5dee",
-  # 原文：各波次的信度：Cronbach's α、McDonald's ω、分離信度、誤差不算滿分與 0 分的人的分離信度
-  reliability.csv = "\u5404\u6ce2\u6b21\u7684\u4fe1\u5ea6\uff1aCronbach's \u03b1\u3001McDonald's \u03c9\u3001\u5206\u96e2\u4fe1\u5ea6\u3001\u8aa4\u5dee\u4e0d\u7b97\u6eff\u5206\u8207 0 \u5206\u7684\u4eba\u7684\u5206\u96e2\u4fe1\u5ea6",
+  # 原文：測驗資訊（每一波一列）：題數、人數、地板、天花板、α、ω、分離信度、邊際信度、SI 的誤差變異數
+  test_info.csv = "\u6e2c\u9a57\u8cc7\u8a0a\uff08\u6bcf\u4e00\u6ce2\u4e00\u5217\uff09\uff1a\u984c\u6578\u3001\u4eba\u6578\u3001\u5730\u677f\u3001\u5929\u82b1\u677f\u3001\u03b1\u3001\u03c9\u3001\u5206\u96e2\u4fe1\u5ea6\u3001\u908a\u969b\u4fe1\u5ea6\u3001SI \u7684\u8aa4\u5dee\u8b8a\u7570\u6578",
   # 原文：每人一列的能力值（id、ability_t1…、ability_se_t1…）：跑 SEM、成長模式用這個
   scores.csv = "\u6bcf\u4eba\u4e00\u5217\u7684\u80fd\u529b\u503c\uff08id\u3001ability_t1\u2026\u3001ability_se_t1\u2026\uff09\uff1a\u8dd1 SEM\u3001\u6210\u9577\u6a21\u5f0f\u7528\u9019\u500b",
   # 原文：一列一人一波的能力值（id、wave、time、ability、ability_se）：給多層次模式用
@@ -894,6 +886,8 @@ SIMPLE_ZIP_FILES <- c(
   code.R = "\u91cd\u73fe\u9019\u4e9b\u7d50\u679c\u7684 R \u7a0b\u5f0f",
   # 原文：成長模式的例子（lavaan 的潛在成長模式）
   growth.R = "\u6210\u9577\u6a21\u5f0f\u7684\u4f8b\u5b50\uff08lavaan \u7684\u6f5b\u5728\u6210\u9577\u6a21\u5f0f\uff09",
+  # 原文：單指標信度校正（SI）的 lavaan 語法（誤差變異數是測驗資訊的 error_var）
+  si.R = "\u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08SI\uff09\u7684 lavaan \u8a9e\u6cd5\uff08\u8aa4\u5dee\u8b8a\u7570\u6578\u662f\u6e2c\u9a57\u8cc7\u8a0a\u7684 error_var\uff09",
   # 原文：示範資料（用示範資料時才有）
   emo_demo.csv = "\u793a\u7bc4\u8cc7\u6599\uff08\u7528\u793a\u7bc4\u8cc7\u6599\u6642\u624d\u6709\uff09",
   # 原文：這個說明
@@ -905,7 +899,7 @@ simple_write_zip <- function(r, res, tables, demo, file) {
   dir <- tempfile("simple_")
   dir.create(dir)
   on.exit(unlink(dir, recursive = TRUE))
-  keys <- c("items", "fit", "stability", "stability_steps", "waves", "reliability", "scores", "scores_long",
+  keys <- c("items", "fit", "stability", "stability_steps", "waves", "test_info", "scores", "scores_long",
             "patterns", "table")
   keys <- keys[!purrr::map_lgl(tables[keys], is.null)]
   purrr::walk(keys, \(k) readr::write_excel_csv(tables[[k]], file.path(dir, paste0(k, ".csv"))))
@@ -919,10 +913,17 @@ simple_write_zip <- function(r, res, tables, demo, file) {
                "# \u65b9\u6cd5\u63cf\u8ff0\u5f15\u7528\u7684\u6587\u737b\uff08\u8cbc\u65b9\u6cd5\u63cf\u8ff0\u6642\uff0c\u53c3\u8003\u6587\u737b\u5217\u9019\u4e9b\uff09", "", m$refs, "",
                if (length(res$prep$waves) > 1) {
                  g <- kitsui_simple_growth_method(length(res$prep$waves))
-                 # 原文：# 成長模式的方法段落範本（用了 growth.R 才貼；第二段只在做了 SI 時貼）
-                 c("# \u6210\u9577\u6a21\u5f0f\u7684\u65b9\u6cd5\u6bb5\u843d\u7bc4\u672c\uff08\u7528\u4e86 growth.R \u624d\u8cbc\uff1b\u7b2c\u4e8c\u6bb5\u53ea\u5728\u505a\u4e86 SI \u6642\u8cbc\uff09", "",
+                 # 原文：# 成長模式的方法段落範本（用了 growth.R 才貼）
+                 c("# \u6210\u9577\u6a21\u5f0f\u7684\u65b9\u6cd5\u6bb5\u843d\u7bc4\u672c\uff08\u7528\u4e86 growth.R \u624d\u8cbc\uff09", "",
                    # 原文：文獻：
                    paste0(g$zh, "\n"), paste0(g$en, "\n"), "\u6587\u737b\uff1a", "", g$refs, "")
+               },
+               if (any(!is.na(res$reliability$error_var))) {
+                 si <- kitsui_simple_si_method()
+                 # 原文：# 單指標信度校正（SI）的方法段落範本（用了 si.R 才貼）
+                 c("# \u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08SI\uff09\u7684\u65b9\u6cd5\u6bb5\u843d\u7bc4\u672c\uff08\u7528\u4e86 si.R \u624d\u8cbc\uff09", "",
+                   # 原文：文獻：
+                   paste0(si$zh, "\n"), paste0(si$en, "\n"), "\u6587\u737b\uff1a", "", si$refs, "")
                },
                # 原文：# 判斷依據 | ：
                "# \u5224\u65b7\u4f9d\u64da", "", paste0("- ", basis$step, "\uff1a", basis$rule), "",
@@ -933,6 +934,9 @@ simple_write_zip <- function(r, res, tables, demo, file) {
              useBytes = TRUE)
   writeLines(kitsui_simple_growth_code(length(res$prep$waves)), file.path(dir, "growth.R"),
              useBytes = TRUE)
+  if (any(!is.na(res$reliability$error_var))) {
+    writeLines(kitsui_simple_si_code(res$reliability), file.path(dir, "si.R"), useBytes = TRUE)
+  }
   files <- c(list.files(dir), "README.txt")
   # 原文：kitsUI 簡易模式的結果 | ：
   writeLines(c("kitsUI \u7c21\u6613\u6a21\u5f0f\u7684\u7d50\u679c", "", paste0(files, "\uff1a", SIMPLE_ZIP_FILES[files])),

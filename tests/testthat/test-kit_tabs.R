@@ -69,6 +69,6 @@ test_that("整個 app：分頁的狀態跟著資料、校準、評分變，結�
 
 test_that("步驟分頁：kitDesign 的流程分頁，使用手冊放最右邊", {
   html <- as.character(kit_ui(NULL))
-  expect_match(html, 'class="kit-flow-tabs" data-kit-aside="simple|manual"', fixed = TRUE)
+  expect_match(html, 'class="kit-flow-tabs" data-kit-aside="simple|testinfo|manual"', fixed = TRUE)
   expect_match(html, 'id="tabs"', fixed = TRUE)
 })
