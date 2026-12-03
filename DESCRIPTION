@@ -1,6 +1,6 @@
 Package: kitsUI
 Title: Shiny User Interface for 'kits'
-Version: 0.9.4
+Version: 0.9.5
 Date: 2026-12-03
 Authors@R: person("Jie-Wen", "Tsai", email = "tsai.jiewen@gmail.com", role = c("aut", "cre"))
 Description: A Shiny user interface for 'kits', the psychometric tools of the KIT

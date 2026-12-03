@@ -106,7 +106,7 @@ testinfo_body_ui <- function(ns, res) {
       # 原文：。
       testinfo_wave_map(rl), "\u3002"
     )),
-    if (si_ok) kitDesign::kit_code(kitsui_simple_si_code(rl), label = "si.R") else
+    if (si_ok) kitDesign::kit_code(kitsui_simple_si_code(rl, res$prep$has_wave), label = "si.R") else
       # 原文：這一次的邊際信度算不出來，所以沒有 SI 的語法。
       shiny::tags$p(class = "kit-hint", "\u9019\u4e00\u6b21\u7684\u908a\u969b\u4fe1\u5ea6\u7b97\u4e0d\u51fa\u4f86\uff0c\u6240\u4ee5\u6c92\u6709 SI \u7684\u8a9e\u6cd5\u3002"),
     # 原文：SI 的方法段落範本（用了 si.R 才貼）

@@ -1,3 +1,12 @@
+# kitsUI 0.9.5
+
+* The SI code (`si.R`, tab 測驗資訊) shows where the error variances come from: it lists the
+  marginal reliabilities of the table, defines `si_error_var()` = (1 − marginal reliability) ×
+  the variance of that wave's abilities in `scores.csv`, prints them, and builds the lavaan model
+  from them, instead of fixed numbers.
+* The SI code works for data without a wave column (`scores.csv` then has `ability`, not
+  `ability_t1`).
+
 # kitsUI 0.9.4
 
 * New tab 「測驗資訊」 (Test information) next to the simple mode, for the result of the last run,

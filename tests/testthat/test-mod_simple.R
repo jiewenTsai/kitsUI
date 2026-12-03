@@ -127,7 +127,7 @@ test_that("測驗資訊分頁：還沒算時是說明；算好後有表、提醒
     session$flushReact()
     html <- output$body$html
     for (s in c("測驗資訊", "地板或天花板超過 15%", "G4 滿分 25%", "單指標信度校正（SI）",
-                "ability_t4 ~~", "f4 ~ f3", "SI 的方法段落範本",
+                "si_error_var", "ability_t4 = ", "SI 的方法段落範本",
                 "ability_t1 是 G1、ability_t2 是 G2", "什麼時候要用")) {
       expect_match(html, s, fixed = TRUE)
     }

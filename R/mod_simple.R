@@ -935,7 +935,7 @@ simple_write_zip <- function(r, res, tables, demo, file) {
   writeLines(kitsui_simple_growth_code(length(res$prep$waves)), file.path(dir, "growth.R"),
              useBytes = TRUE)
   if (any(!is.na(res$reliability$error_var))) {
-    writeLines(kitsui_simple_si_code(res$reliability), file.path(dir, "si.R"), useBytes = TRUE)
+    writeLines(kitsui_simple_si_code(res$reliability, res$prep$has_wave), file.path(dir, "si.R"), useBytes = TRUE)
   }
   files <- c(list.files(dir), "README.txt")
   # 原文：kitsUI 簡易模式的結果 | ：
