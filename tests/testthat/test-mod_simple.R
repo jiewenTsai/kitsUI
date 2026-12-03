@@ -1,0 +1,105 @@
+# 簡易模式的畫面：示範資料算一次，結果、處理注意的題、下載、程式都出得來
+
+test_that("示範資料：選好欄位、按開始計算，結果與下載都出得來", {
+  shiny::testServer(mod_simple_server, {
+    session$setInputs(source = "demo")
+    expect_match(output$cols_ui$html, "emo6")
+    session$setInputs(id = "id", wave = "wave", items = paste0("emo", 1:6))
+    expect_match(output$order_ui$html, "G1")
+    session$elapse(600)
+    check <- output$check$html
+    expect_match(check, "可以計算：6 題、1,600 列")
+    expect_match(check, "還沒有計算")
+    expect_false(grepl("【完成】", check))
+    expect_null(output$results)
+    session$setInputs(run = 1)
+    r <- session$getReturned()()
+    expect_equal(r$res$stability$flagged, "emo3")
+    expect_match(output$check$html, "已經計算，結果在下面")
+    expect_match(output$status$html, "emo3")
+    html <- output$results$html
+    for (s in c("名詞小辭典", "1 題目參數", "2 題目適配", "3 共同題跨波穩定性", "4 每個人的能力值",
+                "5 分數對照表", "6 接下來：成長模型", "判斷依據與文獻", "怎麼看",
+                "分開估計（建議）", "計分時排除", "growth(model")) {
+      expect_match(html, s, fixed = TRUE)
+    }
+    expect_match(output$coef, "difficulty")
+    expect_match(output$stability, "注意")
+    expect_match(output$waves, "ability_mean")
+    expect_match(output$basis$html, "Zwick")
+    expect_match(output$glossary$html, "logit")
+    expect_match(output$method$html, "Masters, 1982")
+    expect_match(code_of(output$code), "kits_dif\\(X, group = waves")
+    scores <- kit_test_dl_csv(output, session, "dl_scores")
+    expect_equal(nrow(scores), 400)
+    expect_named(scores, c("id", paste0("ability_t", 1:4), paste0("ability_se_t", 1:4)))
+    long <- kit_test_dl_csv(output, session, "dl_scores_long")
+    expect_equal(nrow(long), 1600)
+    expect_true(all(c("id", "wave", "time", "ability", "ability_se") %in% names(long)))
+    zipfile <- kit_test_dl_file(output, session, "dl_all")
+    expect_setequal(zip::zip_list(zipfile)$filename,
+                    c("items.csv", "fit.csv", "stability.csv", "stability_steps.csv",
+                      "waves.csv", "scores.csv", "scores_long.csv", "patterns.csv", "table.csv", "method.txt",
+                      "code.R", "growth.R", "emo_demo.csv", "README.txt"))
+    # 計分時排除 emo3：能力值換了，題目參數不變
+    before <- kit_test_dl_csv(output, session, "dl_scores")$ability_t4
+    session$setInputs(score_mode = "exclude", exclude = "emo3")
+    after <- kit_test_dl_csv(output, session, "dl_scores")$ability_t4
+    expect_false(isTRUE(all.equal(before, after)))
+    expect_match(output$status$html, "不用 emo3")
+    expect_match(output$method$html, "不使用 emo3")
+    expect_match(code_of(output$code), "X_score")
+    session$setInputs(exclude = paste0("emo", 1:6))
+    expect_error(output$scores, "至少要留一題")
+    session$setInputs(score_mode = "all")
+    # 分開估計 emo3（建議的波次 G4），重新計算：之後沒有題標注意
+    session$setInputs(split_items = "emo3", split_emo3 = "G4", split_run = 1)
+    r <- session$getReturned()()
+    expect_length(r$res$stability$flagged, 0)
+    expect_true("emo3_G4" %in% r$res$prep$items)
+    expect_match(output$results$html, "已經分開估計")
+    expect_match(output$method$html, "emo3_G4")
+    # 換欄位：舊的結果拿掉
+    session$setInputs(items = paste0("emo", 1:5))
+    session$elapse(600)
+    expect_null(session$getReturned()())
+  })
+})
+
+test_that("上傳的資料有問題：紅色列出問題，不能計算；遺漏碼填了就可以", {
+  dir <- withr::local_tempdir()
+  path <- file.path(dir, "bad.csv")
+  readr::write_csv(tibble::tibble(id = c("a", "a"), wave = 1, x = c(0, 1), y = c(1, 0)), path)
+  shiny::testServer(mod_simple_server, {
+    session$setInputs(source = "upload", file = data.frame(name = "bad.csv", datapath = path))
+    expect_match(output$upload_info$html, "讀進 2 列")
+    session$setInputs(id = "id", wave = "wave", items = c("x", "y"))
+    session$elapse(600)
+    expect_match(output$check$html, "同一個 id 在同一個波次")
+    session$setInputs(run = 1)
+    expect_null(session$getReturned()())
+  })
+  set.seed(1)
+  path2 <- file.path(dir, "nine.csv")
+  d <- tibble::tibble(學號 = 1:200, a = sample(1:4, 200, TRUE), b = sample(1:4, 200, TRUE),
+                      c = sample(1:4, 200, TRUE))
+  d$a[1:3] <- 9
+  readr::write_csv(d, path2)
+  shiny::testServer(mod_simple_server, {
+    session$setInputs(source = "upload", file = data.frame(name = "nine.csv", datapath = path2))
+    session$setInputs(id = "學號", wave = "", items = c("a", "b", "c"))
+    session$elapse(600)
+    expect_match(output$check$html, "可能是代表遺漏的代碼")
+    session$setInputs(missing = "9")
+    session$elapse(600)
+    expect_match(output$check$html, "可以計算")
+    session$setInputs(run = 1)
+    expect_false(is.null(session$getReturned()()$res))
+  })
+})
+
+test_that("簡易模式在 app 裡是一個分頁（不是流程的一步）", {
+  html <- as.character(kit_ui(NULL))
+  expect_match(html, "簡易模式")
+  expect_match(html, "simple-run")
+})

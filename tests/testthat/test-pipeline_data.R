@@ -312,7 +312,7 @@ test_that("世代名稱有空白、領域名稱有逗號：① 與 ② 一致，
   expect_equal(kitsui_split_scales("lan, words M03, lan M36", back), c("lan, words M03", "lan M36"))
   # 產生的 R 程式：資料用一般的空白，量尺名稱的不斷行空白寫成  
   code <- kitsui_code_round(old, "R1")
-  expect_match(code, 'paste(domain, cohort) == "lan, words old cohort"', fixed = TRUE)
+  expect_match(code, 'filter(domain == "lan, words", cohort == "old cohort")', fixed = TRUE)
   expect_match(code, 'scale = "lan, words old\\u00a0cohort"', fixed = TRUE)
 })
 

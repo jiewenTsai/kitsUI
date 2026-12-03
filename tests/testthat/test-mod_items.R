@@ -142,7 +142,7 @@ test_that("借用另一世代題庫：② 顯示校準的量尺（另一個世�
     expect_equal(scales(), "motor M36")
     expect_match(output$scale_info$html, "借用另一世代題庫：M03 60 months on motor M36 bank")
     expect_match(output$log, "borrowed bank")
-    expect_match(code_of(output$code), 'keys <- "motor M03 60"')
+    expect_match(code_of(output$code), 'keys <- tibble\\(\n  domain = "motor",\n  cohort = "M03",\n  wave_m = 60')
   })
 })
 
@@ -431,7 +431,7 @@ test_that("固定了哪些題：狀態、核對、全部固定的題、csv；偏
     expect_equal(p$x$layout$font$family, "\"Chiron GoRound TC\", sans-serif")
     expect_match(output$plot_help$html, "落在帶子裡的步驟")
     expect_equal(download_name(plot_name), "item_lan_M03_drift")
-    expect_match(code_of(output$code), "drift <- kits_drift\\(.*\\)\nplot\\(drift\\)")
+    expect_match(code_of(output$code), "drift <- kits_drift\\(.*\\)\n#.*\nplot\\(drift\\)")
   })
 })
 

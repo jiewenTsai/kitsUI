@@ -1,0 +1,249 @@
+# 簡易模式的計算：寬格式 -> 一次校準、適配、跨波穩定性、能力值、分數對照表
+
+demo_prep <- function(...) {
+  kitsui_simple_prepare(kitsui_simple_demo(), "id", "wave", paste0("emo", 1:6), ...)
+}
+
+test_that("示範資料：猜對欄位，四個波次一次校準，emo3 在 G4 標注意", {
+  d <- kitsui_simple_demo()
+  expect_identical(kitsui_simple_demo(), d)
+  g <- kitsui_simple_guess(d)
+  expect_equal(g$id, "id")
+  expect_equal(g$wave, "wave")
+  expect_equal(g$items, paste0("emo", 1:6))
+  prep <- kitsui_simple_prepare(d, g$id, g$wave, g$items)
+  expect_length(prep$problems, 0)
+  expect_equal(dim(prep$X), c(1600L, 6L))
+  expect_equal(prep$common, paste0("emo", 1:3))
+  expect_length(prep$warnings, 0)
+  design <- kitsui_simple_design(prep)
+  expect_equal(design$wave, paste0("G", 1:4))
+  expect_equal(design$emo6, c(0, 0, 0, 400))
+  res <- kitsui_simple_run(prep)
+  expect_equal(nrow(res$coef), 12)
+  expect_equal(res$stability$flagged, "emo3")
+  expect_setequal(res$stability$items$item_id, paste0("emo", 1:5))
+  expect_equal(nrow(res$scores), 1600)
+  expect_equal(res$scores$time, match(res$scores$wave, paste0("G", 1:4)))
+  expect_equal(res$waves$wave, paste0("G", 1:4))
+  expect_equal(res$patterns$n_items, c(5, 4))
+  expect_match(kitsui_simple_stability_text(res$stability), "^注意：emo3")
+  expect_equal(kitsui_simple_split_suggest(res$stability, "emo3"), "G4")
+  expect_equal(kitsui_simple_status(res)$state, "warning")
+})
+
+test_that("一條標準：0.43 logit 而且 |z| >= 1.96；差異大但不顯著時註明資料不足", {
+  expect_equal(kitsui_simple_flag(c(0.43, 0.42, 0.9, -0.5), c(1.96, 3, 1.95, -2)),
+               c(TRUE, FALSE, FALSE, TRUE))
+  res <- kitsui_simple_run(demo_prep())
+  weak <- res$stability$items |> dplyr::filter(status == "通過", max_abs_diff >= 0.43)
+  expect_true(all(grepl("資料不足以判斷", weak$note)))
+})
+
+test_that("分開估計：emo3 在 G4 當成另一題，之後沒有題標注意；方法描述與程式跟著換", {
+  prep <- demo_prep()
+  res <- kitsui_simple_run(prep, split = list(emo3 = "G4"))
+  expect_true("emo3_G4" %in% colnames(res$prep$X))
+  expect_equal(sum(!is.na(res$prep$X[res$prep$persons$wave == "G4", "emo3"])), 0)
+  expect_equal(res$prep$common, c("emo1", "emo2"))
+  expect_length(res$stability$flagged, 0)
+  expect_match(kitsui_simple_split_text(res$prep), "emo3 在 G4")
+  m <- kitsui_simple_method(res)
+  expect_match(m$zh, "emo3 在 G4 與其他波次之間的差異達不穩定標準")
+  expect_match(m$zh, "G4 作答 emo1、emo2、emo6、emo3_G4（4 題）；共同題 2 題（emo1、emo2）")
+  expect_match(m$zh, "同時校準 7 題")
+  expect_match(m$en, "; in G4, ")
+  expect_true(any(grepl("共同題.*只有 2 題", res$prep$warnings)))
+  # 排除 emo3 時，分出來的 emo3_G4 也一起排除
+  ex <- kitsui_simple_score(res$prep, res, "emo3")
+  expect_setequal(ex$exclude, c("emo3", "emo3_G4"))
+  expect_match(m$en, "treated as a separate item \\(emo3_G4\\)")
+  code <- kitsui_simple_code(res, NULL, "id", "wave")
+  expect_true(all(nchar(strsplit(code, "\n")[[1]], type = "width") <= 70))
+  dir <- withr::local_tempdir()
+  readr::write_csv(kitsui_simple_demo(), file.path(dir, "emo_demo.csv"))
+  env <- new.env(parent = globalenv())
+  withr::with_dir(dir, suppressMessages(eval(parse(text = code), envir = env)))
+  expect_equal(coef(env$item)$beta, res$coef$beta)
+  expect_equal(env$scores$theta, res$scores$theta)
+})
+
+test_that("1-4 分量表、遺漏碼 9、總分欄：猜欄位、找出遺漏碼、說明用原始分數", {
+  set.seed(3)
+  n <- 300
+  d <- tibble::tibble(學號 = sprintf("s%03d", 1:n), 年級 = rep(c("一年級", "二年級", "三年級"), 100),
+                      性別 = sample(c("男", "女"), n, TRUE),
+                      情緒1 = sample(1:4, n, TRUE), 情緒2 = sample(1:4, n, TRUE),
+                      情緒3 = sample(2:4, n, TRUE), 總分 = 0)
+  d$情緒1[1:5] <- 9
+  d$總分 <- d$情緒1 + d$情緒2 + d$情緒3
+  g <- kitsui_simple_guess(d)
+  expect_equal(g$id, "學號")
+  expect_equal(g$wave, "年級")
+  expect_equal(g$items, c("情緒1", "情緒2", "情緒3"))
+  p <- kitsui_simple_prepare(d, g$id, g$wave, g$items)
+  expect_match(p$problems, "「情緒1」有 5 格是 9.*1–4 分.*遺漏值代碼")
+  p <- kitsui_simple_prepare(d, g$id, g$wave, g$items, missing = "9")
+  expect_length(p$problems, 0)
+  expect_equal(p$n_coded, 5)
+  expect_equal(p$shift, 1)
+  expect_match(p$notes[1], "遺漏值代碼 9：共 5 格")
+  expect_match(p$notes[2], "減 1")
+  expect_equal(p$items, c("情緒1", "情緒2"))
+  expect_match(p$warnings[1], "情緒3 沒有人得最低分 1 分（出現的分數：2、3、4）")
+  # 中文的波次照一、二、三排
+  expect_equal(p$waves, c("一年級", "二年級", "三年級"))
+  # Shiny 傳來的欄名沒有標 UTF-8 時也能算（kits 只收 UTF-8）
+  items <- g$items
+  Encoding(items) <- "unknown"
+  p2 <- kitsui_simple_prepare(d, g$id, g$wave, items, missing = "9")
+  expect_no_error(kitsui_simple_run(p2))
+  code <- kitsui_simple_code(kitsui_simple_run(p), "my.csv", "學號", "年級", "BIG5")
+  expect_match(code, "paste(學號, 年級", fixed = TRUE)
+  expect_match(code, 'encoding = "CP950"')
+  expect_match(code, "X\\[X %in% 9\\] <- NA")
+})
+
+test_that("波次的順序：數字、G1…、一年級…；可以自己給", {
+  expect_equal(kitsui_simple_wave_order(c("G10", "G2", "G1")), c("G1", "G2", "G10"))
+  expect_equal(kitsui_simple_wave_order(c("四年級", "一年級", "十年級")),
+               c("一年級", "四年級", "十年級"))
+  expect_equal(kitsui_simple_wave_order(c("b", "a")), c("a", "b"))
+  p <- demo_prep(wave_order = paste0("G", 4:1))
+  expect_equal(p$waves, paste0("G", 4:1))
+  expect_equal(p$persons$time[p$persons$wave == "G4"][1], 1)
+})
+
+test_that("停下來的問題與提醒：重複、文字、小數、負數、選錯欄、題目少", {
+  d <- tibble::tibble(id = c("a", "a", "b"), wave = c(1, 1, 1), x = c(0, 1, 2), y = c(0, 0.5, 1),
+                      z = c("x", "1", "2"), w = c(-9, 1, 0))
+  p <- kitsui_simple_prepare(d, "id", "wave", c("x", "y", "z", "w"))
+  expect_true(any(grepl("同一個 id 在同一個波次有兩列以上：1 個", p$problems)))
+  expect_true(any(grepl("「y」有小數", p$problems)))
+  expect_true(any(grepl("「z」有不是數字的值（例如「x」）", p$problems)))
+  expect_true(any(grepl("「w」有負數（-9）.*遺漏值代碼」填 -9", p$problems)))
+  expect_match(kitsui_simple_prepare(d, "id", "", "x")$problems, "至少勾 2 題")
+  expect_match(kitsui_simple_prepare(d, "id", "id", c("x", "y"))$problems, "同一欄")
+  expect_match(kitsui_simple_prepare(d, "id", "", c("x", "y"), missing = "九")$problems,
+               "只能填數字")
+  # id 和波次選反：波次比人還多
+  demo <- kitsui_simple_demo()
+  p <- kitsui_simple_prepare(demo, "wave", "id", paste0("emo", 1:6))
+  expect_match(p$problems, "不像波次")
+  # 只有兩題：能力值不準
+  p <- kitsui_simple_prepare(demo, "id", "wave", c("emo1", "emo2"))
+  expect_true(any(grepl("只作答了 2 題", p$warnings)))
+  expect_true(any(grepl("共同題.*只有 2 題", p$warnings)))
+})
+
+test_that("產生的 R 程式能跑，結果和 app 相同；每行不超過 70 欄", {
+  prep <- demo_prep()
+  res <- kitsui_simple_run(prep)
+  code <- kitsui_simple_code(res, NULL, "id", "wave")
+  lines <- strsplit(code, "\n")[[1]]
+  expect_true(all(nchar(lines, type = "width") <= 70))
+  dir <- withr::local_tempdir()
+  readr::write_csv(kitsui_simple_demo(), file.path(dir, "emo_demo.csv"))
+  env <- new.env(parent = globalenv())
+  withr::with_dir(dir, suppressMessages(eval(parse(text = code), envir = env)))
+  expect_equal(coef(env$item)$beta, res$coef$beta)
+  expect_equal(env$scores$theta, res$scores$theta)
+  wide <- kitsui_simple_wide(res$scores)
+  expect_equal(nrow(wide), 400)
+  expect_named(wide, c("id", paste0("ability_t", 1:4), paste0("ability_se_t", 1:4)))
+  code_wide <- env$scores_wide[match(wide$id, env$scores_wide$id), ]
+  expect_equal(code_wide$ability_t4, wide$ability_t4)
+  expect_equal(code_wide$ability_se_t1, wide$ability_se_t1)
+  flagged <- attr(env$dif, "diff") |> dplyr::filter(abs(diff) >= 0.43, abs(z) >= 1.96)
+  expect_setequal(unique(flagged$item_id), res$stability$flagged)
+})
+
+test_that("方法描述有設計、數字、版本與文獻；文獻清單都有 DOI 或出處", {
+  res <- kitsui_simple_run(demo_prep())
+  m <- kitsui_simple_method(res)
+  expect_match(m$zh, "同時校準 6 題在 4 個波次")
+  expect_match(m$zh, "G1、G2、G3 作答 emo1、emo2、emo3、emo4、emo5（5 題）")
+  expect_match(m$zh, "kitsUI")
+  expect_match(m$zh, "0.43 logit")
+  expect_match(m$en, "Zwick, 2012")
+  expect_true(all(grepl("Zwick|Masters|Warm|Kolen|Wright|Andersen", m$refs)))
+  expect_true(all(grepl("doi.org|Transactions", KITSUI_SIMPLE_REFS)))
+  keys <- unlist(strsplit(kitsui_simple_basis()$refs, ","))
+  expect_true(all(keys %in% names(KITSUI_SIMPLE_REFS)))
+  expect_true(nrow(kitsui_simple_glossary()) >= 10)
+})
+
+test_that("計分時排除某些題：參數不變，能力值、分數對照表、程式、方法描述跟著換", {
+  prep <- demo_prep()
+  res <- kitsui_simple_run(prep)
+  ex <- kitsui_simple_run(prep, exclude = "emo3")
+  expect_equal(ex$coef, res$coef)
+  expect_equal(ex$exclude, "emo3")
+  expect_false(any(grepl("emo3", ex$patterns$items)))
+  expect_equal(ex$patterns$n_items, c(4, 3))
+  expect_false(isTRUE(all.equal(ex$scores$theta, res$scores$theta)))
+  # 沒有排除時，自己做的分數對照表和 kits_subj_table(item) 相同
+  ref <- as.data.frame(kits::kits_subj_table(res$item))
+  expect_equal(res$table$theta, ref$theta)
+  # 表裡的能力值和每一列的能力值對得上（同一個作答組合、同一個原始分數）
+  key <- \(x) paste(x$pattern_id, x$raw)
+  expect_equal(ex$scores$theta, ex$table$theta[match(key(ex$scores), key(ex$table))])
+  expect_match(kitsui_simple_status(ex)$notes[1], "不用 emo3")
+  m <- kitsui_simple_method(ex)
+  expect_match(m$zh, "計算能力值時不使用 emo3")
+  expect_match(m$en, "emo3 was not used")
+  code <- kitsui_simple_code(ex, NULL, "id", "wave")
+  expect_true(all(nchar(strsplit(code, "\n")[[1]], type = "width") <= 70))
+  dir <- withr::local_tempdir()
+  readr::write_csv(kitsui_simple_demo(), file.path(dir, "emo_demo.csv"))
+  env <- new.env(parent = globalenv())
+  withr::with_dir(dir, suppressMessages(eval(parse(text = code), envir = env)))
+  expect_equal(env$scores$theta, ex$scores$theta)
+  # 只剩一題也可以；一列拿掉後沒有題時沒有能力值
+  one <- kitsui_simple_score(prep, res, setdiff(prep$items, "emo6"))
+  expect_equal(one$n_unscored, 1200)
+  expect_equal(nrow(one$scores), 400)
+})
+
+test_that("唯一的共同題不能分開估計；各波次接不起來時停下來，kits 的錯誤有中文說明", {
+  prep <- kitsui_simple_prepare(kitsui_simple_demo(), "id", "wave", c("emo3", "emo4", "emo5", "emo6"))
+  expect_equal(prep$common, "emo3")
+  expect_false(kitsui_simple_split_ok(prep, "emo3", "G4"))
+  expect_error(kitsui_simple_split(prep, list(emo3 = "G4")), "接不到同一把尺上")
+  expect_true(kitsui_simple_split_ok(demo_prep(), "emo3", "G4"))
+  # 沒有共同題、各波次接不起來：資料檢查就停下來
+  d <- tibble::tibble(id = rep(1:50, 2), wave = rep(c("A", "B"), each = 50),
+                      x = c(sample(0:2, 50, TRUE), rep(NA, 50)),
+                      y = c(sample(0:2, 50, TRUE), rep(NA, 50)),
+                      z = c(rep(NA, 50), sample(0:2, 50, TRUE)))
+  expect_match(kitsui_simple_prepare(d, "id", "wave", c("x", "y", "z"))$problems, "接不到同一把尺上")
+  e <- simpleError("these form 2 separate groups that share no item")
+  expect_match(kitsui_simple_error(e), "^各波次之間沒有共同的題")
+  expect_match(kitsui_simple_error(simpleError("Hessian is not positive")), "沒有收斂")
+})
+
+test_that("作答組合的波次照波次的順序；成長模型的程式照波次數", {
+  res <- kitsui_simple_run(demo_prep(wave_order = paste0("G", 4:1)))
+  expect_equal(res$patterns$waves[res$patterns$n_items == 5], "G3、G2、G1")
+  g <- kitsui_simple_growth_code(4)
+  expect_match(g, "s =~\n    0*ability_t1 + 1*ability_t2 + 2*ability_t3 + 3*ability_t4", fixed = TRUE)
+  expect_match(g, 'growth(model, data = scores, missing = "fiml")', fixed = TRUE)
+  # 沒有波次時：每人一列只有 ability、ability_se
+  one <- kitsui_simple_wide(head(res$scores, 3), has_wave = FALSE)
+  expect_named(one, c("id", "ability", "ability_se"))
+  expect_true(all(nchar(strsplit(g, "\n")[[1]], type = "width") <= 70))
+})
+
+test_that("成長模型的程式能跑（lavaan）", {
+  skip_if_not_installed("lavaan")
+  res <- kitsui_simple_run(demo_prep())
+  dir <- withr::local_tempdir()
+  readr::write_csv(kitsui_simple_wide(res$scores), file.path(dir, "scores.csv"))
+  env <- new.env(parent = globalenv())
+  withr::with_dir(dir, suppressMessages(suppressWarnings(
+    capture.output(eval(parse(text = kitsui_simple_growth_code(4)), envir = env))
+  )))
+  slope <- lavaan::parameterEstimates(env$fit)
+  slope <- slope$est[slope$op == "~1" & slope$lhs == "s"]
+  expect_gt(slope, 0.3)
+})

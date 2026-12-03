@@ -1,3 +1,72 @@
+# kitsUI 0.9.0
+
+New tab 「簡易模式」 (simple mode), for people who do not need the KIT workflow (fixed sets, rounds,
+links) and know no psychometrics: upload a wide table (one row per person and occasion, one column
+per item), pick the id, wave and item columns, and press 「開始計算」.
+
+* All items are calibrated at once with the partial credit model (CML); items not given in a wave
+  are missing by design, and the common items put all waves on one scale. For example, emotion
+  expression with five items in G1–G3 and four in G4 (three common) keeps all items.
+* Results, each with a 「怎麼看」 line: item parameters, item fit (0.6–1.4), the stability of the
+  common items across waves, the ability (WLE) of every row, and the raw-score table of every
+  response combination. Downloads: each table (CSV) and everything in one zip, with a method
+  paragraph (Chinese and English) and the R code.
+* Stability of the common items: one rule, the ETS category A boundary in logits. A step difference
+  between two waves of at least 0.43 logits that is significant at .05 is 「注意」; otherwise
+  「通過」. Andersen's LR test is shown for reference only. The rule, its limits and the references
+  (checked in OpenAlex) are on the page under 「判斷依據與文獻」.
+* Scores from 1 (for example 1–5 Likert items) are shifted to start at 0; items with a score
+  category problem are left out with a note; duplicated id × wave, non-integer scores and fewer
+  than 2 items stop with a message.
+* The demo data are four waves of emotion expression (400 children), where emo3 becomes harder in
+  G4 on purpose.
+* An unstable common item can be estimated separately in the waves where it changed (「分開估計」,
+  for example emo3 in G4 becomes the item emo3_G4): it no longer links those waves, but its
+  responses still count. The suggested wave is the one in every flagged pair. The page explains
+  the three choices (split, exclude from scoring, keep) and why splitting is preferred
+  (Kolen & Brennan, 2014).
+* When computing the abilities, all items (default) or only some can be used (「排除某些題」); the
+  item parameters stay those of the joint calibration.
+* Missing-value codes: a field 「遺漏值代碼」 (for example 9) turns those values into blanks, and a
+  score that looks like a missing code (9 on a 1–4 item) stops with a message that says so.
+  Text, decimals and negative scores stop with a message naming the column.
+* Waves are ordered by the number in their label (G1, G2…, 一年級, 二年級…) and the order can be
+  changed by dragging; the scores have a column `time` (1, 2, 3…) for growth models.
+* Before the run, the data check is a note, not 【完成】, and it warns when the wave column does not
+  look like waves (more waves than half the people), when there are fewer than 3 common items, and
+  when some rows have fewer than 4 items. Score problems are described with the original scores.
+* Results add: a glossary (logit, step, WLE, CML, infit/outfit, n, pvalue, rir), the mean and SD of
+  the abilities per wave, a growth-model example (a lavaan latent growth model, one column per
+  wave, FIML for missed waves), a note when a large difference is not significant ("data not
+  enough to judge"), and a method paragraph that names the design (items
+  per wave, common items), recoded and dropped items, misfitting items, the handling of unstable
+  items and the kitsUI version. The zip adds stability.csv, waves.csv, growth.R, README.txt and,
+  for the demo, emo_demo.csv; code.R reads SAV and Big5 files as the app did.
+* The abilities are given one row per person (`scores.csv`: `id`, `ability_t1`, `ability_t2`…,
+  `ability_se_t1`…, with t in wave order), ready for SEM; the long table (one row per person and
+  wave) is `scores_long.csv`. The growth example reads `scores.csv` directly.
+* Item names with Chinese characters no longer stop the run (names from Shiny are marked UTF-8).
+* Splitting is refused, with a reason, when it would leave the waves without a shared item (for
+  example the only common item); a failed split keeps the earlier result. Waves that share no
+  item stop at the data check, and kits errors (no shared item, no convergence) are explained in
+  Chinese. After a split the method paragraph lists the new item (emo3_G4) and the remaining common
+  items, and excluding emo3 from scoring also excludes emo3_G4.
+
+# kitsUI 0.8.9
+
+The R code of 「用 R 怎麼做」 is written in the tidyverse style of the kits tutorials. Every result is
+identical (the tests run the code and compare it with the app).
+
+* Pipes with the data first and one step per line, for example
+  `resp <- responses |> filter(domain == "lan", cohort == "M03") |> kits_resp()` instead of
+  `kits_resp(filter(responses, paste(domain, cohort) == "lan M03"))`; the same for reading the
+  fixed set, the link points, the item tables on the linked scales and the vertical linking.
+* Every line is at most 70 columns, the width of the code panel, so the app no longer wraps a line
+  in the middle of a call (a test checks it). Comments are on their own line.
+* The picked cohort × wave and the data of a borrowed bank are a `tibble()` used with
+  `semi_join()`; `do.call()` is `purrr::exec()`; the columns of `wave_summary.csv` are made with
+  `mutate()`.
+
 # kitsUI 0.8.8
 
 * The version line of the header ends with a link "驗證報告" to the validation report

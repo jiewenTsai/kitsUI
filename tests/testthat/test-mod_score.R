@@ -338,7 +338,7 @@ test_that("通過步驟：選兩題套用 2，題目表、R 程式、固定檔�
     expect_match(code_of(output$code), "lanb08 = 2")
     expect_match(code_of(output$code), "lanc02 = 2")
     # 畫面上的程式碼每行最多 70 欄（kitDesign::kit_code()），逗號後面可能換行
-    expect_match(code_of(output$code), "kits_item_table\\(item, data = cbind\\(ages, X\\),\\s+step = steps\\)")
+    expect_match(code_of(output$code), "kits_item_table\\(data = cbind\\(ages, X\\), step = steps\\)")
     # 新的固定檔與交給下一回合的固定檔
     back <- kitsui_read_fixed(kit_test_dl_file(output, session, "fixed_dl"))
     expect_equal(back$pass_steps$item_id, c("lanb08", "lanc02"))

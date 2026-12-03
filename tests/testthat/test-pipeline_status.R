@@ -175,7 +175,7 @@ test_that("程式碼：有 kits_drift() 時加上 plot(drift)，自由校準時�
   out <- kitsui_code_drift_plot(code)
   lines <- strsplit(out, "\n")[[1]]
   at <- grep("^drift <- kits_drift", lines)
-  expect_match(lines[at + 1], "^plot\\(drift\\)")
+  expect_match(lines[at + 2], "^plot\\(drift\\)")
   free <- kitsui_code_round("lan M03", "3")
   expect_identical(kitsui_code_drift_plot(free), free)
 })

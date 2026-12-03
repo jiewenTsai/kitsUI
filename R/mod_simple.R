@@ -1,0 +1,745 @@
+# 簡易模式：不用懂心理計量。放上寬格式的作答，選欄位，按「開始計算」，
+# 得到題目參數、適配、共同題跨波穩定性、每一列的能力值與分數對照表，附文獻與方法描述。
+# 計算都在 pipeline_simple.R；這裡只有畫面。
+
+#' @noRd
+mod_simple_ui <- function(id) {
+  ns <- shiny::NS(id)
+  shiny::tagList(
+    kitDesign::kit_tab_guide(
+      # 原文：不用懂心理計量，也不用量尺連結：放上作答資料，照左邊三步做，
+      goal = paste0("\u4e0d\u7528\u61c2\u5fc3\u7406\u8a08\u91cf\uff0c\u4e5f\u4e0d\u7528\u91cf\u5c3a\u9023\u7d50\uff1a\u653e\u4e0a\u4f5c\u7b54\u8cc7\u6599\uff0c\u7167\u5de6\u908a\u4e09\u6b65\u505a\uff0c",
+                    # 原文：就得到題目參數、題目適配、共同題跨波穩定性與每個人的能力值，
+                    "\u5c31\u5f97\u5230\u984c\u76ee\u53c3\u6578\u3001\u984c\u76ee\u9069\u914d\u3001\u5171\u540c\u984c\u8de8\u6ce2\u7a69\u5b9a\u6027\u8207\u6bcf\u500b\u4eba\u7684\u80fd\u529b\u503c\uff0c",
+                    # 原文：每一個判斷都附文獻，還有可以貼進論文的方法描述。
+                    "\u6bcf\u4e00\u500b\u5224\u65b7\u90fd\u9644\u6587\u737b\uff0c\u9084\u6709\u53ef\u4ee5\u8cbc\u9032\u8ad6\u6587\u7684\u65b9\u6cd5\u63cf\u8ff0\u3002"),
+      steps = c(
+        # 原文：放上作答資料：一列是一個人的一次施測，一欄是一題（或先用示範資料試試看）。
+        "\u653e\u4e0a\u4f5c\u7b54\u8cc7\u6599\uff1a\u4e00\u5217\u662f\u4e00\u500b\u4eba\u7684\u4e00\u6b21\u65bd\u6e2c\uff0c\u4e00\u6b04\u662f\u4e00\u984c\uff08\u6216\u5148\u7528\u793a\u7bc4\u8cc7\u6599\u8a66\u8a66\u770b\uff09\u3002",
+        # 原文：告訴我們哪一欄是 id、哪一欄是波次（只施測一次就不用選）、哪些欄是題目、遺漏值怎麼記。
+        "\u544a\u8a34\u6211\u5011\u54ea\u4e00\u6b04\u662f id\u3001\u54ea\u4e00\u6b04\u662f\u6ce2\u6b21\uff08\u53ea\u65bd\u6e2c\u4e00\u6b21\u5c31\u4e0d\u7528\u9078\uff09\u3001\u54ea\u4e9b\u6b04\u662f\u984c\u76ee\u3001\u907a\u6f0f\u503c\u600e\u9ebc\u8a18\u3002",
+        # 原文：看右邊的資料檢查：有紅色的問題要先處理；橘色的提醒看過再按「開始計算」。
+        "\u770b\u53f3\u908a\u7684\u8cc7\u6599\u6aa2\u67e5\uff1a\u6709\u7d05\u8272\u7684\u554f\u984c\u8981\u5148\u8655\u7406\uff1b\u6a58\u8272\u7684\u63d0\u9192\u770b\u904e\u518d\u6309\u300c\u958b\u59cb\u8a08\u7b97\u300d\u3002",
+        # 原文：從上到下看結果：每一段都有「怎麼看」。最後下載全部結果。
+        "\u5f9e\u4e0a\u5230\u4e0b\u770b\u7d50\u679c\uff1a\u6bcf\u4e00\u6bb5\u90fd\u6709\u300c\u600e\u9ebc\u770b\u300d\u3002\u6700\u5f8c\u4e0b\u8f09\u5168\u90e8\u7d50\u679c\u3002"
+      ),
+      # 原文：題目參數、適配、跨波穩定性、每一列的能力值（可以直接用在成長模型）、
+      output = paste0("\u984c\u76ee\u53c3\u6578\u3001\u9069\u914d\u3001\u8de8\u6ce2\u7a69\u5b9a\u6027\u3001\u6bcf\u4e00\u5217\u7684\u80fd\u529b\u503c\uff08\u53ef\u4ee5\u76f4\u63a5\u7528\u5728\u6210\u9577\u6a21\u578b\uff09\u3001",
+                      # 原文：分數對照表、方法描述與文獻、重現結果的 R 程式。
+                      "\u5206\u6578\u5c0d\u7167\u8868\u3001\u65b9\u6cd5\u63cf\u8ff0\u8207\u6587\u737b\u3001\u91cd\u73fe\u7d50\u679c\u7684 R \u7a0b\u5f0f\u3002")
+    ),
+    kitDesign::kit_callout(
+      # 原文：這個模式在做什麼？
+      shiny::tags$strong("\u9019\u500b\u6a21\u5f0f\u5728\u505a\u4ec0\u9ebc\uff1f"),
+      # 原文：例如情緒表達在 G1–G3 有五題，G4 有四題，其中三題四波都有。
+      paste0("\u4f8b\u5982\u60c5\u7dd2\u8868\u9054\u5728 G1\u2013G3 \u6709\u4e94\u984c\uff0cG4 \u6709\u56db\u984c\uff0c\u5176\u4e2d\u4e09\u984c\u56db\u6ce2\u90fd\u6709\u3002",
+             # 原文：不用只留三題共同題：把四波疊在一起一次估計全部題目的參數，
+             "\u4e0d\u7528\u53ea\u7559\u4e09\u984c\u5171\u540c\u984c\uff1a\u628a\u56db\u6ce2\u758a\u5728\u4e00\u8d77\u4e00\u6b21\u4f30\u8a08\u5168\u90e8\u984c\u76ee\u7684\u53c3\u6578\uff0c",
+             # 原文：共同題就把四波放在同一把尺上；再用這組參數估每個人每一波的能力值。
+             "\u5171\u540c\u984c\u5c31\u628a\u56db\u6ce2\u653e\u5728\u540c\u4e00\u628a\u5c3a\u4e0a\uff1b\u518d\u7528\u9019\u7d44\u53c3\u6578\u4f30\u6bcf\u500b\u4eba\u6bcf\u4e00\u6ce2\u7684\u80fd\u529b\u503c\u3002",
+             # 原文：G1–G3 用五題、G4 用四題，分數仍然可以直接比較。
+             "G1\u2013G3 \u7528\u4e94\u984c\u3001G4 \u7528\u56db\u984c\uff0c\u5206\u6578\u4ecd\u7136\u53ef\u4ee5\u76f4\u63a5\u6bd4\u8f03\u3002")
+    ),
+    bslib::layout_columns(
+      col_widths = c(4, 8),
+      simple_choices_ui(ns),
+      shiny::tagList(
+        shiny::uiOutput(ns("check")),
+        shiny::uiOutput(ns("status")),
+        shiny::uiOutput(ns("results"))
+      )
+    )
+  )
+}
+
+# 左欄：1 資料、2 欄位、3 開始計算
+simple_choices_ui <- function(ns) {
+  shiny::tagList(
+    # 原文：1. 放上作答資料
+    shiny::h5("1. \u653e\u4e0a\u4f5c\u7b54\u8cc7\u6599"),
+    # 原文：示範資料（情緒表達四個波次）
+    shiny::radioButtons(ns("source"), NULL, c("\u793a\u7bc4\u8cc7\u6599\uff08\u60c5\u7dd2\u8868\u9054\u56db\u500b\u6ce2\u6b21\uff09" = "demo",
+                                              # 原文：上傳檔案
+                                              "\u4e0a\u50b3\u6a94\u6848" = "upload")),
+    shiny::conditionalPanel(
+      "input.source == 'demo'", ns = ns,
+      shiny::tags$small(
+        class = "kit-hint d-block",
+        # 原文：400 個孩子 × 4 個波次（G1–G4）。emo1–emo3 四波都有（共同題）；
+        "400 \u500b\u5b69\u5b50 \u00d7 4 \u500b\u6ce2\u6b21\uff08G1\u2013G4\uff09\u3002emo1\u2013emo3 \u56db\u6ce2\u90fd\u6709\uff08\u5171\u540c\u984c\uff09\uff1b",
+        # 原文：emo4、emo5 只在 G1–G3；emo6 只在 G4。每題 0、1、2 分。
+        "emo4\u3001emo5 \u53ea\u5728 G1\u2013G3\uff1bemo6 \u53ea\u5728 G4\u3002\u6bcf\u984c 0\u30011\u30012 \u5206\u3002",
+        # 原文：emo3 在 G4 故意變難，示範「跨波不穩定」長什麼樣子、怎麼處理。
+        "emo3 \u5728 G4 \u6545\u610f\u8b8a\u96e3\uff0c\u793a\u7bc4\u300c\u8de8\u6ce2\u4e0d\u7a69\u5b9a\u300d\u9577\u4ec0\u9ebc\u6a23\u5b50\u3001\u600e\u9ebc\u8655\u7406\u3002"
+      ),
+      shiny::tags$div(class = "kit-downloads", ui_download(ns("dl_demo")))
+    ),
+    shiny::conditionalPanel(
+      "input.source == 'upload'", ns = ns,
+      # 原文：資料檔（CSV 或 SAV）
+      shiny::fileInput(ns("file"), "\u8cc7\u6599\u6a94\uff08CSV \u6216 SAV\uff09", accept = c(".csv", ".sav", ".zsav"),
+                       # 原文：選擇檔案… | 尚未選擇檔案
+                       buttonLabel = "\u9078\u64c7\u6a94\u6848\u2026", placeholder = "\u5c1a\u672a\u9078\u64c7\u6a94\u6848"),
+      shiny::tags$small(class = "kit-hint d-block",
+                        # 原文：格式：一列是一個人的一次施測，一欄是一題；沒有作答的格子留空白。例如：
+                        "\u683c\u5f0f\uff1a\u4e00\u5217\u662f\u4e00\u500b\u4eba\u7684\u4e00\u6b21\u65bd\u6e2c\uff0c\u4e00\u6b04\u662f\u4e00\u984c\uff1b\u6c92\u6709\u4f5c\u7b54\u7684\u683c\u5b50\u7559\u7a7a\u767d\u3002\u4f8b\u5982\uff1a"),
+      kitDesign::kit_static_table(simple_format_example()),
+      shiny::tags$small(
+        class = "kit-hint d-block",
+        # 原文：分數要是整數（1–5 分的量表也可以，會自動改成 0–4 分）。
+        "\u5206\u6578\u8981\u662f\u6574\u6578\uff081\u20135 \u5206\u7684\u91cf\u8868\u4e5f\u53ef\u4ee5\uff0c\u6703\u81ea\u52d5\u6539\u6210 0\u20134 \u5206\uff09\u3002",
+        # 原文：用 9 這類代碼記遺漏時，在下面的「遺漏值代碼」填它。
+        "\u7528 9 \u9019\u985e\u4ee3\u78bc\u8a18\u907a\u6f0f\u6642\uff0c\u5728\u4e0b\u9762\u7684\u300c\u907a\u6f0f\u503c\u4ee3\u78bc\u300d\u586b\u5b83\u3002",
+        # 原文：Excel 檔請先另存成 CSV；中文欄名、Big5 編碼都可以。
+        "Excel \u6a94\u8acb\u5148\u53e6\u5b58\u6210 CSV\uff1b\u4e2d\u6587\u6b04\u540d\u3001Big5 \u7de8\u78bc\u90fd\u53ef\u4ee5\u3002"
+      ),
+      shiny::uiOutput(ns("upload_info"))
+    ),
+    # 原文：2. 告訴我們哪一欄是什麼
+    shiny::h5("2. \u544a\u8a34\u6211\u5011\u54ea\u4e00\u6b04\u662f\u4ec0\u9ebc"),
+    shiny::uiOutput(ns("cols_ui")),
+    # 原文：遺漏值代碼（選填） | 例如 9，或 9, 99
+    shiny::textInput(ns("missing"), "\u907a\u6f0f\u503c\u4ee3\u78bc\uff08\u9078\u586b\uff09", "", placeholder = "\u4f8b\u5982 9\uff0c\u6216 9, 99"),
+    shiny::tags$small(class = "kit-hint d-block",
+                      # 原文：資料裡用來代表「沒有作答」的數字。這些值會當成空白；空白的格子本來就是遺漏。
+                      "\u8cc7\u6599\u88e1\u7528\u4f86\u4ee3\u8868\u300c\u6c92\u6709\u4f5c\u7b54\u300d\u7684\u6578\u5b57\u3002\u9019\u4e9b\u503c\u6703\u7576\u6210\u7a7a\u767d\uff1b\u7a7a\u767d\u7684\u683c\u5b50\u672c\u4f86\u5c31\u662f\u907a\u6f0f\u3002"),
+    # 原文：3. 開始計算
+    shiny::h5("3. \u958b\u59cb\u8a08\u7b97"),
+    shiny::tags$small(class = "kit-hint d-block",
+                      # 原文：用部分給分模型一次估計全部的題，約幾秒到一分鐘。
+                      "\u7528\u90e8\u5206\u7d66\u5206\u6a21\u578b\u4e00\u6b21\u4f30\u8a08\u5168\u90e8\u7684\u984c\uff0c\u7d04\u5e7e\u79d2\u5230\u4e00\u5206\u9418\u3002"),
+    shiny::uiOutput(ns("ready")),
+    # 原文：開始計算
+    kitDesign::kit_button(ns("run"), "\u958b\u59cb\u8a08\u7b97", "primary", disabled = TRUE)
+  )
+}
+
+# 上傳格式的小例子
+simple_format_example <- function() {
+  data.frame(id = c("c001", "c001", "c002"), wave = c("G1", "G4", "G1"),
+             emo1 = c("1", "2", "0"), emo4 = c("0", "", "1"), emo6 = c("", "1", ""))
+}
+
+#' @noRd
+mod_simple_server <- function(id) {
+  shiny::moduleServer(id, function(input, output, session) {
+    ns <- session$ns
+    demo <- kitsui_simple_demo()
+    # 原文：下載示範資料（CSV）
+    output$dl_demo_ui <- render_download_csv(session, "dl_demo", "\u4e0b\u8f09\u793a\u7bc4\u8cc7\u6599\uff08CSV\uff09",
+                                             \() demo, "emo_demo")
+
+    # 這一次的資料（讀不了時是錯誤訊息）
+    raw <- shiny::reactive({
+      if (!identical(input$source, "upload")) return(list(data = demo, name = NULL))
+      f <- input$file
+      # 原文：請選擇資料檔（CSV 或 SAV）。
+      if (is.null(f)) return(list(error = "\u8acb\u9078\u64c7\u8cc7\u6599\u6a94\uff08CSV \u6216 SAV\uff09\u3002"))
+      r <- tryCatch(read_data_file(f$datapath, f$name),
+                    # 原文：讀取資料檔
+                    error = \(e) list(error = kit_error_text(e, "\u8b80\u53d6\u8cc7\u6599\u6a94")))
+      if (!is.null(r$error)) return(r)
+      df <- r$data
+      names(df) <- enc2utf8(names(df))
+      list(data = df, name = f$name, encoding = r$encoding)
+    })
+    output$upload_info <- shiny::renderUI({
+      r <- raw()
+      if (!identical(input$source, "upload") || is.null(input$file)) return(NULL)
+      if (!is.null(r$error)) return(kitDesign::kit_status_ui(kitDesign::kit_status("error", r$error)))
+      kitDesign::kit_status_ui(kitDesign::kit_status(
+        # 原文：讀進 %s 列、%s 欄。
+        "success", sprintf("\u8b80\u9032 %s \u5217\u3001%s \u6b04\u3002", kitDesign::kit_num(nrow(r$data)),
+                           kitDesign::kit_num(ncol(r$data)))
+      ))
+    })
+
+    # 欄位：預設照猜的；換資料時重來
+    output$cols_ui <- shiny::renderUI({
+      df <- raw()$data
+      # 原文：先放上資料。
+      if (is.null(df)) return(shiny::tags$p(class = "kit-hint", "\u5148\u653e\u4e0a\u8cc7\u6599\u3002"))
+      g <- kitsui_simple_guess(df)
+      cols <- names(df)
+      shiny::tagList(
+        # 原文：哪一欄是 id（每個人的編號）
+        shiny::selectInput(ns("id"), "\u54ea\u4e00\u6b04\u662f id\uff08\u6bcf\u500b\u4eba\u7684\u7de8\u865f\uff09", cols, g$id),
+        # 原文：哪一欄是波次（年級、時間點）
+        shiny::selectInput(ns("wave"), "\u54ea\u4e00\u6b04\u662f\u6ce2\u6b21\uff08\u5e74\u7d1a\u3001\u6642\u9593\u9ede\uff09",
+                           # 原文：（沒有：只施測一次）
+                           c("\uff08\u6c92\u6709\uff1a\u53ea\u65bd\u6e2c\u4e00\u6b21\uff09" = "", cols), g$wave),
+        shiny::uiOutput(ns("order_ui")),
+        # 原文：哪些欄是題目
+        shiny::checkboxGroupInput(ns("items"), "\u54ea\u4e9b\u6b04\u662f\u984c\u76ee", cols, g$items),
+        shiny::tags$small(class = "kit-hint d-block",
+                          # 原文：已經先勾了看起來像分數的欄（整數）。
+                          "\u5df2\u7d93\u5148\u52fe\u4e86\u770b\u8d77\u4f86\u50cf\u5206\u6578\u7684\u6b04\uff08\u6574\u6578\uff09\u3002",
+                          # 原文：不是題目的欄（例如總分、性別、年齡）請不要勾。
+                          "\u4e0d\u662f\u984c\u76ee\u7684\u6b04\uff08\u4f8b\u5982\u7e3d\u5206\u3001\u6027\u5225\u3001\u5e74\u9f61\uff09\u8acb\u4e0d\u8981\u52fe\u3002")
+      )
+    })
+    # 波次的順序：可以拖曳調整；成長模型的時間（time）照這個順序是 1、2、3…
+    output$order_ui <- shiny::renderUI({
+      df <- raw()$data
+      w <- input$wave %||% ""
+      if (is.null(df) || !nzchar(w) || !w %in% names(df)) return(NULL)
+      values <- stats::na.omit(as.character(df[[w]]))
+      if (length(unique(values)) > 30) return(NULL)
+      order <- kitsui_simple_wave_order(values)
+      shiny::tagList(
+        # 原文：波次的順序（從早到晚，可以拖曳調整）
+        shiny::selectizeInput(ns("wave_order"), "\u6ce2\u6b21\u7684\u9806\u5e8f\uff08\u5f9e\u65e9\u5230\u665a\uff0c\u53ef\u4ee5\u62d6\u66f3\u8abf\u6574\uff09", order, order,
+                              multiple = TRUE,
+                              options = list(plugins = list("drag_drop", "remove_button"))),
+        shiny::tags$small(class = "kit-hint d-block",
+                          # 原文：成長模型的時間（time）照這個順序編成 1、2、3…。
+                          "\u6210\u9577\u6a21\u578b\u7684\u6642\u9593\uff08time\uff09\u7167\u9019\u500b\u9806\u5e8f\u7de8\u6210 1\u30012\u30013\u2026\u3002")
+      )
+    })
+
+    # 整理與檢查（選完停半秒才算）
+    picks <- shiny::debounce(shiny::reactive(list(
+      id = input$id, wave = input$wave %||% "", items = input$items,
+      missing = input$missing %||% "", order = input$wave_order
+    )), 500)
+    prep <- shiny::reactive({
+      r <- raw()
+      if (!is.null(r$error) || is.null(r$data)) return(NULL)
+      p <- picks()
+      if (is.null(p$id)) return(NULL)
+      kitsui_simple_prepare(r$data, p$id, p$wave, p$items, p$missing, p$order)
+    })
+    output$check <- shiny::renderUI({
+      p <- prep()
+      if (is.null(p)) return(NULL)
+      simple_check_ui(ns, p, done = !is.null(result()$res))
+    })
+    output$design <- kit_table({
+      p <- shiny::req(prep())
+      shiny::req(length(p$problems) == 0)
+      kitsui_simple_design(p)
+    }, digits = 0)
+
+    kitDesign::kit_run_gate(session, output, missing = shiny::reactive({
+      r <- raw()
+      # 原文：放上資料檔
+      if (!is.null(r$error)) return("\u653e\u4e0a\u8cc7\u6599\u6a94")
+      p <- prep()
+      # 原文：選欄位
+      if (is.null(p)) return("\u9078\u6b04\u4f4d")
+      # 原文：先處理右邊紅色框裡的問題
+      if (length(p$problems) > 0) return("\u5148\u8655\u7406\u53f3\u908a\u7d05\u8272\u6846\u88e1\u7684\u554f\u984c")
+      character()
+    }))
+
+    # 計算：按「開始計算」才算；資料或欄位變了，舊的結果就拿掉
+    result <- shiny::reactiveVal(NULL)
+    shiny::observeEvent(prep(), result(NULL), ignoreNULL = FALSE)
+    run_with <- function(p, split = list()) {
+      # 原文：計算中…
+      res <- shiny::withProgress(message = "\u8a08\u7b97\u4e2d\u2026", value = 0.3, tryCatch(
+        kitsui_simple_run(p, split = split),
+        error = \(e) list(error = kitsui_simple_error(e))
+      ))
+      if (!is.null(res$error) && length(split) > 0 && !is.null(result()$res)) {
+        # 分開估計失敗：留著原來的結果，上面說明為什麼不行
+        old <- result()
+        old$split_error <- res$error
+        result(old)
+        # 原文：分開估計停下來了，結果還是原來的。
+        kitsui_after_run("error", "\u5206\u958b\u4f30\u8a08\u505c\u4e0b\u4f86\u4e86\uff0c\u7d50\u679c\u9084\u662f\u539f\u4f86\u7684\u3002")
+        return()
+      }
+      if (!is.null(res$error)) {
+        result(list(error = res$error))
+        # 原文：計算停下來了，沒有結果。
+        kitsui_after_run("error", "\u8a08\u7b97\u505c\u4e0b\u4f86\u4e86\uff0c\u6c92\u6709\u7d50\u679c\u3002")
+        return()
+      }
+      r <- raw()
+      result(list(res = res, file = r$name, encoding = r$encoding,
+                  id = shiny::isolate(input$id), wave = shiny::isolate(input$wave %||% "")))
+      st <- kitsui_simple_status(res)
+      kitsui_after_run(st$state, st$message)
+    }
+    shiny::observeEvent(input$run, {
+      p <- prep()
+      if (is.null(p) || length(p$problems) > 0) return()
+      run_with(p)
+    })
+    # 標「注意」的題分開估計，再算一次
+    shiny::observeEvent(input$split_run, {
+      p <- prep()
+      st <- result()$res$stability
+      if (is.null(p) || is.null(st)) return()
+      items <- input$split_items %||% character()
+      split <- purrr::map(stats::setNames(items, items), \(it) input[[paste0("split_", it)]])
+      split <- split[lengths(split) > 0]
+      if (length(split) == 0) return()
+      run_with(p, split)
+    })
+
+    output$status <- shiny::renderUI({
+      r <- result()
+      if (is.null(r)) return(NULL)
+      if (!is.null(r$error)) return(kitDesign::kit_status_ui(kitDesign::kit_status("error", r$error)))
+      shiny::tagList(
+        if (!is.null(r$split_error)) {
+          kitDesign::kit_status_ui(kitDesign::kit_status("error", r$split_error))
+        },
+        kitDesign::kit_status_ui(kitsui_simple_status(full()))
+      )
+    })
+    output$results <- shiny::renderUI({
+      r <- result()
+      if (is.null(r$res)) return(NULL)
+      simple_results_ui(ns, r$res)
+    })
+
+    # 計分時不用的題（題目參數不變）：預設全部的題都算
+    res <- shiny::reactive(shiny::req(result()$res))
+    exclude <- shiny::reactive({
+      if (!identical(input$score_mode, "exclude")) return(character())
+      input$exclude %||% character()
+    })
+    full <- shiny::reactive({
+      r <- res()
+      ex <- exclude()
+      shiny::validate(shiny::need(length(setdiff(r$prep$items, ex)) > 0,
+                                  # 原文：至少要留一題來計算能力值。
+                                  "\u81f3\u5c11\u8981\u7559\u4e00\u984c\u4f86\u8a08\u7b97\u80fd\u529b\u503c\u3002"))
+      scored <- kitsui_simple_score(r$prep, r, ex)
+      r[names(scored)] <- scored
+      r
+    })
+    # 結果的表（畫面上 2 位小數；下載的 CSV 是完整的數字）
+    tables <- shiny::reactive(simple_tables(full()))
+    output$coef <- kit_table(tables()$items)
+    output$fit <- kit_table(tables()$fit)
+    output$stability <- kit_table(tables()$stability)
+    output$stability_steps <- kit_table(tables()$stability_steps)
+    output$waves <- kit_table(tables()$waves)
+    output$scores <- kit_table(utils::head(tables()$scores, 10))
+    output$patterns <- kit_table(tables()$patterns, digits = 0)
+    output$table <- kit_table(tables()$table)
+    output$stability_plot <- plotly::renderPlotly(simple_stability_plot(res()$stability))
+    output$basis <- shiny::renderUI(simple_basis_ui())
+    output$glossary <- shiny::renderUI(simple_glossary_ui())
+    output$method <- shiny::renderUI(simple_method_ui(kitsui_simple_method(full())))
+
+    csv <- \(name, label, key) {
+      output[[paste0(name, "_ui")]] <- render_download_csv(session, name, label,
+                                                           \() tables()[[key]], paste0("simple_", key))
+    }
+    # 原文：下載題目參數（CSV）
+    csv("dl_items", "\u4e0b\u8f09\u984c\u76ee\u53c3\u6578\uff08CSV\uff09", "items")
+    # 原文：下載題目適配（CSV）
+    csv("dl_fit", "\u4e0b\u8f09\u984c\u76ee\u9069\u914d\uff08CSV\uff09", "fit")
+    # 原文：下載跨波穩定性（CSV）
+    csv("dl_stability", "\u4e0b\u8f09\u8de8\u6ce2\u7a69\u5b9a\u6027\uff08CSV\uff09", "stability_steps")
+    # 原文：下載每人一列的能力值（CSV）
+    csv("dl_scores", "\u4e0b\u8f09\u6bcf\u4eba\u4e00\u5217\u7684\u80fd\u529b\u503c\uff08CSV\uff09", "scores")
+    # 原文：下載一列一人一波的能力值（CSV）
+    csv("dl_scores_long", "\u4e0b\u8f09\u4e00\u5217\u4e00\u4eba\u4e00\u6ce2\u7684\u80fd\u529b\u503c\uff08CSV\uff09", "scores_long")
+    # 原文：下載分數對照表（CSV）
+    csv("dl_table", "\u4e0b\u8f09\u5206\u6578\u5c0d\u7167\u8868\uff08CSV\uff09", "table")
+    output$dl_all_ui <- shiny::renderUI(download_button_ui(
+      # 原文：下載全部結果（zip）
+      session, "dl_all", "\u4e0b\u8f09\u5168\u90e8\u7d50\u679c\uff08zip\uff09", "simple_results", "zip",
+      \(file) simple_write_zip(result(), full(), tables(), demo, file),
+      class = kitDesign::kit_btn_class("primary")
+    ))
+
+    code_text <- shiny::reactive({
+      r <- shiny::req(result())
+      kitsui_simple_code(full(), r$file, r$id, r$wave, r$encoding)
+    })
+    # 原文：kits 版
+    output$code <- kitDesign::kit_render_code_panel(\() list("kits \u7248" = code_text()))
+    result
+  })
+}
+
+# 資料檢查（按「開始計算」之前）：紅色是要先處理的問題；可以算時是一段說明（不是【完成】）
+simple_check_ui <- function(ns, p, done = FALSE) {
+  if (length(p$problems) > 0) {
+    return(kitDesign::kit_status_ui(kitDesign::kit_status(
+      # 原文：資料還不能計算，請先處理這些問題：
+      "error", "\u8cc7\u6599\u9084\u4e0d\u80fd\u8a08\u7b97\uff0c\u8acb\u5148\u8655\u7406\u9019\u4e9b\u554f\u984c\uff1a", warnings = p$problems, notes = p$notes
+    )))
+  }
+  waves <- if (p$has_wave) length(p$waves) else 1
+  # 原文：已經計算，結果在下面。 | 還沒有計算，請按左邊的「開始計算」。
+  then <- if (done) "\u5df2\u7d93\u8a08\u7b97\uff0c\u7d50\u679c\u5728\u4e0b\u9762\u3002" else "\u9084\u6c92\u6709\u8a08\u7b97\uff0c\u8acb\u6309\u5de6\u908a\u7684\u300c\u958b\u59cb\u8a08\u7b97\u300d\u3002"
+  # 原文：可以計算：%s 題、%s 列（%s 人、%s 個波次）。%s
+  msg <- sprintf("\u53ef\u4ee5\u8a08\u7b97\uff1a%s \u984c\u3001%s \u5217\uff08%s \u4eba\u3001%s \u500b\u6ce2\u6b21\uff09\u3002%s",
+                 length(p$items), kitDesign::kit_num(nrow(p$X)),
+                 kitDesign::kit_num(length(unique(p$persons$id))), waves, then)
+  list_of <- \(x) if (length(x) > 0) shiny::tags$ul(purrr::map(x, shiny::tags$li))
+  shiny::tagList(
+    kitDesign::kit_callout(
+      shiny::tags$strong(msg),
+      # 原文：先看過這些提醒：
+      if (length(p$warnings) > 0) shiny::tagList(shiny::tags$p("\u5148\u770b\u904e\u9019\u4e9b\u63d0\u9192\uff1a"), list_of(p$warnings)),
+      # 原文：已經自動處理：
+      if (length(p$notes) > 0) shiny::tagList(shiny::tags$p("\u5df2\u7d93\u81ea\u52d5\u8655\u7406\uff1a"), list_of(p$notes)),
+      warn = length(p$warnings) > 0
+    ),
+    kitDesign::kit_detail(
+      # 原文：資料檢查：每個波次有哪些題
+      "\u8cc7\u6599\u6aa2\u67e5\uff1a\u6bcf\u500b\u6ce2\u6b21\u6709\u54ea\u4e9b\u984c",
+      shiny::tags$p(class = "kit-hint",
+                    # 原文：每一格是那個波次有作答的列數；0 表示那一波沒有施測這一題。
+                    "\u6bcf\u4e00\u683c\u662f\u90a3\u500b\u6ce2\u6b21\u6709\u4f5c\u7b54\u7684\u5217\u6578\uff1b0 \u8868\u793a\u90a3\u4e00\u6ce2\u6c92\u6709\u65bd\u6e2c\u9019\u4e00\u984c\u3002",
+                    # 原文：共同題（每一波都有的題）把各波次接在同一把尺上，最好至少 3 題。
+                    "\u5171\u540c\u984c\uff08\u6bcf\u4e00\u6ce2\u90fd\u6709\u7684\u984c\uff09\u628a\u5404\u6ce2\u6b21\u63a5\u5728\u540c\u4e00\u628a\u5c3a\u4e0a\uff0c\u6700\u597d\u81f3\u5c11 3 \u984c\u3002",
+                    # 原文：波次照左邊「波次的順序」排。
+                    "\u6ce2\u6b21\u7167\u5de6\u908a\u300c\u6ce2\u6b21\u7684\u9806\u5e8f\u300d\u6392\u3002"),
+      shiny::tags$div(class = "kit-table-scroll", shiny::tableOutput(ns("design"))),
+      open = TRUE
+    )
+  )
+}
+
+# 結果：六段，每一段先說怎麼看
+simple_results_ui <- function(ns, res) {
+  st <- res$stability
+  section <- \(title, how, ...) shiny::tagList(
+    shiny::h4(title),
+    # 原文：怎麼看：
+    shiny::tags$p(class = "kit-hint", shiny::tags$strong("\u600e\u9ebc\u770b\uff1a"), how),
+    ...
+  )
+  scroll <- \(id) shiny::tags$div(class = "kit-table-scroll", shiny::tableOutput(ns(id)))
+  shiny::tagList(
+    # 原文：名詞小辭典（看不懂的字先查這裡）
+    kitDesign::kit_detail("\u540d\u8a5e\u5c0f\u8fad\u5178\uff08\u770b\u4e0d\u61c2\u7684\u5b57\u5148\u67e5\u9019\u88e1\uff09", shiny::uiOutput(ns("glossary"))),
+    section(
+      # 原文：1 題目參數
+      "1 \u984c\u76ee\u53c3\u6578",
+      # 原文：每一題每一個步驟（從 k−1 分到 k 分）一列。difficulty 越大越難，單位是 logit；
+      paste0("\u6bcf\u4e00\u984c\u6bcf\u4e00\u500b\u6b65\u9a5f\uff08\u5f9e k\u22121 \u5206\u5230 k \u5206\uff09\u4e00\u5217\u3002difficulty \u8d8a\u5927\u8d8a\u96e3\uff0c\u55ae\u4f4d\u662f logit\uff1b",
+             # 原文：threshold 是能力值到這裡時，一半的人可以得到這個分數以上。
+             "threshold \u662f\u80fd\u529b\u503c\u5230\u9019\u88e1\u6642\uff0c\u4e00\u534a\u7684\u4eba\u53ef\u4ee5\u5f97\u5230\u9019\u500b\u5206\u6578\u4ee5\u4e0a\u3002",
+             # 原文：每一題的參數只有一組，各波次共用。
+             "\u6bcf\u4e00\u984c\u7684\u53c3\u6578\u53ea\u6709\u4e00\u7d44\uff0c\u5404\u6ce2\u6b21\u5171\u7528\u3002"),
+      scroll("coef"), shiny::tags$div(class = "kit-downloads", ui_download(ns("dl_items")))
+    ),
+    section(
+      # 原文：2 題目適配
+      "2 \u984c\u76ee\u9069\u914d",
+      # 原文：infit、outfit 是題目和模型合不合（期望值 1）。0.6–1.4 之間算適配
+      paste0("infit\u3001outfit \u662f\u984c\u76ee\u548c\u6a21\u578b\u5408\u4e0d\u5408\uff08\u671f\u671b\u503c 1\uff09\u30020.6\u20131.4 \u4e4b\u9593\u7b97\u9069\u914d",
+             # 原文：（Wright & Linacre, 1994）；flag 不是 ok 的題，看看題意是否不清楚或和其他題測的不一樣。
+             "\uff08Wright & Linacre, 1994\uff09\uff1bflag \u4e0d\u662f ok \u7684\u984c\uff0c\u770b\u770b\u984c\u610f\u662f\u5426\u4e0d\u6e05\u695a\u6216\u548c\u5176\u4ed6\u984c\u6e2c\u7684\u4e0d\u4e00\u6a23\u3002",
+             # 原文：n 是用來算適配的列數（滿分和零分的列不算）；pvalue 是平均得分 ÷ 滿分；
+             "n \u662f\u7528\u4f86\u7b97\u9069\u914d\u7684\u5217\u6578\uff08\u6eff\u5206\u548c\u96f6\u5206\u7684\u5217\u4e0d\u7b97\uff09\uff1bpvalue \u662f\u5e73\u5747\u5f97\u5206 \u00f7 \u6eff\u5206\uff1b",
+             # 原文：rir 是這題和其他題總分的相關，太低（例如 < .2）也值得看一下。
+             "rir \u662f\u9019\u984c\u548c\u5176\u4ed6\u984c\u7e3d\u5206\u7684\u76f8\u95dc\uff0c\u592a\u4f4e\uff08\u4f8b\u5982 < .2\uff09\u4e5f\u503c\u5f97\u770b\u4e00\u4e0b\u3002"),
+      scroll("fit"), shiny::tags$div(class = "kit-downloads", ui_download(ns("dl_fit")))
+    ),
+    section(
+      # 原文：3 共同題跨波穩定性
+      "3 \u5171\u540c\u984c\u8de8\u6ce2\u7a69\u5b9a\u6027",
+      kitsui_simple_stability_text(st),
+      if (!is.null(st)) shiny::tagList(
+        plotly::plotlyOutput(ns("stability_plot"), height = "280px"),
+        scroll("stability"),
+        simple_split_ui(ns, res),
+        # 原文：每一對波次、每個步驟的差異
+        kitDesign::kit_detail("\u6bcf\u4e00\u5c0d\u6ce2\u6b21\u3001\u6bcf\u500b\u6b65\u9a5f\u7684\u5dee\u7570", scroll("stability_steps")),
+        shiny::tags$div(class = "kit-downloads", ui_download(ns("dl_stability")))
+      )
+    ),
+    section(
+      # 原文：4 每個人的能力值
+      "4 \u6bcf\u500b\u4eba\u7684\u80fd\u529b\u503c",
+      # 原文：每個人一列：ability_t1、ability_t2… 是每一波的能力值（WLE，Warm, 1989），
+      paste0("\u6bcf\u500b\u4eba\u4e00\u5217\uff1aability_t1\u3001ability_t2\u2026 \u662f\u6bcf\u4e00\u6ce2\u7684\u80fd\u529b\u503c\uff08WLE\uff0cWarm, 1989\uff09\uff0c",
+             # 原文：單位是 logit，t1、t2… 照波次的順序（對照見下面第一張表的 time 與 wave）；
+             "\u55ae\u4f4d\u662f logit\uff0ct1\u3001t2\u2026 \u7167\u6ce2\u6b21\u7684\u9806\u5e8f\uff08\u5c0d\u7167\u898b\u4e0b\u9762\u7b2c\u4e00\u5f35\u8868\u7684 time \u8207 wave\uff09\uff1b",
+             # 原文：ability_se_t1… 是標準誤，題目少時比較大，滿分或零分的人特別大。
+             "ability_se_t1\u2026 \u662f\u6a19\u6e96\u8aa4\uff0c\u984c\u76ee\u5c11\u6642\u6bd4\u8f03\u5927\uff0c\u6eff\u5206\u6216\u96f6\u5206\u7684\u4eba\u7279\u5225\u5927\u3002",
+             # 原文：某一波沒來的人那一欄是空白。各波次做的題不一樣也在同一把尺上，
+             "\u67d0\u4e00\u6ce2\u6c92\u4f86\u7684\u4eba\u90a3\u4e00\u6b04\u662f\u7a7a\u767d\u3002\u5404\u6ce2\u6b21\u505a\u7684\u984c\u4e0d\u4e00\u6a23\u4e5f\u5728\u540c\u4e00\u628a\u5c3a\u4e0a\uff0c",
+             # 原文：這張表可以直接拿去跑 SEM（例如 lavaan、Mplus）。下面先列各波次的平均，再列前 10 人；
+             "\u9019\u5f35\u8868\u53ef\u4ee5\u76f4\u63a5\u62ff\u53bb\u8dd1 SEM\uff08\u4f8b\u5982 lavaan\u3001Mplus\uff09\u3002\u4e0b\u9762\u5148\u5217\u5404\u6ce2\u6b21\u7684\u5e73\u5747\uff0c\u518d\u5217\u524d 10 \u4eba\uff1b",
+             # 原文：全部請下載。也可以下載一列一人一波的版本（給多層次模型用）。
+             "\u5168\u90e8\u8acb\u4e0b\u8f09\u3002\u4e5f\u53ef\u4ee5\u4e0b\u8f09\u4e00\u5217\u4e00\u4eba\u4e00\u6ce2\u7684\u7248\u672c\uff08\u7d66\u591a\u5c64\u6b21\u6a21\u578b\u7528\uff09\u3002"),
+      simple_exclude_ui(ns, res),
+      scroll("waves"), scroll("scores"),
+      shiny::tags$div(class = "kit-downloads", ui_download(ns("dl_scores")),
+                      ui_download(ns("dl_scores_long")))
+    ),
+    section(
+      # 原文：5 分數對照表
+      "5 \u5206\u6578\u5c0d\u7167\u8868",
+      # 原文：每一種作答組合（做了哪些題）的原始分數 → 能力值。raw_original 是用你資料裡的分數
+      paste0("\u6bcf\u4e00\u7a2e\u4f5c\u7b54\u7d44\u5408\uff08\u505a\u4e86\u54ea\u4e9b\u984c\uff09\u7684\u539f\u59cb\u5206\u6578 \u2192 \u80fd\u529b\u503c\u3002raw_original \u662f\u7528\u4f60\u8cc7\u6599\u88e1\u7684\u5206\u6578",
+             # 原文：加起來的原始總分；手算總分的人可以直接查表得到能力值。
+             "\u52a0\u8d77\u4f86\u7684\u539f\u59cb\u7e3d\u5206\uff1b\u624b\u7b97\u7e3d\u5206\u7684\u4eba\u53ef\u4ee5\u76f4\u63a5\u67e5\u8868\u5f97\u5230\u80fd\u529b\u503c\u3002"),
+      scroll("patterns"), scroll("table"),
+      shiny::tags$div(class = "kit-downloads", ui_download(ns("dl_table")))
+    ),
+    section(
+      # 原文：6 接下來：成長模型
+      "6 \u63a5\u4e0b\u4f86\uff1a\u6210\u9577\u6a21\u578b",
+      # 原文：只有一次施測，不適用成長模型。
+      if (length(res$prep$waves) < 2) "\u53ea\u6709\u4e00\u6b21\u65bd\u6e2c\uff0c\u4e0d\u9069\u7528\u6210\u9577\u6a21\u578b\u3002" else paste0(
+        # 原文：下載「每人一列的能力值」（scores.csv），直接用 lavaan 的潛在成長模型（growth()）分析。
+        "\u4e0b\u8f09\u300c\u6bcf\u4eba\u4e00\u5217\u7684\u80fd\u529b\u503c\u300d\uff08scores.csv\uff09\uff0c\u76f4\u63a5\u7528 lavaan \u7684\u6f5b\u5728\u6210\u9577\u6a21\u578b\uff08growth()\uff09\u5206\u6790\u3002",
+        # 原文：時間的係數是 0、1、2…：截距 i 是第一波的平均能力值，斜率 s 是每一波的平均成長。
+        "\u6642\u9593\u7684\u4fc2\u6578\u662f 0\u30011\u30012\u2026\uff1a\u622a\u8ddd i \u662f\u7b2c\u4e00\u6ce2\u7684\u5e73\u5747\u80fd\u529b\u503c\uff0c\u659c\u7387 s \u662f\u6bcf\u4e00\u6ce2\u7684\u5e73\u5747\u6210\u9577\u3002",
+        # 原文：某一波沒來的人照樣放進來（missing = \"fiml\"）。能力值的單位是 logit：
+        "\u67d0\u4e00\u6ce2\u6c92\u4f86\u7684\u4eba\u7167\u6a23\u653e\u9032\u4f86\uff08missing = \"fiml\"\uff09\u3002\u80fd\u529b\u503c\u7684\u55ae\u4f4d\u662f logit\uff1a",
+        # 原文：例如每一波平均成長 0.5 logit、各波的標準差約 1.2，就是每一波成長約 0.4 個標準差。
+        "\u4f8b\u5982\u6bcf\u4e00\u6ce2\u5e73\u5747\u6210\u9577 0.5 logit\u3001\u5404\u6ce2\u7684\u6a19\u6e96\u5dee\u7d04 1.2\uff0c\u5c31\u662f\u6bcf\u4e00\u6ce2\u6210\u9577\u7d04 0.4 \u500b\u6a19\u6e96\u5dee\u3002",
+        # 原文：題目少時能力值有誤差（ability_se），報告裡可以說明；
+        "\u984c\u76ee\u5c11\u6642\u80fd\u529b\u503c\u6709\u8aa4\u5dee\uff08ability_se\uff09\uff0c\u5831\u544a\u88e1\u53ef\u4ee5\u8aaa\u660e\uff1b",
+        # 原文：更嚴謹的做法（例如把測量模型和成長模型一起估）請和老師討論。
+        "\u66f4\u56b4\u8b39\u7684\u505a\u6cd5\uff08\u4f8b\u5982\u628a\u6e2c\u91cf\u6a21\u578b\u548c\u6210\u9577\u6a21\u578b\u4e00\u8d77\u4f30\uff09\u8acb\u548c\u8001\u5e2b\u8a0e\u8ad6\u3002"
+      ),
+      if (length(res$prep$waves) >= 2) {
+        shiny::tags$pre(shiny::tags$code(kitsui_simple_growth_code(length(res$prep$waves))))
+      }
+    ),
+    # 原文：下載與引用
+    shiny::h4("\u4e0b\u8f09\u8207\u5f15\u7528"),
+    shiny::tags$div(class = "kit-downloads", ui_download(ns("dl_all"))),
+    shiny::tags$small(class = "kit-hint d-block",
+                      # 原文：zip 裡有每一張結果表（CSV）、方法描述與文獻（method.txt）、
+                      "zip \u88e1\u6709\u6bcf\u4e00\u5f35\u7d50\u679c\u8868\uff08CSV\uff09\u3001\u65b9\u6cd5\u63cf\u8ff0\u8207\u6587\u737b\uff08method.txt\uff09\u3001",
+                      # 原文：重現結果的 R 程式（code.R）、成長模型的例子（growth.R），
+                      "\u91cd\u73fe\u7d50\u679c\u7684 R \u7a0b\u5f0f\uff08code.R\uff09\u3001\u6210\u9577\u6a21\u578b\u7684\u4f8b\u5b50\uff08growth.R\uff09\uff0c",
+                      # 原文：以及說明每個檔案的 README.txt；用示範資料時也附上 emo_demo.csv。
+                      "\u4ee5\u53ca\u8aaa\u660e\u6bcf\u500b\u6a94\u6848\u7684 README.txt\uff1b\u7528\u793a\u7bc4\u8cc7\u6599\u6642\u4e5f\u9644\u4e0a emo_demo.csv\u3002"),
+    kitDesign::kit_details_row(
+      # 原文：判斷依據與文獻
+      kitDesign::kit_detail("\u5224\u65b7\u4f9d\u64da\u8207\u6587\u737b", shiny::uiOutput(ns("basis")), open = TRUE),
+      # 原文：方法描述（可以貼進論文）
+      kitDesign::kit_detail("\u65b9\u6cd5\u63cf\u8ff0\uff08\u53ef\u4ee5\u8cbc\u9032\u8ad6\u6587\uff09", shiny::uiOutput(ns("method"))),
+      kitDesign::kit_code_panel(ns("code"))
+    )
+  )
+}
+
+# 標「注意」的題怎麼處理：分開估計（建議）、計分時排除、保留
+simple_split_ui <- function(ns, res) {
+  st <- res$stability
+  done <- res$prep$split
+  if (length(st$flagged) == 0 && length(done) == 0) return(NULL)
+  if (length(st$flagged) == 0) {
+    # 原文：已經分開估計：
+    return(kitDesign::kit_callout(shiny::tags$strong("\u5df2\u7d93\u5206\u958b\u4f30\u8a08\uff1a"),
+                                  paste(kitsui_simple_split_text(res$prep), collapse = " "),
+                                  # 原文：分開估計後，沒有一題標「注意」。
+                                  "\u5206\u958b\u4f30\u8a08\u5f8c\uff0c\u6c92\u6709\u4e00\u984c\u6a19\u300c\u6ce8\u610f\u300d\u3002"))
+  }
+  items <- st$flagged
+  suggest <- purrr::map(stats::setNames(items, items), \(it) kitsui_simple_split_suggest(st, it))
+  ok <- purrr::imap_lgl(suggest, \(w, it) kitsui_simple_split_ok(res$prep, it, w))
+  blocked <- items[!ok]
+  kitDesign::kit_callout(
+    # 原文：怎麼處理標「注意」的題
+    shiny::tags$strong("\u600e\u9ebc\u8655\u7406\u6a19\u300c\u6ce8\u610f\u300d\u7684\u984c"),
+    shiny::tags$ol(
+      # 原文：分開估計（建議）：
+      shiny::tags$li(shiny::tags$strong("\u5206\u958b\u4f30\u8a08\uff08\u5efa\u8b70\uff09\uff1a"),
+                     # 原文：把這題在變了的波次當成另一題。它不再用來把那些波次接在一起，
+                     "\u628a\u9019\u984c\u5728\u8b8a\u4e86\u7684\u6ce2\u6b21\u7576\u6210\u53e6\u4e00\u984c\u3002\u5b83\u4e0d\u518d\u7528\u4f86\u628a\u90a3\u4e9b\u6ce2\u6b21\u63a5\u5728\u4e00\u8d77\uff0c",
+                     # 原文：但孩子在這題的作答仍然算進能力值。代價是共同題變少。
+                     "\u4f46\u5b69\u5b50\u5728\u9019\u984c\u7684\u4f5c\u7b54\u4ecd\u7136\u7b97\u9032\u80fd\u529b\u503c\u3002\u4ee3\u50f9\u662f\u5171\u540c\u984c\u8b8a\u5c11\u3002",
+                     # 原文：依據：把不穩定的共同題移出共同題組（Kolen & Brennan, 2014）。
+                     "\u4f9d\u64da\uff1a\u628a\u4e0d\u7a69\u5b9a\u7684\u5171\u540c\u984c\u79fb\u51fa\u5171\u540c\u984c\u7d44\uff08Kolen & Brennan, 2014\uff09\u3002"),
+      # 原文：計分時排除：
+      shiny::tags$li(shiny::tags$strong("\u8a08\u5206\u6642\u6392\u9664\uff1a"),
+                     # 原文：在「4 每個人的能力值」選「排除某些題」。這題仍然用來接尺，
+                     "\u5728\u300c4 \u6bcf\u500b\u4eba\u7684\u80fd\u529b\u503c\u300d\u9078\u300c\u6392\u9664\u67d0\u4e9b\u984c\u300d\u3002\u9019\u984c\u4ecd\u7136\u7528\u4f86\u63a5\u5c3a\uff0c",
+                     # 原文：只是不算進個人分數，所以不能修正接尺的偏差；適合題目本身有問題、不想用來計分時。
+                     "\u53ea\u662f\u4e0d\u7b97\u9032\u500b\u4eba\u5206\u6578\uff0c\u6240\u4ee5\u4e0d\u80fd\u4fee\u6b63\u63a5\u5c3a\u7684\u504f\u5dee\uff1b\u9069\u5408\u984c\u76ee\u672c\u8eab\u6709\u554f\u984c\u3001\u4e0d\u60f3\u7528\u4f86\u8a08\u5206\u6642\u3002"),
+      # 原文：保留： | 不改，在報告說明這題跨波不穩定。
+      shiny::tags$li(shiny::tags$strong("\u4fdd\u7559\uff1a"), "\u4e0d\u6539\uff0c\u5728\u5831\u544a\u8aaa\u660e\u9019\u984c\u8de8\u6ce2\u4e0d\u7a69\u5b9a\u3002")
+    ),
+    if (length(blocked) > 0) shiny::tags$p(shiny::tags$strong(sprintf(paste0(
+      # 原文：%s 不建議分開估計：分開之後（或找不到建議的波次）各波次就接不起來。
+      "%s \u4e0d\u5efa\u8b70\u5206\u958b\u4f30\u8a08\uff1a\u5206\u958b\u4e4b\u5f8c\uff08\u6216\u627e\u4e0d\u5230\u5efa\u8b70\u7684\u6ce2\u6b21\uff09\u5404\u6ce2\u6b21\u5c31\u63a5\u4e0d\u8d77\u4f86\u3002",
+      # 原文：建議選「保留」，並在報告說明這題跨波不穩定。
+      "\u5efa\u8b70\u9078\u300c\u4fdd\u7559\u300d\uff0c\u4e26\u5728\u5831\u544a\u8aaa\u660e\u9019\u984c\u8de8\u6ce2\u4e0d\u7a69\u5b9a\u3002"
+    # 原文：、
+    ), paste(blocked, collapse = "\u3001")))),
+    # 原文：要分開估計的題
+    shiny::checkboxGroupInput(ns("split_items"), "\u8981\u5206\u958b\u4f30\u8a08\u7684\u984c", items, items[ok], inline = TRUE),
+    purrr::map(items, \(it) shiny::selectizeInput(
+      # 原文：%s：哪些波次當成另一題
+      ns(paste0("split_", it)), sprintf("%s\uff1a\u54ea\u4e9b\u6ce2\u6b21\u7576\u6210\u53e6\u4e00\u984c", it), st$waves,
+      suggest[[it]], multiple = TRUE
+    )),
+    shiny::tags$small(class = "kit-hint d-block",
+                      # 原文：已經先選了建議的波次：每一對標「注意」的波次都有的那一波。
+                      "\u5df2\u7d93\u5148\u9078\u4e86\u5efa\u8b70\u7684\u6ce2\u6b21\uff1a\u6bcf\u4e00\u5c0d\u6a19\u300c\u6ce8\u610f\u300d\u7684\u6ce2\u6b21\u90fd\u6709\u7684\u90a3\u4e00\u6ce2\u3002",
+                      # 原文：一次先處理差異最大的那一題，再看其他題是否就通過。
+                      "\u4e00\u6b21\u5148\u8655\u7406\u5dee\u7570\u6700\u5927\u7684\u90a3\u4e00\u984c\uff0c\u518d\u770b\u5176\u4ed6\u984c\u662f\u5426\u5c31\u901a\u904e\u3002"),
+    # 原文：分開估計，重新計算
+    kitDesign::kit_button(ns("split_run"), "\u5206\u958b\u4f30\u8a08\uff0c\u91cd\u65b0\u8a08\u7b97", "primary"),
+    warn = TRUE
+  )
+}
+
+# 計算能力值時用哪些題：全部（預設），或排除某些題
+simple_exclude_ui <- function(ns, res) {
+  shiny::tags$div(
+    class = "kit-callout",
+    # 原文：計算能力值時用哪些題
+    shiny::radioButtons(ns("score_mode"), "\u8a08\u7b97\u80fd\u529b\u503c\u6642\u7528\u54ea\u4e9b\u984c",
+                        # 原文：全部的題都算 | 排除某些題
+                        c("\u5168\u90e8\u7684\u984c\u90fd\u7b97" = "all", "\u6392\u9664\u67d0\u4e9b\u984c" = "exclude"), "all", inline = TRUE),
+    shiny::conditionalPanel(
+      "input.score_mode == 'exclude'", ns = ns,
+      # 原文：計分時不用這些題
+      shiny::checkboxGroupInput(ns("exclude"), "\u8a08\u5206\u6642\u4e0d\u7528\u9019\u4e9b\u984c", res$prep$items,
+                                inline = TRUE),
+      shiny::tags$small(
+        class = "kit-hint d-block",
+        # 原文：題目參數不會重新估計，這些題仍然用來把各波次接在一起，分數仍然在同一把尺上；
+        "\u984c\u76ee\u53c3\u6578\u4e0d\u6703\u91cd\u65b0\u4f30\u8a08\uff0c\u9019\u4e9b\u984c\u4ecd\u7136\u7528\u4f86\u628a\u5404\u6ce2\u6b21\u63a5\u5728\u4e00\u8d77\uff0c\u5206\u6578\u4ecd\u7136\u5728\u540c\u4e00\u628a\u5c3a\u4e0a\uff1b",
+        # 原文：只是不算進個人分數。跨波不穩定的共同題，建議用「3」的「分開估計」。
+        "\u53ea\u662f\u4e0d\u7b97\u9032\u500b\u4eba\u5206\u6578\u3002\u8de8\u6ce2\u4e0d\u7a69\u5b9a\u7684\u5171\u540c\u984c\uff0c\u5efa\u8b70\u7528\u300c3\u300d\u7684\u300c\u5206\u958b\u4f30\u8a08\u300d\u3002",
+        # 原文：排除分開估計過的題（例如 emo3）時，它分出來的題（emo3_G4）也一起排除。
+        "\u6392\u9664\u5206\u958b\u4f30\u8a08\u904e\u7684\u984c\uff08\u4f8b\u5982 emo3\uff09\u6642\uff0c\u5b83\u5206\u51fa\u4f86\u7684\u984c\uff08emo3_G4\uff09\u4e5f\u4e00\u8d77\u6392\u9664\u3002",
+        # 原文：下面的能力值、分數對照表、下載與方法描述都會跟著換。
+        "\u4e0b\u9762\u7684\u80fd\u529b\u503c\u3001\u5206\u6578\u5c0d\u7167\u8868\u3001\u4e0b\u8f09\u8207\u65b9\u6cd5\u63cf\u8ff0\u90fd\u6703\u8ddf\u8457\u63db\u3002"
+      )
+    )
+  )
+}
+
+# 畫面與下載用的表（欄名照 kitsUI 的畫面用名稱：difficulty、threshold、ability）
+simple_tables <- function(res) {
+  st <- res$stability
+  list(
+    items = kitsui_display_names(res$coef),
+    fit = res$fit,
+    stability = if (!is.null(st)) dplyr::rename(st$items, max_abs_diff_logit = "max_abs_diff"),
+    stability_steps = if (!is.null(st)) {
+      st$steps |>
+        # 原文：注意
+        dplyr::mutate(flag = dplyr::if_else(.data$flag, "\u6ce8\u610f", "")) |>
+        dplyr::rename(wave_1 = "group_1", wave_2 = "group_2")
+    },
+    waves = dplyr::rename(res$waves, ability_mean = "mean", ability_sd = "sd"),
+    scores = kitsui_simple_wide(res$scores, res$prep$has_wave),
+    scores_long = kitsui_display_names(res$scores),
+    patterns = res$patterns,
+    table = kitsui_display_names(res$table)
+  )
+}
+
+# 每一題最大的差異，和 0.43 logit 的線（圖上的字用英文）
+simple_stability_plot <- function(st) {
+  shiny::req(st)
+  # 原文：通過
+  d <- st$items |> dplyr::mutate(status = dplyr::if_else(.data$status == "\u901a\u904e", "ok", "check"))
+  cols <- kitDesign::kit_chart_colors()
+  plotly::plot_ly(d, x = ~max_abs_diff, y = ~item_id, color = ~status, type = "bar",
+                  orientation = "h", colors = c(ok = cols[[1]], check = cols[[2]])) |>
+    plotly::layout(
+      xaxis = list(title = "largest |difference| between two waves (logit)"),
+      yaxis = list(title = "", autorange = "reversed"),
+      shapes = list(list(type = "line", x0 = KITSUI_SIMPLE_DIF_SIZE, x1 = KITSUI_SIMPLE_DIF_SIZE,
+                         y0 = 0, y1 = 1, yref = "paper", line = list(dash = "dash"))),
+      annotations = list(list(x = KITSUI_SIMPLE_DIF_SIZE, y = 1, yref = "paper",
+                              text = "0.43 (ETS A)", showarrow = FALSE, yanchor = "bottom"))
+    ) |>
+    kitDesign::kit_plotly_style()
+}
+
+# 判斷依據：每一步的做法與文獻
+simple_basis_ui <- function() {
+  basis <- kitsui_simple_basis()
+  shiny::tagList(
+    shiny::tags$dl(purrr::pmap(basis, \(step, rule, refs) shiny::tagList(
+      shiny::tags$dt(step), shiny::tags$dd(rule)
+    ))),
+    # 原文：文獻
+    shiny::tags$p(shiny::tags$strong("\u6587\u737b")),
+    shiny::tags$ul(purrr::map(unname(sort(KITSUI_SIMPLE_REFS)), shiny::tags$li))
+  )
+}
+
+simple_glossary_ui <- function() {
+  g <- kitsui_simple_glossary()
+  shiny::tags$dl(purrr::pmap(g, \(term, meaning) shiny::tagList(
+    shiny::tags$dt(term), shiny::tags$dd(meaning)
+  )))
+}
+
+simple_method_ui <- function(m) {
+  shiny::tagList(
+    # 原文：中文
+    shiny::tags$p(shiny::tags$strong("\u4e2d\u6587")), shiny::tags$p(m$zh),
+    shiny::tags$p(shiny::tags$strong("English")), shiny::tags$p(m$en),
+    # 原文：文獻
+    shiny::tags$p(shiny::tags$strong("\u6587\u737b")), shiny::tags$ul(purrr::map(m$refs, shiny::tags$li))
+  )
+}
+
+# zip 裡的檔案與說明
+SIMPLE_ZIP_FILES <- c(
+  # 原文：題目參數：每一題每一個步驟的 difficulty、threshold（logit）
+  items.csv = "\u984c\u76ee\u53c3\u6578\uff1a\u6bcf\u4e00\u984c\u6bcf\u4e00\u500b\u6b65\u9a5f\u7684 difficulty\u3001threshold\uff08logit\uff09",
+  # 原文：題目適配：infit、outfit、flag
+  fit.csv = "\u984c\u76ee\u9069\u914d\uff1ainfit\u3001outfit\u3001flag",
+  # 原文：共同題跨波穩定性：每題一列（通過或注意）
+  stability.csv = "\u5171\u540c\u984c\u8de8\u6ce2\u7a69\u5b9a\u6027\uff1a\u6bcf\u984c\u4e00\u5217\uff08\u901a\u904e\u6216\u6ce8\u610f\uff09",
+  # 原文：共同題跨波穩定性：每一對波次、每個步驟的差異
+  stability_steps.csv = "\u5171\u540c\u984c\u8de8\u6ce2\u7a69\u5b9a\u6027\uff1a\u6bcf\u4e00\u5c0d\u6ce2\u6b21\u3001\u6bcf\u500b\u6b65\u9a5f\u7684\u5dee\u7570",
+  # 原文：各波次能力值的人數、平均、標準差
+  waves.csv = "\u5404\u6ce2\u6b21\u80fd\u529b\u503c\u7684\u4eba\u6578\u3001\u5e73\u5747\u3001\u6a19\u6e96\u5dee",
+  # 原文：每人一列的能力值（id、ability_t1…、ability_se_t1…）：跑 SEM、成長模型用這個
+  scores.csv = "\u6bcf\u4eba\u4e00\u5217\u7684\u80fd\u529b\u503c\uff08id\u3001ability_t1\u2026\u3001ability_se_t1\u2026\uff09\uff1a\u8dd1 SEM\u3001\u6210\u9577\u6a21\u578b\u7528\u9019\u500b",
+  # 原文：一列一人一波的能力值（id、wave、time、ability、ability_se）：給多層次模型用
+  scores_long.csv = "\u4e00\u5217\u4e00\u4eba\u4e00\u6ce2\u7684\u80fd\u529b\u503c\uff08id\u3001wave\u3001time\u3001ability\u3001ability_se\uff09\uff1a\u7d66\u591a\u5c64\u6b21\u6a21\u578b\u7528",
+  # 原文：作答組合：每一種包含哪些題、哪些波次、幾列
+  patterns.csv = "\u4f5c\u7b54\u7d44\u5408\uff1a\u6bcf\u4e00\u7a2e\u5305\u542b\u54ea\u4e9b\u984c\u3001\u54ea\u4e9b\u6ce2\u6b21\u3001\u5e7e\u5217",
+  # 原文：分數對照表：每一種作答組合的原始分數 -> 能力值
+  table.csv = "\u5206\u6578\u5c0d\u7167\u8868\uff1a\u6bcf\u4e00\u7a2e\u4f5c\u7b54\u7d44\u5408\u7684\u539f\u59cb\u5206\u6578 -> \u80fd\u529b\u503c",
+  # 原文：方法描述（中文、英文）、判斷依據與文獻
+  method.txt = "\u65b9\u6cd5\u63cf\u8ff0\uff08\u4e2d\u6587\u3001\u82f1\u6587\uff09\u3001\u5224\u65b7\u4f9d\u64da\u8207\u6587\u737b",
+  # 原文：重現這些結果的 R 程式
+  code.R = "\u91cd\u73fe\u9019\u4e9b\u7d50\u679c\u7684 R \u7a0b\u5f0f",
+  # 原文：成長模型的例子（lavaan 的潛在成長模型）
+  growth.R = "\u6210\u9577\u6a21\u578b\u7684\u4f8b\u5b50\uff08lavaan \u7684\u6f5b\u5728\u6210\u9577\u6a21\u578b\uff09",
+  # 原文：示範資料（用示範資料時才有）
+  emo_demo.csv = "\u793a\u7bc4\u8cc7\u6599\uff08\u7528\u793a\u7bc4\u8cc7\u6599\u6642\u624d\u6709\uff09",
+  # 原文：這個說明
+  README.txt = "\u9019\u500b\u8aaa\u660e"
+)
+
+# 全部結果寫成一個 zip
+simple_write_zip <- function(r, res, tables, demo, file) {
+  dir <- tempfile("simple_")
+  dir.create(dir)
+  on.exit(unlink(dir, recursive = TRUE))
+  keys <- c("items", "fit", "stability", "stability_steps", "waves", "scores", "scores_long",
+            "patterns", "table")
+  keys <- keys[!purrr::map_lgl(tables[keys], is.null)]
+  purrr::walk(keys, \(k) readr::write_excel_csv(tables[[k]], file.path(dir, paste0(k, ".csv"))))
+  if (is.null(r$file)) readr::write_excel_csv(demo, file.path(dir, "emo_demo.csv"))
+  m <- kitsui_simple_method(res)
+  basis <- kitsui_simple_basis()
+  # 原文：# 方法描述 | # 判斷依據
+  writeLines(c("# \u65b9\u6cd5\u63cf\u8ff0", "", m$zh, "", m$en, "", "# \u5224\u65b7\u4f9d\u64da", "",
+               # 原文：： | # 文獻
+               paste0("- ", basis$step, "\uff1a", basis$rule), "", "# \u6587\u737b", "",
+               unname(sort(KITSUI_SIMPLE_REFS))),
+             file.path(dir, "method.txt"), useBytes = TRUE)
+  writeLines(kitsui_simple_code(res, r$file, r$id, r$wave, r$encoding), file.path(dir, "code.R"),
+             useBytes = TRUE)
+  writeLines(kitsui_simple_growth_code(length(res$prep$waves)), file.path(dir, "growth.R"),
+             useBytes = TRUE)
+  files <- c(list.files(dir), "README.txt")
+  # 原文：kitsUI 簡易模式的結果 | ：
+  writeLines(c("kitsUI \u7c21\u6613\u6a21\u5f0f\u7684\u7d50\u679c", "", paste0(files, "\uff1a", SIMPLE_ZIP_FILES[files])),
+             file.path(dir, "README.txt"), useBytes = TRUE)
+  zip::zip(file, list.files(dir), root = dir)
+}

@@ -65,8 +65,7 @@ test_that("兩個世代垂直連結三個版本的程式碼能跑，和 app 的�
   wide <- two_cohorts_linked()
   r <- wide$round
   code <- kitsui_code_vertical(wide$fixed, c("lan M03", "lan M36"))
-  expect_match(code, 'plot(v_external, type = "median", age_ticks = sort(unique(v_external$wave_m)))',
-               fixed = TRUE)
+  expect_match(code, 'plot(v_external, type = "median", age_ticks = ticks)', fixed = TRUE)
   expect_match(code, "kits_convert\\(scores_M36, link_lan_M36, link_D\\)")
   # 程式需要的東西：兩個世代還沒換算的分數、③ 重建的連結
   env <- new.env(parent = globalenv())
@@ -141,7 +140,7 @@ test_that("借用另一世代題庫的一回合的程式碼能跑，結果和 ap
   code <- kitsui_code_round("motor M36", "2", bc$fixed, "fixed_1.zip", waves = 60,
                             plan = r2$plan[r2$plan$scale == "motor M36", ])
   expect_match(code, "借用另一世代題庫時人的 cohort 欄不變")
-  expect_match(code, 'keys <- "motor M03 60"')
+  expect_match(code, 'keys <- tibble\\(\n  domain = "motor",\n  cohort = "M03",\n  wave_m = 60\n\\)')
   env <- run_code(code, dir)
   expect_equal(coef(env$item), coef(r2$items[["motor M36"]]), ignore_attr = TRUE)
   score <- kitsui_code_score(r2$fixed, "motor M36", kitsui_round_cohorts(r2, "motor M36"))
@@ -154,8 +153,8 @@ test_that("程式照勾到的世代 × 波次選資料（只勾 M03 36 時不帶
   sel <- kitsui_data_select(data, c("M03 3", "M03 36"))
   expect_setequal(unique(sel$df$cohort), "M03")
   code <- kitsui_code_data("lan M03", picks = sel$picks)
-  expect_match(code, 'picks <- tibble\\(cohort = c\\("M03", "M03"\\)')
-  expect_match(code, "semi_join\\(responses, picks")
+  expect_match(code, 'picks <- tibble\\(\n  cohort = c\\("M03", "M03"\\)')
+  expect_match(code, "semi_join\\(picks, by")
   expect_false(grepl("filter\\(wave_m", code))
   env <- run_code(code, withr::local_tempdir())
   expect_equal(nrow(env$responses), nrow(sel$df))
@@ -182,7 +181,7 @@ test_that("題目表的程式帶通過步驟（step = steps）能跑，和 app �
   step <- kitsui_item_step_arg(item, steps, lk$fixed$versions)
   score <- kitsui_code_score(lk$fixed, "lan M36", step = step)
   expect_match(score, "steps <- c\\(\n  lanb08 = 2, lanb09 = 3, lanc01 = 2\n\\)")
-  expect_match(score, "kits_convert\\(item, link_lan_M36, link_D\\), step = steps\\)")
+  expect_match(score, "kits_convert\\(link_lan_M36, link_D\\) \\|>\n  kits_item_table\\(step = steps\\)")
   code <- c(
     kitsui_code_round("lan M36", "r8", lan_chain()[["48"]]$fixed, waves = c(36, 48)),
     kitsui_code_link(lk$fixed, "lan M36", "fixed_r8.zip"),
@@ -224,4 +223,22 @@ test_that("固定校準的程式照紀錄固定或拿掉分數類別有問題的
   expect_equal(coef(env$item), coef(r2$items[["sim M03"]]), ignore_attr = TRUE)
   dr <- r2$drift[["sim M03"]]$items
   expect_equal(env$moved, dr$item_id[dr$drift %in% TRUE])
+})
+
+test_that("產生的程式每行不超過 70 欄（app 不用自動斷行）", {
+  lk <- linked()
+  wide <- two_cohorts_linked()
+  steps <- c(lanb08 = 2L, lanb09 = 3L)
+  code <- c(
+    kitsui_code_data("lan M03", waves = c("3", "6"), steps = c(lana01 = 2L)),
+    kitsui_code_drift_plot(kitsui_code_round("lan M03", "12", lan_chain()[["6"]]$fixed,
+                                             waves = 12)),
+    kitsui_code_link(lk$fixed, "lan M36"),
+    kitsui_code_link(lk$fixed, "D"),
+    kitsui_code_score(lk$fixed, "lan M36", step = steps),
+    kitsui_code_vertical(wide$fixed, c("lan M03", "lan M36")),
+    kitsui_code_vertical_earlier(wide$fixed, c("lan M03", "lan M36"), "external", "f.zip")
+  )
+  lines <- strsplit(paste(code, collapse = "\n"), "\n")[[1]]
+  expect_true(all(nchar(lines, type = "width") <= 70), info = lines[nchar(lines, "width") > 70])
 })
