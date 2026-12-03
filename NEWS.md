@@ -1,3 +1,18 @@
+# kitsUI 0.9.3
+
+* 「2 每個人的能力值」 has a reliability table, one row per wave (`reliability.csv` in the zip):
+  Cronbach's α (Cronbach, 1951) and McDonald's ω (omega total of a one-factor model; McDonald,
+  1999) of the raw scores, on the rows that answered every item of the wave; the person separation
+  reliability of the abilities (Wright & Masters, 1982); and the separation reliability with the
+  SEs of zero and perfect scores left out of the error variance (the variance of the abilities
+  still uses everyone). Excluding items from scoring changes them too. Each has a glossary entry
+  with its formula.
+* The method paragraph follows the author's edit: 「採用」, one sentence per point on missing
+  data, no row count, no logit-unit sentence and no software sentence; the estimation paragraph
+  reports the four reliabilities with their references.
+* Wright map legend in the order of the plot: Person-waves first, then the highest step at the top
+  and Step 1 at the bottom (simple mode and ② 題目校準).
+
 # kitsUI 0.9.2
 
 * New title: 「kitsUI: Shiny User Interface for 'kits'」 (DESCRIPTION, README, GitHub, the

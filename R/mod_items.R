@@ -416,7 +416,7 @@ mod_items_server <- function(id, data, goto) {
       # 原文：畫圖中…
       p <- shiny::withProgress(message = "\u756b\u5716\u4e2d\u2026", value = 0.5, tryCatch(switch(
         type,
-        wright = plot(x$item, type = "wright", scores = scores()),
+        wright = kitsui_wright_legend(plot(x$item, type = "wright", scores = scores())),
         observed = kit_chart_categorical(
           plot(x$item, type = "observed", data = x$X, group = "wave", persons = persons(),
                scores = scores(), items = shown()),

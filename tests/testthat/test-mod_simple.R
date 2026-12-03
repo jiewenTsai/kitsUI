@@ -25,6 +25,8 @@ test_that("示範資料：選好欄位、按開始計算，結果與下載都出
       expect_match(html, s, fixed = TRUE)
     }
     expect_match(output$coef, "difficulty")
+    expect_match(output$reliability, "separation_nonextreme")
+    expect_match(output$reliability, "omega")
     expect_s3_class(output$design_plot, "json")
     expect_match(output$design_plot, "Design")
     expect_match(output$wright, "Wright map")
@@ -45,7 +47,7 @@ test_that("示範資料：選好欄位、按開始計算，結果與下載都出
     zipfile <- kit_test_dl_file(output, session, "dl_all")
     expect_setequal(zip::zip_list(zipfile)$filename,
                     c("items.csv", "fit.csv", "stability.csv", "stability_steps.csv",
-                      "waves.csv", "scores.csv", "scores_long.csv", "patterns.csv", "table.csv", "method.txt",
+                      "waves.csv", "reliability.csv", "scores.csv", "scores_long.csv", "patterns.csv", "table.csv", "method.txt",
                       "code.R", "growth.R", "emo_demo.csv", "README.txt"))
     # 計分時排除 emo3：能力值換了，題目參數不變
     before <- kit_test_dl_csv(output, session, "dl_scores")$ability_t4

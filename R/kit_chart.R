@@ -48,3 +48,15 @@ kit_chart_categorical <- function(p, skip = character()) {
   })
   p
 }
+
+# Wright map 的圖例：Person-waves 在最上面，步驟照圖上的高低排（Step 4 在上、Step 1 在下）。
+# kits 依 Step 1、Step 2… 的順序畫，plotly 的圖例預設也照這個順序（Step 1 在上），和圖相反
+kitsui_wright_legend <- function(p) {
+  p <- plotly::plotly_build(p)
+  for (i in seq_along(p$x$data)) {
+    name <- p$x$data[[i]]$name %||% ""
+    k <- suppressWarnings(as.integer(sub("^Step ", "", name)))
+    p$x$data[[i]]$legendrank <- if (is.na(k)) 1 else 1000 - k
+  }
+  p
+}

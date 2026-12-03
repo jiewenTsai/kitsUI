@@ -343,6 +343,7 @@ mod_simple_server <- function(id) {
     output$stability <- kit_table(tables()$stability)
     output$stability_steps <- kit_table(tables()$stability_steps)
     output$waves <- kit_table(tables()$waves)
+    output$reliability <- kit_table(tables()$reliability)
     output$scores <- kit_table(utils::head(tables()$scores, 10))
     output$patterns <- kit_table(tables()$patterns, digits = 0)
     output$table <- kit_table(tables()$table)
@@ -369,6 +370,8 @@ mod_simple_server <- function(id) {
     csv("dl_scores_long", "\u4e0b\u8f09\u4e00\u5217\u4e00\u4eba\u4e00\u6ce2\u7684\u80fd\u529b\u503c\uff08CSV\uff09", "scores_long")
     # 原文：下載分數對照表（CSV）
     csv("dl_table", "\u4e0b\u8f09\u5206\u6578\u5c0d\u7167\u8868\uff08CSV\uff09", "table")
+    # 原文：下載信度（CSV）
+    csv("dl_reliability", "\u4e0b\u8f09\u4fe1\u5ea6\uff08CSV\uff09", "reliability")
     output$dl_all_ui <- shiny::renderUI(download_button_ui(
       # 原文：下載全部結果（zip）
       session, "dl_all", "\u4e0b\u8f09\u5168\u90e8\u7d50\u679c\uff08zip\uff09", "simple_results", "zip",
@@ -498,6 +501,17 @@ simple_results_ui <- function(ns, res) {
              "\u9019\u5f35\u8868\u53ef\u4ee5\u76f4\u63a5\u62ff\u53bb\u8dd1 SEM\uff08\u4f8b\u5982 lavaan\u3001Mplus\uff09\u3002\u756b\u9762\u53ea\u5217\u524d 10 \u4eba\uff0c\u5168\u90e8\u8acb\u4e0b\u8f09\u3002"),
       if (multi) plotly::plotlyOutput(ns("growth"), height = "320px"),
       simple_reliability_ui(res),
+      # 原文：信度
+      shiny::h5("\u4fe1\u5ea6"),
+      shiny::tags$p(class = "kit-hint",
+                    # 原文：separation 是能力值的分離信度，separation_nonextreme 是誤差不算滿分與 0 分的人的 SE 時的分離信度
+                    "separation \u662f\u80fd\u529b\u503c\u7684\u5206\u96e2\u4fe1\u5ea6\uff0cseparation_nonextreme \u662f\u8aa4\u5dee\u4e0d\u7b97\u6eff\u5206\u8207 0 \u5206\u7684\u4eba\u7684 SE \u6642\u7684\u5206\u96e2\u4fe1\u5ea6",
+                    # 原文：（n_extreme 是他們的人數）；alpha、omega 用原始分數，只用每一題都有作答的人（n_complete）。
+                    "\uff08n_extreme \u662f\u4ed6\u5011\u7684\u4eba\u6578\uff09\uff1balpha\u3001omega \u7528\u539f\u59cb\u5206\u6578\uff0c\u53ea\u7528\u6bcf\u4e00\u984c\u90fd\u6709\u4f5c\u7b54\u7684\u4eba\uff08n_complete\uff09\u3002",
+                    # 原文：定義與公式見名詞小辭典。
+                    "\u5b9a\u7fa9\u8207\u516c\u5f0f\u898b\u540d\u8a5e\u5c0f\u8fad\u5178\u3002"),
+      scroll("reliability"),
+      shiny::tags$div(class = "kit-downloads", ui_download(ns("dl_reliability"))),
       simple_exclude_ui(ns, res),
       scroll("scores"),
       downloads(ui_download(ns("dl_scores")), ui_download(ns("dl_scores_long"))),
@@ -607,15 +621,15 @@ simple_plot_height <- function(n, extra = 0) {
 
 # 信度低的波次：提醒誤差大（滿分、0 分的人多時常見）
 simple_reliability_ui <- function(res) {
-  w <- res$waves
-  low <- w[!is.na(w$reliability) & w$reliability < 0.5, ]
+  w <- res$reliability
+  low <- w[!is.na(w$separation) & w$separation < 0.5, ]
   if (nrow(low) == 0) return(NULL)
-  # 原文：%s 的信度 %s（滿分或 0 分 %s 人）
-  txt <- sprintf("%s \u7684\u4fe1\u5ea6 %s\uff08\u6eff\u5206\u6216 0 \u5206 %s \u4eba\uff09", low$wave, sub("^0", "", sprintf("%.2f", low$reliability)),
-                 low$n_extreme)
+  # 原文：%s 的分離信度 %s（滿分或 0 分 %s 人）
+  txt <- sprintf("%s \u7684\u5206\u96e2\u4fe1\u5ea6 %s\uff08\u6eff\u5206\u6216 0 \u5206 %s \u4eba\uff09", low$wave,
+                 sub("^(-?)0\\.", "\\1.", sprintf("%.2f", low$separation)), low$n_extreme)
   kitDesign::kit_callout(
-    # 原文：有波次的信度低於 .5： | 、 | 。
-    shiny::tags$strong("\u6709\u6ce2\u6b21\u7684\u4fe1\u5ea6\u4f4e\u65bc .5\uff1a"), paste(txt, collapse = "\u3001"), "\u3002",
+    # 原文：有波次的分離信度低於 .5： | 、 | 。
+    shiny::tags$strong("\u6709\u6ce2\u6b21\u7684\u5206\u96e2\u4fe1\u5ea6\u4f4e\u65bc .5\uff1a"), paste(txt, collapse = "\u3001"), "\u3002",
     # 原文：這些波次的能力值誤差很大，個人分數要小心解釋；把能力值當預測變項做單指標信度校正（SI）時，
     "\u9019\u4e9b\u6ce2\u6b21\u7684\u80fd\u529b\u503c\u8aa4\u5dee\u5f88\u5927\uff0c\u500b\u4eba\u5206\u6578\u8981\u5c0f\u5fc3\u89e3\u91cb\uff1b\u628a\u80fd\u529b\u503c\u7576\u9810\u6e2c\u8b8a\u9805\u505a\u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08SI\uff09\u6642\uff0c",
     # 原文：結果也可能不可靠。題目太少或太容易（很多人滿分）時常見。
@@ -745,6 +759,7 @@ simple_tables <- function(res) {
         dplyr::rename(wave_1 = "group_1", wave_2 = "group_2")
     },
     waves = dplyr::rename(res$waves, ability_mean = "mean", ability_sd = "sd"),
+    reliability = res$reliability,
     scores = kitsui_simple_wide(res$scores, res$prep$has_wave),
     scores_long = kitsui_display_names(res$scores),
     patterns = res$patterns,
@@ -803,7 +818,7 @@ simple_wright_plot <- function(res) {
   item <- res$item
   lab <- simple_plot_labels(unique(item$thresholds$item_id))
   item$thresholds$item_id <- unname(lab[item$thresholds$item_id])
-  plot(item, type = "wright", scores = res$scores)
+  kitsui_wright_legend(plot(item, type = "wright", scores = res$scores))
 }
 
 # 各波次能力值的中位數與 P25、P75：kits 的 plot(kits_vertical(), type = "median")
@@ -863,6 +878,8 @@ SIMPLE_ZIP_FILES <- c(
   stability_steps.csv = "\u5171\u540c\u984c\u8de8\u6ce2\u7a69\u5b9a\u6027\uff1a\u6bcf\u4e00\u5c0d\u6ce2\u6b21\u3001\u6bcf\u500b\u6b65\u9a5f\u7684\u5dee\u7570",
   # 原文：各波次能力值的人數、平均、標準差
   waves.csv = "\u5404\u6ce2\u6b21\u80fd\u529b\u503c\u7684\u4eba\u6578\u3001\u5e73\u5747\u3001\u6a19\u6e96\u5dee",
+  # 原文：各波次的信度：Cronbach's α、McDonald's ω、分離信度、誤差不算滿分與 0 分的人的分離信度
+  reliability.csv = "\u5404\u6ce2\u6b21\u7684\u4fe1\u5ea6\uff1aCronbach's \u03b1\u3001McDonald's \u03c9\u3001\u5206\u96e2\u4fe1\u5ea6\u3001\u8aa4\u5dee\u4e0d\u7b97\u6eff\u5206\u8207 0 \u5206\u7684\u4eba\u7684\u5206\u96e2\u4fe1\u5ea6",
   # 原文：每人一列的能力值（id、ability_t1…、ability_se_t1…）：跑 SEM、成長模式用這個
   scores.csv = "\u6bcf\u4eba\u4e00\u5217\u7684\u80fd\u529b\u503c\uff08id\u3001ability_t1\u2026\u3001ability_se_t1\u2026\uff09\uff1a\u8dd1 SEM\u3001\u6210\u9577\u6a21\u5f0f\u7528\u9019\u500b",
   # 原文：一列一人一波的能力值（id、wave、time、ability、ability_se）：給多層次模式用
@@ -888,7 +905,7 @@ simple_write_zip <- function(r, res, tables, demo, file) {
   dir <- tempfile("simple_")
   dir.create(dir)
   on.exit(unlink(dir, recursive = TRUE))
-  keys <- c("items", "fit", "stability", "stability_steps", "waves", "scores", "scores_long",
+  keys <- c("items", "fit", "stability", "stability_steps", "waves", "reliability", "scores", "scores_long",
             "patterns", "table")
   keys <- keys[!purrr::map_lgl(tables[keys], is.null)]
   purrr::walk(keys, \(k) readr::write_excel_csv(tables[[k]], file.path(dir, paste0(k, ".csv"))))

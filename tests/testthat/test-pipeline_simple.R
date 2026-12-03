@@ -171,7 +171,7 @@ test_that("方法描述有設計、數字、版本與文獻；文獻清單都有
   en <- paste(m$en, collapse = "\n")
   expect_match(zh, "同時校準 6 題在四個波次")
   expect_match(zh, "各題的得分是 0 到 2 分。")
-  expect_match(zh, "G3、G4 低於 .50")
+  expect_match(zh, "G3、G4 的分離信度低於 .50")
   expect_match(zh, "本研究保留這一題")
   # 成長模式的方法段落範本：引用的文獻都在它的清單裡
   gm <- kitsui_simple_growth_method(4)
@@ -181,12 +181,11 @@ test_that("方法描述有設計、數字、版本與文獻；文獻清單都有
     expect_true(any(grepl(a, gm$refs)))
   }
   expect_match(zh, "G1、G2、G3 作答 emo1、emo2、emo3、emo4、emo5 五題")
-  expect_match(zh, "kitsUI")
   expect_match(zh, "差異至少 0.43 logit 且達 .05 顯著")
   # 跨波穩定性的段落要短（推導在名詞小辭典）
   expect_lt(nchar(m$zh[4]), 400)
   for (x in c("partial credit model, PCM", "conditional maximum likelihood, CML", "weighted likelihood estimator, WLE",
-              "log odds, logit", "outfit and infit mean square", "Educational Testing Service, ETS",
+              "outfit and infit mean square", "Educational Testing Service, ETS",
               "likelihood-ratio test, LR", "differential item functioning, DIF")) {
     expect_match(zh, x, fixed = TRUE)
   }
@@ -197,9 +196,8 @@ test_that("方法描述有設計、數字、版本與文獻；文獻清單都有
   # 寫作準則：中文不用分號；英文句子不以小寫的題號開頭
   expect_false(grepl("；", zh))
   expect_false(grepl("\\. [a-z]", en))
-  expect_true(all(grepl("Zwick|Masters|Warm|Kolen|Wright|Andersen|Holland|Tsai|Rubin", m$refs)))
-  expect_true(any(grepl("kits \\(R package version|R package version", m$refs)))
-  expect_true(all(grepl("doi.org|Transactions|Press|Winston", KITSUI_SIMPLE_REFS)))
+  expect_true(all(grepl("Zwick|Masters|Warm|Kolen|Wright|Andersen|Holland|Rubin|Cronbach|McDonald", m$refs)))
+  expect_true(all(grepl("doi.org|Transactions|Press|Winston|Associates", KITSUI_SIMPLE_REFS)))
   # 名詞小辭典：公式是 LaTeX，引用的文獻都在清單裡
   g <- kitsui_simple_glossary()
   expect_true(all(c("部分計分模式（partial credit model, PCM; Masters, 1982）", "單指標信度校正（single-indicator reliability correction, SI; Savalei, 2019）") %in% g$term))
@@ -285,4 +283,39 @@ test_that("成長模式的程式能跑（lavaan）", {
   slope <- lavaan::parameterEstimates(env$fit)
   slope <- slope$est[slope$op == "~1" & slope$lhs == "s"]
   expect_gt(slope, 0.3)
+})
+
+test_that("Wright map 的圖例照圖上的高低：Person-waves 最上面，Step 2 在 Step 1 上面", {
+  res <- kitsui_simple_run(demo_prep())
+  w <- simple_wright_plot(res)
+  rank <- vapply(w$x$data, \(t) t$legendrank, numeric(1))
+  names(rank) <- vapply(w$x$data, \(t) t$name, "")
+  expect_lt(rank[["Person-waves"]], rank[["Step 2"]])
+  expect_lt(rank[["Step 2"]], rank[["Step 1"]])
+})
+
+test_that("信度：α、ω、分離信度、誤差不算極值 SE 的分離信度，每一波一列", {
+  res <- kitsui_simple_run(demo_prep())
+  rl <- res$reliability
+  expect_equal(rl$wave, c("G1", "G2", "G3", "G4"))
+  expect_named(rl, c("time", "wave", "n", "n_complete", "alpha", "omega", "separation",
+                     "separation_nonextreme", "n_extreme"))
+  # α 和手算的一樣（G1、全部作答的人）
+  X <- res$prep$X[res$prep$persons$wave == "G1", ]
+  X <- X[, colSums(!is.na(X)) > 0]
+  X <- X[stats::complete.cases(X), ]
+  k <- ncol(X)
+  expect_equal(rl$alpha[1], k / (k - 1) * (1 - sum(apply(X, 2, var)) / var(rowSums(X))))
+  expect_true(all(rl$omega > 0 & rl$omega < 1))
+  # 不算極值的 SE，誤差變小，分離信度變高（G4 很多人滿分）
+  expect_true(all(rl$separation_nonextreme >= rl$separation))
+  expect_gt(rl$separation_nonextreme[4] - rl$separation[4], 0.2)
+  # 計分時排除題：信度跟著換
+  ex <- kitsui_simple_score(res$prep, res, "emo3")
+  expect_false(isTRUE(all.equal(ex$reliability$alpha, rl$alpha)))
+  m <- kitsui_simple_method(res)
+  expect_match(m$zh[2], "Cronbach's α（Cronbach, 1951）")
+  expect_match(m$zh[2], "McDonald's ω（McDonald, 1999）")
+  expect_true(any(grepl("^Cronbach", m$refs)) && any(grepl("^McDonald", m$refs)))
+  expect_false(any(grepl("Tsai", m$refs)))
 })

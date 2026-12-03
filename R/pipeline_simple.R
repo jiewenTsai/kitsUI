@@ -533,6 +533,48 @@ kitsui_simple_run <- function(prep, exclude = character(), split = list()) {
 #' @param res kitsui_simple_run() 的校準部分（item、coef）
 #' @return list(scores, table, patterns, waves（各波次的人數、平均、標準差）, exclude, n_unscored)
 #' @noRd
+#' 各波次的信度：Cronbach's α、McDonald's ω、分離信度、分離信度（排除滿分與 0 分）
+#'
+#' α 與 ω 用原始分數，只用這一波每一題都有作答的列（complete cases）；ω 是單因素模式
+#' （stats::factanal，相關矩陣）的 omega total。分離信度是 1 − SE 平方的平均 ÷ 能力值的變異數
+#' （Wright & Masters, 1982）；滿分與 0 分的列 SE 很大，另外算一個「排除極值 SE」的版本：
+#' SE 平方的平均不算他們，能力值的變異數仍用全部的列（使用者 12-03 定）。
+#' @param X 計分用的作答矩陣（列名是 visit_id）
+#' @param persons prep$persons（visit_id、wave、time）
+#' @param scores kitsui_simple_score() 的 scores（wave、raw、raw_max、theta、se）
+#' @noRd
+kitsui_simple_reliability <- function(X, persons, scores) {
+  wave_of <- persons$wave[match(rownames(X), persons$visit_id)]
+  time_of <- persons$time[match(rownames(X), persons$visit_id)]
+  waves <- unique(data.frame(wave = wave_of, time = time_of))
+  waves <- waves[order(waves$time), , drop = FALSE]
+  sep <- \(theta, se) if (length(theta) >= 3 && stats::var(theta) > 0) 1 - mean(se^2) / stats::var(theta) else NA_real_
+  rows <- purrr::pmap(waves, \(wave, time) {
+    Xw <- X[wave_of == wave, , drop = FALSE]
+    Xw <- Xw[, colSums(!is.na(Xw)) > 0, drop = FALSE]
+    cc <- Xw[stats::complete.cases(Xw), , drop = FALSE]
+    cc <- cc[, apply(cc, 2, stats::var) > 0, drop = FALSE]
+    k <- ncol(cc)
+    alpha <- if (k >= 2 && nrow(cc) >= 3) {
+      k / (k - 1) * (1 - sum(apply(cc, 2, stats::var)) / stats::var(rowSums(cc)))
+    } else NA_real_
+    omega <- if (k >= 3 && nrow(cc) > k) tryCatch({
+      f <- suppressWarnings(stats::factanal(covmat = stats::cor(cc), factors = 1, n.obs = nrow(cc)))
+      lam <- abs(as.numeric(f$loadings))
+      sum(lam)^2 / (sum(lam)^2 + sum(f$uniquenesses))
+    }, error = \(e) NA_real_) else NA_real_
+    s <- scores[scores$wave == wave, , drop = FALSE]
+    extreme <- s$raw == 0 | s$raw == s$raw_max
+    tibble::tibble(time = time, wave = wave, n = nrow(s), n_complete = nrow(cc), alpha = alpha,
+                   omega = omega, separation = sep(s$theta, s$se),
+                   separation_nonextreme = if (any(!extreme) && nrow(s) >= 3 && stats::var(s$theta) > 0) {
+                     1 - mean(s$se[!extreme]^2) / stats::var(s$theta)
+                   } else NA_real_,
+                   n_extreme = sum(extreme))
+  })
+  dplyr::bind_rows(rows)
+}
+
 kitsui_simple_score <- function(prep, res, exclude = character()) {
   # 排除分開估計過的題時，連它分出來的新題一起排除
   extra <- purrr::imap(prep$split, \(w, item) if (item %in% exclude) kitsui_simple_split_name(item, w))
@@ -558,12 +600,11 @@ kitsui_simple_score <- function(prep, res, exclude = character()) {
     dplyr::select("pattern_id", "items", "n_items", "raw", "raw_original", "theta", "se")
   waves <- scores |>
     dplyr::summarise(n = dplyr::n(), mean = mean(.data$theta), sd = stats::sd(.data$theta),
-                     # 信度：1 − SE 平方的平均 ÷ 能力值的變異數（Wright & Masters, 1982）
-                     reliability = 1 - mean(.data$se^2) / stats::var(.data$theta),
-                     n_extreme = sum(.data$raw == 0 | .data$raw == .data$raw_max),
                      .by = c("time", "wave")) |>
     dplyr::arrange(.data$time)
-  list(scores = scores, table = table, patterns = patterns, waves = waves, exclude = exclude,
+  reliability <- kitsui_simple_reliability(X, prep$persons, scores)
+  list(scores = scores, table = table, patterns = patterns, waves = waves, reliability = reliability,
+       exclude = exclude,
        n_unscored = sum(!keep))
 }
 
@@ -751,6 +792,10 @@ KITSUI_SIMPLE_REFS <- c(
                    "error in small samples. Psychological Methods, 24(3), 352\u2013370. ",
                    "https://doi.org/10.1037/met0000181"),
   wright_masters = "Wright, B. D., & Masters, G. N. (1982). Rating scale analysis. MESA Press.",
+  cronbach = paste0("Cronbach, L. J. (1951). Coefficient alpha and the internal structure of tests. ",
+                    # 原文：Psychometrika, 16(3), 297–334. https://doi.org/10.1007/BF02310555
+                    "Psychometrika, 16(3), 297\u2013334. https://doi.org/10.1007/BF02310555"),
+  mcdonald = "McDonald, R. P. (1999). Test theory: A unified treatment. Lawrence Erlbaum Associates.",
   bollen = paste0("Bollen, K. A., & Curran, P. J. (2006). Latent curve models: A structural equation ",
                   "perspective. Wiley. https://doi.org/10.1002/0471746096"),
   enders = paste0("Enders, C. K., & Bandalos, D. L. (2001). The relative performance of full information ",
@@ -911,13 +956,29 @@ kitsui_simple_glossary <- function() {
            # 原文：（standard error, SE），表裡叫 ability_se。WLE 是真分數加上平均為 0 的誤差 \\(e_j\\)。
            "\uff08standard error, SE\uff09\uff0c\u8868\u88e1\u53eb ability_se\u3002WLE \u662f\u771f\u5206\u6578\u52a0\u4e0a\u5e73\u5747\u70ba 0 \u7684\u8aa4\u5dee \\(e_j\\)\u3002"),
     "\\hat{\\theta}_j^{WLE} = \\theta_j + e_j",
-    # 原文：信度（reliability; Wright & Masters, 1982）
-    "\u4fe1\u5ea6\uff08reliability; Wright & Masters, 1982\uff09",
-    # 原文：每一波能力值的變異數裡，真分數占多少，在 waves 表的 reliability 欄。
-    paste0("\u6bcf\u4e00\u6ce2\u80fd\u529b\u503c\u7684\u8b8a\u7570\u6578\u88e1\uff0c\u771f\u5206\u6578\u5360\u591a\u5c11\uff0c\u5728 waves \u8868\u7684 reliability \u6b04\u3002",
-           # 原文：題目少、滿分或 0 分的人多（n_extreme 欄）時信度低。
-           "\u984c\u76ee\u5c11\u3001\u6eff\u5206\u6216 0 \u5206\u7684\u4eba\u591a\uff08n_extreme \u6b04\uff09\u6642\u4fe1\u5ea6\u4f4e\u3002"),
+    # 原文：分離信度（person separation reliability; Wright & Masters, 1982）
+    "\u5206\u96e2\u4fe1\u5ea6\uff08person separation reliability; Wright & Masters, 1982\uff09",
+    # 原文：WLE 能力值的變異數裡，真分數占多少，在信度表的 separation 欄。滿分與 0 分的人 SE 很大，
+    paste0("WLE \u80fd\u529b\u503c\u7684\u8b8a\u7570\u6578\u88e1\uff0c\u771f\u5206\u6578\u5360\u591a\u5c11\uff0c\u5728\u4fe1\u5ea6\u8868\u7684 separation \u6b04\u3002\u6eff\u5206\u8207 0 \u5206\u7684\u4eba SE \u5f88\u5927\uff0c",
+           # 原文：會讓誤差變大、分離信度變低，所以另外列排除極值 SE 的版本（separation_nonextreme 欄）：
+           "\u6703\u8b93\u8aa4\u5dee\u8b8a\u5927\u3001\u5206\u96e2\u4fe1\u5ea6\u8b8a\u4f4e\uff0c\u6240\u4ee5\u53e6\u5916\u5217\u6392\u9664\u6975\u503c SE \u7684\u7248\u672c\uff08separation_nonextreme \u6b04\uff09\uff1a",
+           # 原文：SE 平方的平均不算他們，能力值的變異數仍用全部的人；n_extreme 是他們的人數。
+           "SE \u5e73\u65b9\u7684\u5e73\u5747\u4e0d\u7b97\u4ed6\u5011\uff0c\u80fd\u529b\u503c\u7684\u8b8a\u7570\u6578\u4ecd\u7528\u5168\u90e8\u7684\u4eba\uff1bn_extreme \u662f\u4ed6\u5011\u7684\u4eba\u6578\u3002"),
     "\\rho = 1 - \\frac{\\frac{1}{N}\\sum_j SE_j^2}{\\mathrm{Var}(\\hat{\\theta}^{WLE})}",
+    # 原文：Cronbach's α（coefficient alpha; Cronbach, 1951）
+    "Cronbach's \u03b1\uff08coefficient alpha; Cronbach, 1951\uff09",
+    # 原文：用原始分數算的內部一致性：\\(k\\) 題，\\(\\sigma_i^2\\) 是第 \\(i\\) 題的變異數，\\(\\sigma_X^2\\) 是總分的變異數。
+    paste0("\u7528\u539f\u59cb\u5206\u6578\u7b97\u7684\u5167\u90e8\u4e00\u81f4\u6027\uff1a\\(k\\) \u984c\uff0c\\(\\sigma_i^2\\) \u662f\u7b2c \\(i\\) \u984c\u7684\u8b8a\u7570\u6578\uff0c\\(\\sigma_X^2\\) \u662f\u7e3d\u5206\u7684\u8b8a\u7570\u6578\u3002",
+           # 原文：只用這一波每一題都有作答的人（信度表的 n_complete 欄）。
+           "\u53ea\u7528\u9019\u4e00\u6ce2\u6bcf\u4e00\u984c\u90fd\u6709\u4f5c\u7b54\u7684\u4eba\uff08\u4fe1\u5ea6\u8868\u7684 n_complete \u6b04\uff09\u3002"),
+    "\\alpha = \\frac{k}{k - 1}\\left(1 - \\frac{\\sum_i \\sigma_i^2}{\\sigma_X^2}\\right)",
+    # 原文：McDonald's ω（omega total; McDonald, 1999）
+    "McDonald's \u03c9\uff08omega total; McDonald, 1999\uff09",
+    # 原文：用單因素模式的因素負荷量 \\(\\lambda_i\\) 與獨特變異 \\(\\psi_i\\) 算的信度，不假設每一題的負荷量相同
+    paste0("\u7528\u55ae\u56e0\u7d20\u6a21\u5f0f\u7684\u56e0\u7d20\u8ca0\u8377\u91cf \\(\\lambda_i\\) \u8207\u7368\u7279\u8b8a\u7570 \\(\\psi_i\\) \u7b97\u7684\u4fe1\u5ea6\uff0c\u4e0d\u5047\u8a2d\u6bcf\u4e00\u984c\u7684\u8ca0\u8377\u91cf\u76f8\u540c",
+           # 原文：（α 假設相同）。這裡用相關矩陣估計，人和 α 一樣是每一題都有作答的人。
+           "\uff08\u03b1 \u5047\u8a2d\u76f8\u540c\uff09\u3002\u9019\u88e1\u7528\u76f8\u95dc\u77e9\u9663\u4f30\u8a08\uff0c\u4eba\u548c \u03b1 \u4e00\u6a23\u662f\u6bcf\u4e00\u984c\u90fd\u6709\u4f5c\u7b54\u7684\u4eba\u3002"),
+    "\\omega = \\frac{(\\sum_i \\lambda_i)^2}{(\\sum_i \\lambda_i)^2 + \\sum_i \\psi_i}",
     # 原文：單指標信度校正（single-indicator reliability correction, SI; Savalei, 2019）
     "\u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08single-indicator reliability correction, SI; Savalei, 2019\uff09",
     # 原文：能力值含有誤差，當預測變項放進迴歸或結構方程模式（structural equation modeling, SEM）時，
@@ -1037,11 +1098,8 @@ kitsui_simple_method <- function(res) {
   zh_n <- words(c("\u4e00", "\u5169", "\u4e09", "\u56db", "\u4e94", "\u516d", "\u4e03", "\u516b", "\u4e5d", "\u5341"))
   en_n <- \(n) trimws(words(c("one", "two", "three", "four", "five", "six", "seven", "eight",
                               "nine", "ten"))(n))
-  ver <- as.character(utils::packageVersion("kits"))
-  ver_ui <- kitsui_version()
   n_items <- ncol(prep$X)
   n_people <- num(length(unique(prep$persons$id)))
-  n_rows <- num(nrow(prep$X))
 
   # 1 模式與設計
   groups <- kitsui_simple_design_groups(prep)
@@ -1069,8 +1127,8 @@ kitsui_simple_method <- function(res) {
             en_list(prep$common), en_n(length(prep$waves)))
   )
   data_zh <- c(
-    # 原文：沒有作答不當作 0 分，能力值只用有作答的題估計（missing at random, MAR; Rubin, 1976）。
-    "\u6c92\u6709\u4f5c\u7b54\u4e0d\u7576\u4f5c 0 \u5206\uff0c\u80fd\u529b\u503c\u53ea\u7528\u6709\u4f5c\u7b54\u7684\u984c\u4f30\u8a08\uff08missing at random, MAR; Rubin, 1976\uff09\u3002",
+    # 原文：沒有作答不當作 0 分。能力值只用有作答的題估計（missing at random, MAR; Rubin, 1976）。
+    "\u6c92\u6709\u4f5c\u7b54\u4e0d\u7576\u4f5c 0 \u5206\u3002\u80fd\u529b\u503c\u53ea\u7528\u6709\u4f5c\u7b54\u7684\u984c\u4f30\u8a08\uff08missing at random, MAR; Rubin, 1976\uff09\u3002",
     # 原文：代表遺漏的代碼（%s）當作沒有作答。
     if (prep$n_coded > 0) sprintf("\u4ee3\u8868\u907a\u6f0f\u7684\u4ee3\u78bc\uff08%s\uff09\u7576\u4f5c\u6c92\u6709\u4f5c\u7b54\u3002", zh_list(prep$codes)),
     # 原文：%s 有分數類別沒有人得到，沒有放進分析。
@@ -1103,60 +1161,81 @@ kitsui_simple_method <- function(res) {
   where_en <- if (prep$has_wave) sprintf(" in %s waves (%s)", en_n(length(prep$waves)),
                                          en_list(prep$waves)) else ""
   p1_zh <- paste0(
-    # 原文：本研究用部分計分模式（partial credit model, PCM; Masters, 1982）同時校準 %d 題%s的參數。
-    sprintf("\u672c\u7814\u7a76\u7528\u90e8\u5206\u8a08\u5206\u6a21\u5f0f\uff08partial credit model, PCM; Masters, 1982\uff09\u540c\u6642\u6821\u6e96 %d \u984c%s\u7684\u53c3\u6578\u3002",
-            n_items, where_zh),
-    # 原文：資料有 %s 人、%s 列（%s）。
-    sprintf("\u8cc7\u6599\u6709 %s \u4eba\u3001%s \u5217\uff08%s\uff09\u3002", n_people, n_rows,
-            # 原文：一人一波一列 | 一人一列
-            if (prep$has_wave) "\u4e00\u4eba\u4e00\u6ce2\u4e00\u5217" else "\u4e00\u4eba\u4e00\u5217"),
+    if (prep$has_wave && length(prep$waves) > 1) {
+      # 原文：本研究採用部分計分模式（partial credit model, PCM; Masters, 1982）同時校準 %d 題%s的題目參數，並估計 %s 人在各波次的能力參數。
+      sprintf("\u672c\u7814\u7a76\u63a1\u7528\u90e8\u5206\u8a08\u5206\u6a21\u5f0f\uff08partial credit model, PCM; Masters, 1982\uff09\u540c\u6642\u6821\u6e96 %d \u984c%s\u7684\u984c\u76ee\u53c3\u6578\uff0c\u4e26\u4f30\u8a08 %s \u4eba\u5728\u5404\u6ce2\u6b21\u7684\u80fd\u529b\u53c3\u6578\u3002",
+              n_items, where_zh, n_people)
+    } else {
+      # 原文：本研究採用部分計分模式（partial credit model, PCM; Masters, 1982）同時校準 %d 題的題目參數，並估計 %s 人的能力參數。
+      sprintf("\u672c\u7814\u7a76\u63a1\u7528\u90e8\u5206\u8a08\u5206\u6a21\u5f0f\uff08partial credit model, PCM; Masters, 1982\uff09\u540c\u6642\u6821\u6e96 %d \u984c\u7684\u984c\u76ee\u53c3\u6578\uff0c\u4e26\u4f30\u8a08 %s \u4eba\u7684\u80fd\u529b\u53c3\u6578\u3002",
+              n_items, n_people)
+    },
     score_zh,
-    paste0(design_zh, collapse = ""), paste0(data_zh, collapse = ""),
-    # 原文：題目難度和能力值的單位都是對數勝算（log odds, logit），0 是全部步驟難度的平均。
-    "\u984c\u76ee\u96e3\u5ea6\u548c\u80fd\u529b\u503c\u7684\u55ae\u4f4d\u90fd\u662f\u5c0d\u6578\u52dd\u7b97\uff08log odds, logit\uff09\uff0c0 \u662f\u5168\u90e8\u6b65\u9a5f\u96e3\u5ea6\u7684\u5e73\u5747\u3002"
+    paste0(design_zh, collapse = ""), paste0(data_zh, collapse = "")
   )
   p1_en <- paste(c(
-    sprintf("We concurrently calibrated %s items%s with the partial credit model (PCM; Masters, 1982).",
-            en_n(n_items), where_en),
-    sprintf("The data had %s persons and %s rows, one row per person%s.", n_people, n_rows,
-            if (prep$has_wave) " and wave" else ""),
-    score_en,
-    design_en, data_en,
-    "Item difficulties and abilities were in the same unit, the log odds (logit), with 0 at the mean of all step difficulties."
+    if (prep$has_wave && length(prep$waves) > 1) {
+      sprintf("We used the partial credit model (PCM; Masters, 1982) to concurrently calibrate the parameters of %s items%s and to estimate the abilities of %s persons in each wave.",
+              en_n(n_items), where_en, n_people)
+    } else {
+      sprintf("We used the partial credit model (PCM; Masters, 1982) to concurrently calibrate the parameters of %s items and to estimate the abilities of %s persons.",
+              en_n(n_items), n_people)
+    },
+    score_en, design_en, data_en
   ), collapse = " ")
 
-  # 2 估計與信度（信度 = 1 − SE 平方的平均 ÷ 能力值的變異數，定義在名詞小辭典）
-  rel <- range(res$waves$reliability, na.rm = TRUE)
-  rel_txt <- sub("^0", "", sprintf("%.2f", rel))
-  low_w <- res$waves$wave[!is.na(res$waves$reliability) & res$waves$reliability < 0.5]
-  low_w <- low_w[nzchar(low_w)]
+  # 2 估計與信度：分離信度（全部、排除滿分與 0 分）、α、ω（定義在名詞小辭典）
+  rl <- res$reliability
+  r2 <- \(x) sub("^(-?)0\\.", "\\1.", sprintf("%.2f", x))
+  span <- \(x, zh = TRUE) {
+    x <- x[!is.na(x)]
+    if (length(x) == 0) return(NA_character_)
+    if (length(x) == 1 || isTRUE(all.equal(min(x), max(x)))) return(r2(x[1]))
+    # 原文：%s 到 %s
+    if (zh) sprintf("%s \u5230 %s", r2(min(x)), r2(max(x))) else sprintf("%s to %s", r2(min(x)), r2(max(x)))
+  }
+  many <- nrow(rl) > 1
+  low_w <- rl$wave[!is.na(rl$separation) & rl$separation < 0.5 & nzchar(rl$wave)]
+  # 原文：到 | 在  |  之間 | 是 
+  verb_zh <- \(x) if (many && grepl("\u5230", x)) paste0("\u5728 ", x, " \u4e4b\u9593") else paste0("\u662f ", x)
+  verb_en <- \(x) if (many && grepl("to", x)) paste0("ranged from ", x) else paste0("was ", x)
   rel_zh <- paste0(
-    # 原文：各波次能力值的信度（Wright & Masters, 1982）在 %s 到 %s 之間
-    if (nrow(res$waves) > 1) sprintf("\u5404\u6ce2\u6b21\u80fd\u529b\u503c\u7684\u4fe1\u5ea6\uff08Wright & Masters, 1982\uff09\u5728 %s \u5230 %s \u4e4b\u9593", rel_txt[1], rel_txt[2]) else
-      # 原文：能力值的信度（Wright & Masters, 1982）是 %s
-      sprintf("\u80fd\u529b\u503c\u7684\u4fe1\u5ea6\uff08Wright & Masters, 1982\uff09\u662f %s", rel_txt[1]),
-    # 原文：，%s 低於 .50，個人分數要小心解釋。 | 。
-    if (length(low_w) > 0) sprintf("\uff0c%s \u4f4e\u65bc .50\uff0c\u500b\u4eba\u5206\u6578\u8981\u5c0f\u5fc3\u89e3\u91cb\u3002", zh_list(low_w)) else "\u3002"
+    # 原文：%s能力值的分離信度（person separation reliability; Wright & Masters, 1982）%s，誤差不算滿分與 0 分的人的 SE 時%s。
+    sprintf("%s\u80fd\u529b\u503c\u7684\u5206\u96e2\u4fe1\u5ea6\uff08person separation reliability; Wright & Masters, 1982\uff09%s\uff0c\u8aa4\u5dee\u4e0d\u7b97\u6eff\u5206\u8207 0 \u5206\u7684\u4eba\u7684 SE \u6642%s\u3002",
+            # 原文：各波次
+            if (many) "\u5404\u6ce2\u6b21" else "", verb_zh(span(rl$separation)),
+            verb_zh(span(rl$separation_nonextreme))),
+    # 原文：原始分數的 Cronbach's α（Cronbach, 1951）%s
+    if (!is.na(span(rl$alpha))) sprintf("\u539f\u59cb\u5206\u6578\u7684 Cronbach's \u03b1\uff08Cronbach, 1951\uff09%s", verb_zh(span(rl$alpha))),
+    # 原文：，McDonald's ω（McDonald, 1999）%s
+    if (!is.na(span(rl$omega))) sprintf("\uff0cMcDonald's \u03c9\uff08McDonald, 1999\uff09%s", verb_zh(span(rl$omega))),
+    # 原文：。
+    if (!is.na(span(rl$alpha))) "\u3002",
+    # 原文：%s 的分離信度低於 .50，個人分數要小心解釋。
+    if (length(low_w) > 0) sprintf("%s \u7684\u5206\u96e2\u4fe1\u5ea6\u4f4e\u65bc .50\uff0c\u500b\u4eba\u5206\u6578\u8981\u5c0f\u5fc3\u89e3\u91cb\u3002", zh_list(low_w))
   )
   rel_en <- paste0(
-    if (nrow(res$waves) > 1) sprintf("The reliability of the abilities (Wright & Masters, 1982) ranged from %s to %s across waves", rel_txt[1], rel_txt[2]) else
-      sprintf("The reliability of the abilities (Wright & Masters, 1982) was %s", rel_txt[1]),
-    if (length(low_w) > 0) sprintf(", below .50 in %s. ", en_list(low_w)) else ". "
+    sprintf("The person separation reliability of the abilities (Wright & Masters, 1982) %s%s, and %s when the SEs of persons with a zero or perfect score were left out of the error variance. ",
+            verb_en(span(rl$separation, FALSE)), if (many) " across waves" else "",
+            sub("^ranged from|^was", "", verb_en(span(rl$separation_nonextreme, FALSE))) |> trimws()),
+    # 原文：Cronbach's α (Cronbach, 1951) of the raw scores %s
+    if (!is.na(span(rl$alpha))) sprintf("Cronbach's \u03b1 (Cronbach, 1951) of the raw scores %s", verb_en(span(rl$alpha, FALSE))),
+    # 原文：, and McDonald's ω (McDonald, 1999) %s
+    if (!is.na(span(rl$omega))) sprintf(", and McDonald's \u03c9 (McDonald, 1999) %s", verb_en(span(rl$omega, FALSE))),
+    if (!is.na(span(rl$alpha))) ". ",
+    if (length(low_w) > 0) sprintf("The separation reliability was below .50 in %s. ", en_list(low_w))
   )
   p2_zh <- paste0(
-    # 原文：題目參數用條件最大概似法（conditional maximum likelihood, CML; Andersen, 1970）估計，
-    "\u984c\u76ee\u53c3\u6578\u7528\u689d\u4ef6\u6700\u5927\u6982\u4f3c\u6cd5\uff08conditional maximum likelihood, CML; Andersen, 1970\uff09\u4f30\u8a08\uff0c",
+    # 原文：題目參數採用條件最大概似法（conditional maximum likelihood, CML; Andersen, 1970）估計，
+    "\u984c\u76ee\u53c3\u6578\u63a1\u7528\u689d\u4ef6\u6700\u5927\u6982\u4f3c\u6cd5\uff08conditional maximum likelihood, CML; Andersen, 1970\uff09\u4f30\u8a08\uff0c",
     # 原文：能力值用加權概似估計式（weighted likelihood estimator, WLE; Warm, 1989）估計。
     "\u80fd\u529b\u503c\u7528\u52a0\u6b0a\u6982\u4f3c\u4f30\u8a08\u5f0f\uff08weighted likelihood estimator, WLE; Warm, 1989\uff09\u4f30\u8a08\u3002",
-    rel_zh,
-    # 原文：計算使用 kitsUI %s（Tsai, 2026b）與 kits %s（Tsai, 2026a）。
-    sprintf("\u8a08\u7b97\u4f7f\u7528 kitsUI %s\uff08Tsai, 2026b\uff09\u8207 kits %s\uff08Tsai, 2026a\uff09\u3002", ver_ui, ver)
+    rel_zh
   )
   p2_en <- paste0(
     "Item parameters were estimated by conditional maximum likelihood (CML; Andersen, 1970) and ",
     "abilities by the weighted likelihood estimator (WLE; Warm, 1989). ",
-    rel_en,
-    sprintf("We used kitsUI %s (Tsai, 2026b) and kits %s (Tsai, 2026a).", ver_ui, ver)
+    trimws(rel_en)
   )
 
   # 3 適配
@@ -1246,7 +1325,8 @@ kitsui_simple_method <- function(res) {
     if (length(res$exclude) == 1) "" else "s", en_list(res$exclude),
     if (length(res$exclude) == 1) "was" else "were")
 
-  keys <- c("masters", "kolen"[multi], "warm", "wright", "wright_masters", "rubin", "tsai", "tsai_ui",
+  keys <- c("masters", "kolen"[multi], "warm", "wright", "wright_masters", "rubin",
+            "cronbach"[any(!is.na(res$reliability$alpha))], "mcdonald"[any(!is.na(res$reliability$omega))],
             "andersen1970",
             if (!is.null(st)) c("andersen", "holland", "zwick"))
   # 中文和中文之間不留空格（題名、波次名是中文時，例如「大一、大二 作答 我會…」）
