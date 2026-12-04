@@ -1,7 +1,8 @@
-# kitsUI 0.9.6.9000 (development)
+# kitsUI 0.9.7
 
-* The Chinese explanation of the link's domain check also matches its kits 0.29.0 name
-  (`max |domain line - line| at domain means`).
+* Needs kits 0.28.1 (fixes from a review of kits; the D scores of the KIT data are unchanged).
+* The Chinese explanation of the link's domain check also matches its kits 0.28.1 name
+  (`max |domain line - line| at domain means`), which compares the lines at each domain's mean.
 
 # kitsUI 0.9.6
 
