@@ -12,6 +12,11 @@
     one wave recomputes that wave only), and going back to all items recomputes nothing.
   * With items left out, a line under the reliability says that it is from all items and that
     the reliability without them is in 測驗資訊.
+  * The score tables of all item patterns come from one `kits_subj_table(pars, design = )` call
+    instead of one call per pattern (same numbers within 1e-10).
+* Needs kits 0.32.1 (`kits_subj_table()` with `design`; faster `kits_subj()` and
+  `kits_marginal_rel()` with the same numbers). Remotes now pins kits to its tag
+  (`jiewenTsai/kits@v0.32.1`), as it does kitDesign.
 
 # kitsUI 0.9.7
 

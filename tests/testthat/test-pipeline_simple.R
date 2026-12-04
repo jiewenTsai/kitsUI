@@ -416,6 +416,28 @@ test_that("計分：快取的結果和重算的一樣；沒有變的波次與作
   # emo6 只有 G4 有：快取時只算 G4；emo3 四個波次都有：四波都算；emo4、emo5 在 G1–G3
   # 不用快取的那幾次每次都是四波
   expect_equal(n$kits_marginal_rel, (1 + 4) + (4 + 4) + (3 + 4) + 0)
-  # 作答組合：emo6 只換掉 G4 的組合，G1–G3 的組合用算過的表
-  expect_lt(m$kits_subj_table, 2 * 3 * 2)
+  # 作答組合：每次計分最多呼叫一次 kits_subj_table()（新的組合一起算），
+  # 快取時算過的組合不再算：三種排除各一次（有新組合），不用快取的三次各一次
+  expect_lte(m$kits_subj_table, 3 + 3)
+})
+
+test_that("分數對照表：所有作答組合一次算，和每個組合各算一次一樣", {
+  prep <- demo_prep()
+  res <- kitsui_simple_run(prep)
+  pars <- dplyr::select(res$coef, "item_id", "item_score", "beta")
+  for (ex in list(character(), "emo6", c("emo4", "emo5"))) {
+    s <- kitsui_simple_score(res$prep, res, ex)
+    # 舊的做法：每個作答組合各呼叫一次 kits_subj_table()
+    old <- purrr::pmap(s$patterns, \(pattern_id, items, n_items, ...) {
+      ids <- strsplit(items, ", ", fixed = TRUE)[[1]]
+      as.data.frame(kits::kits_subj_table(dplyr::filter(pars, .data$item_id %in% ids))) |>
+        dplyr::mutate(pattern_id = .env$pattern_id, items = .env$items, n_items = .env$n_items)
+    }) |>
+      purrr::list_rbind() |>
+      dplyr::mutate(raw_original = .data$raw + res$prep$shift * .data$n_items) |>
+      dplyr::select("pattern_id", "items", "n_items", "raw", "raw_original", "theta", "se")
+    expect_equal(s$table, old, tolerance = 1e-10, info = paste(ex, collapse = ","))
+    expect_identical(s$table[c("pattern_id", "items", "n_items", "raw", "raw_original")],
+                     old[c("pattern_id", "items", "n_items", "raw", "raw_original")])
+  }
 })

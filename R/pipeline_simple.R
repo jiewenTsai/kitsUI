@@ -813,12 +813,10 @@ kitsui_simple_score_slow <- function(prep, res, quick, cache = NULL) {
   pars <- dplyr::select(res$coef, "item_id", "item_score", "beta")
   # 每一種作答組合：只用那些題的參數做原始分數 -> 能力值
   # (one table per set of items; the item parameters are fixed in a run, so the set is the key)
+  tabs <- kitsui_simple_pattern_tables(pars, quick$patterns$items, cache)
   table <- purrr::pmap(quick$patterns, \(pattern_id, items, n_items, ...) {
-    ids <- strsplit(items, ", ", fixed = TRUE)[[1]]
-    kitsui_cache_get(cache, kitsui_cache_key("tab", items), \() {
-      as.data.frame(kits::kits_subj_table(dplyr::filter(pars, .data$item_id %in% ids)))
-    }) |>
-      dplyr::mutate(pattern_id = .env$pattern_id, items = .env$items, n_items = .env$n_items)
+    dplyr::mutate(tabs[[items]], pattern_id = .env$pattern_id, items = .env$items,
+                  n_items = .env$n_items)
   }) |>
     purrr::list_rbind() |>
     dplyr::mutate(raw_original = .data$raw + prep$shift * .data$n_items) |>
@@ -826,6 +824,37 @@ kitsui_simple_score_slow <- function(prep, res, quick, cache = NULL) {
   list(table = table,
        reliability = kitsui_simple_reliability(X, prep$persons, quick$scores, res$item, cache),
        validity = kitsui_simple_validity(X, prep$persons, cache))
+}
+
+#' Score tables (raw, theta, se) for item sets, the new ones in one kits_subj_table() call
+#'
+#' items: item sets as "a, b, c" strings. Sets already in cache are reused; the rest go to
+#' kits_subj_table(pars, design = ) together, with the set itself as pattern_id, and are split
+#' back by pattern_id (kits sorts its rows, so never by position).
+#' @return a list of data.frames named by the item sets
+#' @noRd
+kitsui_simple_pattern_tables <- function(pars, items, cache = NULL) {
+  sets <- unique(items)
+  keys <- vapply(sets, \(s) kitsui_cache_key("tab", s), "")
+  have <- if (is.null(cache)) rep(FALSE, length(sets)) else
+    vapply(keys, exists, NA, envir = cache, inherits = FALSE)
+  out <- stats::setNames(vector("list", length(sets)), sets)
+  if (any(have)) out[have] <- mget(keys[have], envir = cache)
+  if (any(!have)) {
+    new <- sets[!have]
+    ids <- strsplit(new, ", ", fixed = TRUE)
+    design <- data.frame(pattern_id = rep(new, lengths(ids)), item_id = unlist(ids))
+    all <- as.data.frame(kits::kits_subj_table(pars, design = design))
+    parts <- split(all[c("raw", "theta", "se")], factor(all$pattern_id, levels = new))
+    for (s in new) {
+      tab <- parts[[s]]
+      tab <- tab[order(tab$raw), , drop = FALSE]
+      rownames(tab) <- NULL
+      out[[s]] <- tab
+      if (!is.null(cache)) assign(keys[[s]], tab, envir = cache)
+    }
+  }
+  out
 }
 
 #' A cache key: kind, then the parts (wave, item names), with a separator no name has
