@@ -60,11 +60,11 @@ lavaan code for a latent growth model, with a method paragraph to paste), and �
 
 The tab 「測驗資訊」 (Test information), next to the simple mode, shows the result of the last run,
 one row per wave: items, persons, the shares of zero and perfect scores (floor and ceiling; noted
-above 15%), Cronbach's α, McDonald's ω, the person separation reliability, and the marginal
-reliability (Green et al., 1984) with the estimated ability variance in its place
-(`kits::kits_marginal_rel()`; the one to report). It also gives the lavaan code for the
-single-indicator reliability correction (SI), with each error variance fixed at
-(1 − marginal reliability) × Var(WLE), and a method paragraph. With only a score file (one row per
+above 15%), Cronbach's α, McDonald's ω, the person separation reliability, and the reliability of the WLE
+itself (Bechger et al., 2003; its retest correlation, `bechger` of `kits::kits_marginal_rel()`;
+the one to report). It also gives the lavaan code for the single-indicator reliability correction
+(SI), with each error variance fixed at (1 − Bechger reliability) × Var(WLE), and a method
+paragraph. With only a score file (one row per
 person, `<domain>_<wave>_wle` and `<domain>_<wave>_se`), the same tab computes the SI error
 variances from reliabilities you type in (the separation reliability when left empty) and writes a
 latent growth model with SI at every wave for each domain, in lavaan and Mplus.

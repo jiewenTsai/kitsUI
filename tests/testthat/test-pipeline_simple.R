@@ -171,8 +171,8 @@ test_that("方法描述有設計、數字、版本與文獻；文獻清單都有
   en <- paste(m$en, collapse = "\n")
   expect_match(zh, "同時校準 6 題在四個波次")
   expect_match(zh, "各題的得分是 0 到 2 分。")
-  expect_match(zh, "各波次能力值的邊際信度（marginal reliability; Green et al., 1984）在 .52 到 .66 之間")
-  expect_match(zh, "G4 有 25% 的人滿分，超過 15%，邊際信度假設的常態能力分布在這裡不完全成立，數值應保守解讀。")
+  expect_match(zh, "各波次能力值的 WLE 重測信度（reliability of the WLE; Bechger et al., 2003）在 .53 到 .66 之間")
+  expect_match(zh, "G4 有 25% 的人滿分，超過 15%，能力值在那一端被壓扁，信度無法校正這個偏誤，結果應保守解讀。")
   expect_match(en, "25% of the persons in G4 had a perfect score, more than 15%")
   expect_match(zh, "本研究保留這一題")
   # 成長模式的方法段落範本：引用的文獻都在它的清單裡
@@ -183,7 +183,7 @@ test_that("方法描述有設計、數字、版本與文獻；文獻清單都有
     expect_true(any(grepl(a, gm$refs)))
   }
   si <- kitsui_simple_si_method()
-  for (a in c("Cole", "Savalei", "Green")) {
+  for (a in c("Cole", "Savalei", "Bechger")) {
     expect_match(si$zh, a)
     expect_true(any(grepl(a, si$refs)))
   }
@@ -203,14 +203,14 @@ test_that("方法描述有設計、數字、版本與文獻；文獻清單都有
   # 寫作準則：中文不用分號；英文句子不以小寫的題號開頭
   expect_false(grepl("；", zh))
   expect_false(grepl("\\. [a-z]", en))
-  expect_true(all(grepl("Zwick|Masters|Warm|Kolen|Wright|Andersen|Holland|Rubin|Green", m$refs)))
+  expect_true(all(grepl("Zwick|Masters|Warm|Kolen|Wright|Andersen|Holland|Rubin|Bechger", m$refs)))
   expect_true(all(grepl("doi.org|Transactions|Press|Winston|Associates", KITSUI_SIMPLE_REFS)))
   # 名詞小辭典：公式是 LaTeX，引用的文獻都在清單裡
   g <- kitsui_simple_glossary()
   expect_true(all(c("部分計分模式（partial credit model, PCM; Masters, 1982）", "單指標信度校正（single-indicator reliability correction, SI; Savalei, 2019）") %in% g$term))
   expect_match(g$formula[1], "\\\\theta_j - \\\\beta_\\{ik\\}", fixed = FALSE)
   cited <- c("Masters, 1982", "Andersen, 1970", "Warm, 1989", "Cole & Preacher, 2014", "Savalei, 2019",
-             "Green et al., 1984",
+             "Bechger et al., 2003",
              "Wright & Masters, 1982", "Zwick, 2012", "Holland & Thayer, 1986")
   expect_true(all(purrr::map_lgl(cited, \(x) any(grepl(x, paste(g$term, g$meaning), fixed = TRUE)))))
   keys <- unlist(strsplit(kitsui_simple_basis()$refs, ","))
@@ -319,12 +319,12 @@ test_that("Wright map 的圖例照圖上的高低：Person-waves 最上面，Ste
   expect_lt(rank[["Step 2"]], rank[["Step 1"]])
 })
 
-test_that("測驗資訊：題數、人數、地板、天花板、α、ω、分離信度、邊際信度，每一波一列", {
+test_that("測驗資訊：題數、人數、地板、天花板、α、ω、分離信度、Bechger 信度，每一波一列", {
   res <- kitsui_simple_run(demo_prep())
   rl <- res$reliability
   expect_equal(rl$wave, c("G1", "G2", "G3", "G4"))
   expect_named(rl, c("time", "wave", "n_items", "n", "floor", "ceiling", "alpha", "omega", "separation",
-                     "marginal", "n_complete", "ability_mean", "ability_sd", "var_wle", "error_var"))
+                     "bechger", "n_complete", "ability_mean", "ability_sd", "var_wle", "error_var"))
   expect_equal(rl$n_items, c(5, 5, 5, 4))
   expect_equal(rl$ceiling[4], 0.25)
   # α 和手算的一樣（G1、全部作答的人）
@@ -334,24 +334,24 @@ test_that("測驗資訊：題數、人數、地板、天花板、α、ω、分�
   k <- ncol(X)
   expect_equal(rl$alpha[1], k / (k - 1) * (1 - sum(apply(X, 2, var)) / var(rowSums(X))))
   expect_true(all(rl$omega > 0 & rl$omega < 1))
-  # 邊際信度和 kits 一樣；天花板多的 G4，分離信度被大誤差拉低，邊際信度不會
+  # Bechger 信度和 kits 一樣；天花板多的 G4，分離信度被大誤差拉低，Bechger 信度不會
   XG4 <- res$prep$X[res$prep$persons$wave == "G4", ]
   ref <- kits::kits_marginal_rel(XG4[, colSums(!is.na(XG4)) > 0], res$item)
-  expect_equal(rl$marginal[4], ref$marginal)
-  expect_equal(rl$error_var, (1 - rl$marginal) * rl$var_wle)
-  expect_gt(rl$marginal[4] - rl$separation[4], 0.3)
+  expect_equal(rl$bechger[4], ref$bechger)
+  expect_equal(rl$error_var, (1 - rl$bechger) * rl$var_wle)
+  expect_gt(rl$bechger[4] - rl$separation[4], 0.3)
   # 計分時排除題：信度跟著換
   ex <- kitsui_simple_score(res$prep, res, "emo3")
   expect_false(isTRUE(all.equal(ex$reliability$alpha, rl$alpha)))
-  expect_false(isTRUE(all.equal(ex$reliability$marginal, rl$marginal)))
+  expect_false(isTRUE(all.equal(ex$reliability$bechger, rl$bechger)))
   m <- kitsui_simple_method(res)
-  expect_match(m$zh[2], "邊際信度（marginal reliability; Green et al., 1984）")
+  expect_match(m$zh[2], "reliability of the WLE; Bechger et al., 2003")
   expect_false(grepl("Cronbach|McDonald|分離信度", m$zh[2]))
-  expect_true(any(grepl("^Green", m$refs)))
+  expect_true(any(grepl("^Bechger", m$refs)))
   # SI 的語法：誤差變異數是 error_var
   si <- kitsui_simple_si_code(rl)
   expect_match(si, sprintf("ability_t4 ~~ %.4f*ability_t4", rl$error_var[4]), fixed = TRUE)
-  expect_match(si, sprintf("ability_t4：(1 - %.4f) × %.4f = %.4f", rl$marginal[4], rl$var_wle[4], rl$error_var[4]),
+  expect_match(si, sprintf("ability_t4：(1 - %.4f) × %.4f = %.4f", rl$bechger[4], rl$var_wle[4], rl$error_var[4]),
                fixed = TRUE)
   expect_match(si, "f4 ~ f3", fixed = TRUE)
   expect_true(all(nchar(strsplit(si, "\n")[[1]], type = "width") <= 70))

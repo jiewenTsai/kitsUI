@@ -147,10 +147,10 @@ scorefile_inputs_ui <- function(ns, r) {
     # 原文：每一波的信度
     shiny::tags$p(shiny::tags$strong("\u6bcf\u4e00\u6ce2\u7684\u4fe1\u5ea6"), class = "mb-1"),
     shiny::tags$p(class = "kit-hint", paste0(
-      # 原文：只有 WLE 與 SE 時算不出邊際信度（真分數的變異數要用逐題作答估），
-      "\u53ea\u6709 WLE \u8207 SE \u6642\u7b97\u4e0d\u51fa\u908a\u969b\u4fe1\u5ea6\uff08\u771f\u5206\u6578\u7684\u8b8a\u7570\u6578\u8981\u7528\u9010\u984c\u4f5c\u7b54\u4f30\uff09\uff0c",
-      # 原文：請填 kitsUI「測驗資訊」或 KIT 官方的邊際信度（0 到 1）。空著的格子用分離信度：
-      "\u8acb\u586b kitsUI\u300c\u6e2c\u9a57\u8cc7\u8a0a\u300d\u6216 KIT \u5b98\u65b9\u7684\u908a\u969b\u4fe1\u5ea6\uff080 \u5230 1\uff09\u3002\u7a7a\u8457\u7684\u683c\u5b50\u7528\u5206\u96e2\u4fe1\u5ea6\uff1a",
+      # 原文：只有 WLE 與 SE 時算不出 Bechger 信度（要用題目參數和逐題作答估的能力分布），
+      "\u53ea\u6709 WLE \u8207 SE \u6642\u7b97\u4e0d\u51fa Bechger \u4fe1\u5ea6\uff08\u8981\u7528\u984c\u76ee\u53c3\u6578\u548c\u9010\u984c\u4f5c\u7b54\u4f30\u7684\u80fd\u529b\u5206\u5e03\uff09\uff0c",
+      # 原文：請填 kitsUI「測驗資訊」或 KIT 官方的 Bechger 信度（0 到 1）。空著的格子用分離信度：
+      "\u8acb\u586b kitsUI\u300c\u6e2c\u9a57\u8cc7\u8a0a\u300d\u6216 KIT \u5b98\u65b9\u7684 Bechger \u4fe1\u5ea6\uff080 \u5230 1\uff09\u3002\u7a7a\u8457\u7684\u683c\u5b50\u7528\u5206\u96e2\u4fe1\u5ea6\uff1a",
       # 原文：滿分或 0 分多時它偏低很多，校正會過頭。
       "\u6eff\u5206\u6216 0 \u5206\u591a\u6642\u5b83\u504f\u4f4e\u5f88\u591a\uff0c\u6821\u6b63\u6703\u904e\u982d\u3002")),
     shiny::tags$div(class = "kit-table-scroll", shiny::tags$table(
@@ -184,8 +184,8 @@ scorefile_body_ui <- function(ns, s) {
       paste(sprintf("%s %s", info$domain[sep], info$wave[sep]), collapse = "\u3001"), "\u3002",
       # 原文：分離信度在滿分或 0 分多時偏低很多，誤差變異數會被高估，成長模式裡每一波的殘差變異數可能變成負的。
       "\u5206\u96e2\u4fe1\u5ea6\u5728\u6eff\u5206\u6216 0 \u5206\u591a\u6642\u504f\u4f4e\u5f88\u591a\uff0c\u8aa4\u5dee\u8b8a\u7570\u6578\u6703\u88ab\u9ad8\u4f30\uff0c\u6210\u9577\u6a21\u5f0f\u88e1\u6bcf\u4e00\u6ce2\u7684\u6b98\u5dee\u8b8a\u7570\u6578\u53ef\u80fd\u8b8a\u6210\u8ca0\u7684\u3002",
-      # 原文：有邊際信度時請填在上面的表。
-      "\u6709\u908a\u969b\u4fe1\u5ea6\u6642\u8acb\u586b\u5728\u4e0a\u9762\u7684\u8868\u3002",
+      # 原文：有 Bechger 信度時請填在上面的表。
+      "\u6709 Bechger \u4fe1\u5ea6\u6642\u8acb\u586b\u5728\u4e0a\u9762\u7684\u8868\u3002",
       warn = TRUE
     ),
     shiny::tags$div(class = "kit-table-scroll", shiny::tableOutput(ns("sf_table"))),
@@ -265,12 +265,12 @@ testinfo_body_ui <- function(ns, res) {
     shiny::tags$p(class = "kit-hint", paste0(
       # 原文：n_items 是這一波有人作答的題數，n 是人數。floor、ceiling 是 0 分與滿分（有作答的題都拿最高分）的比例，
       "n_items \u662f\u9019\u4e00\u6ce2\u6709\u4eba\u4f5c\u7b54\u7684\u984c\u6578\uff0cn \u662f\u4eba\u6578\u3002floor\u3001ceiling \u662f 0 \u5206\u8207\u6eff\u5206\uff08\u6709\u4f5c\u7b54\u7684\u984c\u90fd\u62ff\u6700\u9ad8\u5206\uff09\u7684\u6bd4\u4f8b\uff0c",
-      # 原文：超過 15% 時有橘色提醒。marginal 是邊際信度，論文裡報這個（方法描述已經寫好）。
-      "\u8d85\u904e 15% \u6642\u6709\u6a58\u8272\u63d0\u9192\u3002marginal \u662f\u908a\u969b\u4fe1\u5ea6\uff0c\u8ad6\u6587\u88e1\u5831\u9019\u500b\uff08\u65b9\u6cd5\u63cf\u8ff0\u5df2\u7d93\u5beb\u597d\uff09\u3002",
+      # 原文：超過 15% 時有橘色提醒。bechger 是 Bechger 信度（WLE 的重測信度），論文裡報這個（方法描述已經寫好）。
+      "\u8d85\u904e 15% \u6642\u6709\u6a58\u8272\u63d0\u9192\u3002bechger \u662f Bechger \u4fe1\u5ea6\uff08WLE \u7684\u91cd\u6e2c\u4fe1\u5ea6\uff09\uff0c\u8ad6\u6587\u88e1\u5831\u9019\u500b\uff08\u65b9\u6cd5\u63cf\u8ff0\u5df2\u7d93\u5beb\u597d\uff09\u3002",
       # 原文：alpha、omega、separation（分離信度）當參考：α、ω 用原始分數、只用每一題都有作答的人，
       "alpha\u3001omega\u3001separation\uff08\u5206\u96e2\u4fe1\u5ea6\uff09\u7576\u53c3\u8003\uff1a\u03b1\u3001\u03c9 \u7528\u539f\u59cb\u5206\u6578\u3001\u53ea\u7528\u6bcf\u4e00\u984c\u90fd\u6709\u4f5c\u7b54\u7684\u4eba\uff0c",
-      # 原文：邊際信度看的是能力值的誤差，定義不同，數字不必相同。
-      "\u908a\u969b\u4fe1\u5ea6\u770b\u7684\u662f\u80fd\u529b\u503c\u7684\u8aa4\u5dee\uff0c\u5b9a\u7fa9\u4e0d\u540c\uff0c\u6578\u5b57\u4e0d\u5fc5\u76f8\u540c\u3002",
+      # 原文：Bechger 信度看的是能力值本身，定義不同，數字不必相同。
+      "Bechger \u4fe1\u5ea6\u770b\u7684\u662f\u80fd\u529b\u503c\u672c\u8eab\uff0c\u5b9a\u7fa9\u4e0d\u540c\uff0c\u6578\u5b57\u4e0d\u5fc5\u76f8\u540c\u3002",
       # 原文：error_var 是 SI 用的誤差變異數（見下面）。
       "error_var \u662f SI \u7528\u7684\u8aa4\u5dee\u8b8a\u7570\u6578\uff08\u898b\u4e0b\u9762\uff09\u3002",
       # 原文：下載的 CSV 另外有 n_complete（α、ω 用的人數）、ability_mean、ability_sd（估計的能力分布）
@@ -282,14 +282,14 @@ testinfo_body_ui <- function(ns, res) {
       # 原文：公式
       "\u516c\u5f0f",
       shiny::withMathJax(
-        # 原文：邊際信度：每一個能力值的條件信度，在這一波估計的能力分布 \\(N(\\mu, \\sigma^2)\\) 上取平均；
-        shiny::tags$p("\u908a\u969b\u4fe1\u5ea6\uff1a\u6bcf\u4e00\u500b\u80fd\u529b\u503c\u7684\u689d\u4ef6\u4fe1\u5ea6\uff0c\u5728\u9019\u4e00\u6ce2\u4f30\u8a08\u7684\u80fd\u529b\u5206\u5e03 \\(N(\\mu, \\sigma^2)\\) \u4e0a\u53d6\u5e73\u5747\uff1b",
-                      # 原文：\\(I(\\theta)\\) 是作答的題的測驗資訊。
-                      "\\(I(\\theta)\\) \u662f\u4f5c\u7b54\u7684\u984c\u7684\u6e2c\u9a57\u8cc7\u8a0a\u3002"),
-        shiny::tags$div("$$\\rho_m = \\int \\frac{\\sigma^2 I(\\theta)}{\\sigma^2 I(\\theta) + 1}\\,\\phi(\\theta; \\mu, \\sigma^2)\\,d\\theta$$"),
+        # 原文：Bechger 信度：真分數 \\(T = E[\\hat{\\theta} \\mid \\theta]\\)（重測無限多次的 WLE 平均）
+        shiny::tags$p("Bechger \u4fe1\u5ea6\uff1a\u771f\u5206\u6578 \\(T = E[\\hat{\\theta} \\mid \\theta]\\)\uff08\u91cd\u6e2c\u7121\u9650\u591a\u6b21\u7684 WLE \u5e73\u5747\uff09",
+                      # 原文：的變異占 WLE 變異的比例，在這一波估計的能力分布 \\(N(\\mu, \\sigma^2)\\) 上精確算。
+                      "\u7684\u8b8a\u7570\u5360 WLE \u8b8a\u7570\u7684\u6bd4\u4f8b\uff0c\u5728\u9019\u4e00\u6ce2\u4f30\u8a08\u7684\u80fd\u529b\u5206\u5e03 \\(N(\\mu, \\sigma^2)\\) \u4e0a\u7cbe\u78ba\u7b97\u3002"),
+        shiny::tags$div("$$\\rho_B = \\frac{\\mathrm{Var}(E[\\hat{\\theta} \\mid \\theta])}{\\mathrm{Var}(E[\\hat{\\theta} \\mid \\theta]) + E[\\mathrm{Var}(\\hat{\\theta} \\mid \\theta)]}$$"),
         # 原文：SI 的誤差變異數：
         shiny::tags$p("SI \u7684\u8aa4\u5dee\u8b8a\u7570\u6578\uff1a"),
-        shiny::tags$div("$$\\mathrm{Var}(e) = (1 - \\rho_m)\\,\\mathrm{Var}(\\hat{\\theta}^{WLE})$$")
+        shiny::tags$div("$$\\mathrm{Var}(e) = (1 - \\rho_B)\\,\\mathrm{Var}(\\hat{\\theta}^{WLE})$$")
       )
     ),
     # 原文：單指標信度校正（SI）
@@ -303,8 +303,8 @@ testinfo_body_ui <- function(ns, res) {
       "\u53ea\u6bd4\u8f03\u5404\u6ce2\u7684\u5e73\u5747\u3001\u6216\u8dd1\u6f5b\u5728\u6210\u9577\u6a21\u5f0f\uff08\u7c21\u6613\u6a21\u5f0f\u7684 growth.R\uff09\uff0c\u4e0d\u9700\u8981 SI\u3002",
       # 原文：SI 把每一波的能力值當作潛在變項的唯一指標，誤差變異數固定為上表的 error_var。
       "SI \u628a\u6bcf\u4e00\u6ce2\u7684\u80fd\u529b\u503c\u7576\u4f5c\u6f5b\u5728\u8b8a\u9805\u7684\u552f\u4e00\u6307\u6a19\uff0c\u8aa4\u5dee\u8b8a\u7570\u6578\u56fa\u5b9a\u70ba\u4e0a\u8868\u7684 error_var\u3002",
-      # 原文：邊際信度低於 .5 的波次，校正後的結果不可靠（例如標準化係數大於 1）。
-      "\u908a\u969b\u4fe1\u5ea6\u4f4e\u65bc .5 \u7684\u6ce2\u6b21\uff0c\u6821\u6b63\u5f8c\u7684\u7d50\u679c\u4e0d\u53ef\u9760\uff08\u4f8b\u5982\u6a19\u6e96\u5316\u4fc2\u6578\u5927\u65bc 1\uff09\u3002"
+      # 原文：Bechger 信度低於 .5 的波次，校正後的結果不可靠（例如標準化係數大於 1）。
+      "Bechger \u4fe1\u5ea6\u4f4e\u65bc .5 \u7684\u6ce2\u6b21\uff0c\u6821\u6b63\u5f8c\u7684\u7d50\u679c\u4e0d\u53ef\u9760\uff08\u4f8b\u5982\u6a19\u6e96\u5316\u4fc2\u6578\u5927\u65bc 1\uff09\u3002"
     )),
     shiny::tags$p(class = "kit-hint", paste0(
       # 原文：語法讀簡易模式下載的 scores.csv（每人一列），
@@ -313,29 +313,31 @@ testinfo_body_ui <- function(ns, res) {
       testinfo_wave_map(rl), "\u3002"
     )),
     if (si_ok) kitDesign::kit_code(kitsui_simple_si_code(rl, res$prep$has_wave), label = "si.R") else
-      # 原文：這一次的邊際信度算不出來，所以沒有 SI 的語法。
-      shiny::tags$p(class = "kit-hint", "\u9019\u4e00\u6b21\u7684\u908a\u969b\u4fe1\u5ea6\u7b97\u4e0d\u51fa\u4f86\uff0c\u6240\u4ee5\u6c92\u6709 SI \u7684\u8a9e\u6cd5\u3002"),
+      # 原文：這一次的 Bechger 信度算不出來，所以沒有 SI 的語法。
+      shiny::tags$p(class = "kit-hint", "\u9019\u4e00\u6b21\u7684 Bechger \u4fe1\u5ea6\u7b97\u4e0d\u51fa\u4f86\uff0c\u6240\u4ee5\u6c92\u6709 SI \u7684\u8a9e\u6cd5\u3002"),
     # 原文：SI 的方法段落範本（用了 si.R 才貼）
     kitDesign::kit_detail("SI \u7684\u65b9\u6cd5\u6bb5\u843d\u7bc4\u672c\uff08\u7528\u4e86 si.R \u624d\u8cbc\uff09", simple_method_ui(kitsui_simple_si_method()))
   )
 }
 
-# 提醒：地板或天花板超過 15%、邊際信度低於 .5 的波次
+# 提醒：地板或天花板超過 15%、Bechger 信度低於 .5 的波次
 testinfo_warning_ui <- function(rl) {
   issues <- kitsui_testinfo_issues(rl)
   shiny::tagList(
     if (length(issues$extreme) > 0) kitDesign::kit_callout(
       # 原文：地板或天花板超過 15%： | 、 | 。
       shiny::tags$strong("\u5730\u677f\u6216\u5929\u82b1\u677f\u8d85\u904e 15%\uff1a"), paste(issues$extreme, collapse = "\u3001"), "\u3002",
-      # 原文：題目對這些波次太容易（或太難），能力值的誤差大，能力分布也不像常態，邊際信度只是概略的值。
-      "\u984c\u76ee\u5c0d\u9019\u4e9b\u6ce2\u6b21\u592a\u5bb9\u6613\uff08\u6216\u592a\u96e3\uff09\uff0c\u80fd\u529b\u503c\u7684\u8aa4\u5dee\u5927\uff0c\u80fd\u529b\u5206\u5e03\u4e5f\u4e0d\u50cf\u5e38\u614b\uff0c\u908a\u969b\u4fe1\u5ea6\u53ea\u662f\u6982\u7565\u7684\u503c\u3002",
-      # 原文：論文裡照樣報這些波次的邊際信度，並寫出滿分或 0 分的比例（方法描述已經寫好）。
-      "\u8ad6\u6587\u88e1\u7167\u6a23\u5831\u9019\u4e9b\u6ce2\u6b21\u7684\u908a\u969b\u4fe1\u5ea6\uff0c\u4e26\u5beb\u51fa\u6eff\u5206\u6216 0 \u5206\u7684\u6bd4\u4f8b\uff08\u65b9\u6cd5\u63cf\u8ff0\u5df2\u7d93\u5beb\u597d\uff09\u3002",
+      # 原文：題目對這些波次太容易（或太難），能力值在那一端被壓扁（再高的能力也只能拿到滿分那一個能力值）。
+      "\u984c\u76ee\u5c0d\u9019\u4e9b\u6ce2\u6b21\u592a\u5bb9\u6613\uff08\u6216\u592a\u96e3\uff09\uff0c\u80fd\u529b\u503c\u5728\u90a3\u4e00\u7aef\u88ab\u58d3\u6241\uff08\u518d\u9ad8\u7684\u80fd\u529b\u4e5f\u53ea\u80fd\u62ff\u5230\u6eff\u5206\u90a3\u4e00\u500b\u80fd\u529b\u503c\uff09\u3002",
+      # 原文：信度處理的是誤差，修不了壓扁：論文裡照樣報這些波次的信度並寫出滿分或 0 分的比例（方法描述已經寫好），
+      "\u4fe1\u5ea6\u8655\u7406\u7684\u662f\u8aa4\u5dee\uff0c\u4fee\u4e0d\u4e86\u58d3\u6241\uff1a\u8ad6\u6587\u88e1\u7167\u6a23\u5831\u9019\u4e9b\u6ce2\u6b21\u7684\u4fe1\u5ea6\u4e26\u5beb\u51fa\u6eff\u5206\u6216 0 \u5206\u7684\u6bd4\u4f8b\uff08\u65b9\u6cd5\u63cf\u8ff0\u5df2\u7d93\u5beb\u597d\uff09\uff0c",
+      # 原文：用這些波次做成長或預測時要小心。
+      "\u7528\u9019\u4e9b\u6ce2\u6b21\u505a\u6210\u9577\u6216\u9810\u6e2c\u6642\u8981\u5c0f\u5fc3\u3002",
       warn = TRUE
     ),
     if (length(issues$low) > 0) kitDesign::kit_callout(
-      # 原文：邊際信度低於 .5： | 、 | 。
-      shiny::tags$strong("\u908a\u969b\u4fe1\u5ea6\u4f4e\u65bc .5\uff1a"), paste(issues$low, collapse = "\u3001"), "\u3002",
+      # 原文：Bechger 信度低於 .5： | 、 | 。
+      shiny::tags$strong("Bechger \u4fe1\u5ea6\u4f4e\u65bc .5\uff1a"), paste(issues$low, collapse = "\u3001"), "\u3002",
       # 原文：這些波次的個人分數要小心解釋，SI 的結果也可能不可靠。
       "\u9019\u4e9b\u6ce2\u6b21\u7684\u500b\u4eba\u5206\u6578\u8981\u5c0f\u5fc3\u89e3\u91cb\uff0cSI \u7684\u7d50\u679c\u4e5f\u53ef\u80fd\u4e0d\u53ef\u9760\u3002",
       warn = TRUE
@@ -347,7 +349,7 @@ testinfo_warning_ui <- function(rl) {
 testinfo_display <- function(rl) {
   d <- rl |>
     dplyr::mutate(floor = kitsui_pct(.data$floor), ceiling = kitsui_pct(.data$ceiling)) |>
-    dplyr::select("wave", "n_items", "n", "floor", "ceiling", "alpha", "omega", "separation", "marginal",
+    dplyr::select("wave", "n_items", "n", "floor", "ceiling", "alpha", "omega", "separation", "bechger",
                   "error_var")
   if (all(!nzchar(d$wave))) d$wave <- NULL
   d

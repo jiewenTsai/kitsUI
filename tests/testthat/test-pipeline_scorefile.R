@@ -14,7 +14,7 @@ sim_scorefile <- function(n = 400) {
     sj <- kits::kits_subj(X, item)
     out[[sprintf("lan_t%d_wle", t + 1)]] <- sj$theta
     out[[sprintf("lan_t%d_se", t + 1)]] <- sj$se
-    rel <- c(rel, kits::kits_marginal_rel(X, item)$marginal)
+    rel <- c(rel, kits::kits_marginal_rel(X, item)$bechger)
   }
   list(df = tibble::as_tibble(out), rel = rel)
 }
@@ -47,7 +47,7 @@ test_that("信度：填的用填的，沒填的用分離信度；誤差變異數
   expect_equal(kitsui_scorefile_info(d$df, m$map, c(1.5, NA, -1))$source, rep("separation", 3))
 })
 
-test_that("lavaan 的 LGM 語法能跑；用邊際信度時每一波的殘差變異數接近真值 0.09", {
+test_that("lavaan 的 LGM 語法能跑；用 Bechger 信度時每一波的殘差變異數接近真值 0.09", {
   skip_if_not_installed("lavaan")
   d <- sim_scorefile()
   m <- kitsui_scorefile_map(d$df)

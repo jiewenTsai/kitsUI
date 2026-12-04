@@ -131,11 +131,11 @@ test_that("測驗資訊分頁：還沒算時是說明；算好後有表、提醒
                 "ability_t1 是 G1、ability_t2 是 G2", "什麼時候要用")) {
       expect_match(html, s, fixed = TRUE)
     }
-    for (s in c("n_items", "floor", "ceiling", "alpha", "omega", "separation", "marginal", "error_var", "25%")) {
+    for (s in c("n_items", "floor", "ceiling", "alpha", "omega", "separation", "bechger", "error_var", "25%")) {
       expect_match(output$table, s, fixed = TRUE)
     }
     d <- kit_test_dl_csv(output, session, "dl_testinfo")
     expect_equal(nrow(d), 4)
-    expect_true(all(c("marginal", "error_var", "ability_sd") %in% names(d)))
+    expect_true(all(c("bechger", "error_var", "ability_sd") %in% names(d)))
   })
 })

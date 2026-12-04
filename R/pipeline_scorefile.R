@@ -1,7 +1,7 @@
 # 分數檔（每人一列，每個構面每一波有 WLE 與 SE）：各構面各波次的信度、Var(WLE)、
 # 單指標信度校正（SI）的誤差變異數，以及每個構面一個潛在成長模式（LGM）的 lavaan、Mplus 語法。
 # 欄名照「構面_波次_wle」「構面_波次_se」配對（例如 lan_t1_wle、lan_t1_se）。
-# 只有 WLE 與 SE 時算不出修正式邊際信度（真分數的變異數要用逐題作答估），所以信度由使用者填，
+# 只有 WLE 與 SE 時算不出 Bechger 信度（要題目參數和逐題作答估的能力分布），所以信度由使用者填，
 # 沒有填的用分離信度（滿分或 0 分多時偏低）。
 
 #' 配對欄位：構面、波次、WLE 欄、SE 欄（照欄位出現的順序）
@@ -181,8 +181,8 @@ kitsui_scorefile_method <- function(info, times) {
   # 原文：、
   cells <- \(x) paste(sprintf("%s %s", info$domain[x], info$wave[x]), collapse = "\u3001")
   rel_zh <- c(
-    # 原文：%s信度使用邊際信度（marginal reliability; Green et al., 1984）。
-    if (any(!sep)) sprintf("%s\u4fe1\u5ea6\u4f7f\u7528\u908a\u969b\u4fe1\u5ea6\uff08marginal reliability; Green et al., 1984\uff09\u3002",
+    # 原文：%s信度使用 WLE 的重測信度（Bechger et al., 2003）。
+    if (any(!sep)) sprintf("%s\u4fe1\u5ea6\u4f7f\u7528 WLE \u7684\u91cd\u6e2c\u4fe1\u5ea6\uff08Bechger et al., 2003\uff09\u3002",
                            # 原文： 的
                            if (any(sep)) paste0(cells(!sep), " \u7684") else ""),
     # 原文：%s的信度使用分離信度（person separation reliability; Wright & Masters, 1982）。
@@ -190,14 +190,14 @@ kitsui_scorefile_method <- function(info, times) {
                           if (any(!sep)) paste0(cells(sep), " ") else "")
   )
   rel_en <- c(
-    if (any(!sep)) sprintf("The reliability was the marginal reliability (Green et al., 1984)%s.",
+    if (any(!sep)) sprintf("The reliability was the retest reliability of the WLE (Bechger et al., 2003)%s.",
                            # 原文：、
                            if (any(sep)) paste0(" for ", gsub("\u3001", ", ", cells(!sep))) else ""),
     if (any(sep)) sprintf("The person separation reliability (Wright & Masters, 1982) was used%s.",
                           # 原文：、
                           if (any(!sep)) paste0(" for ", gsub("\u3001", ", ", cells(sep))) else "")
   )
-  keys <- c("bollen", "savalei", "enders", "rosseel2012", "green"[any(!sep)], "wright_masters"[any(sep)])
+  keys <- c("bollen", "savalei", "enders", "rosseel2012", "bechger"[any(!sep)], "wright_masters"[any(sep)])
   list(
     # 原文：各構面的能力值以潛在成長模式（latent growth model, LGM; Bollen & Curran, 2006）分析，
     zh = paste0("\u5404\u69cb\u9762\u7684\u80fd\u529b\u503c\u4ee5\u6f5b\u5728\u6210\u9577\u6a21\u5f0f\uff08latent growth model, LGM; Bollen & Curran, 2006\uff09\u5206\u6790\uff0c",

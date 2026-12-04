@@ -1,5 +1,13 @@
 # kitsUI 0.9.5
 
+* The reliability reported is now the reliability of the WLE itself, rho_B (Bechger et al., 2003;
+  kits 0.28.0, column `bechger`): Var(E[WLE | theta]) / Var(WLE), the retest correlation of the
+  WLE, exact under the PCM. It replaces the marginal reliability in 測驗資訊, the method
+  paragraphs, the glossary and the SI code: the SI error variance is (1 − rho_B) × Var(WLE), so the
+  latent variable is the true score of the WLE and its error is uncorrelated with it exactly. The
+  floor and ceiling note now says that more than 15% zero or perfect scores compress the abilities
+  at that end, which no reliability corrects. α, ω and the separation reliability stay as
+  references.
 * 測驗資訊 has a second source: a score file with one row per person and, for each domain and
   wave, a WLE and its SE (columns `<domain>_<wave>_wle`, `<domain>_<wave>_se`; CSV or SAV). For
   each domain and wave it gives n, Var(WLE), the mean squared SE, the separation reliability, the

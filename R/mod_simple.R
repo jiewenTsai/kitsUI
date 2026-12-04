@@ -610,11 +610,11 @@ simple_plot_height <- function(n, extra = 0) {
 simple_reliability_ui <- function(res) {
   rl <- res$reliability
   r2 <- \(x) sub("^(-?)0\\.", "\\1.", sprintf("%.2f", x))
-  m <- rl$marginal[!is.na(rl$marginal)]
-  # 原文：（邊際信度 %s）
-  rng <- if (length(m) == 0) "" else if (length(m) == 1) sprintf("\uff08\u908a\u969b\u4fe1\u5ea6 %s\uff09", r2(m)) else
-    # 原文：（各波次的邊際信度 %s 到 %s）
-    sprintf("\uff08\u5404\u6ce2\u6b21\u7684\u908a\u969b\u4fe1\u5ea6 %s \u5230 %s\uff09", r2(min(m)), r2(max(m)))
+  m <- rl$bechger[!is.na(rl$bechger)]
+  # 原文：（Bechger 信度 %s）
+  rng <- if (length(m) == 0) "" else if (length(m) == 1) sprintf("\uff08Bechger \u4fe1\u5ea6 %s\uff09", r2(m)) else
+    # 原文：（各波次的 Bechger 信度 %s 到 %s）
+    sprintf("\uff08\u5404\u6ce2\u6b21\u7684 Bechger \u4fe1\u5ea6 %s \u5230 %s\uff09", r2(min(m)), r2(max(m)))
   issues <- unlist(kitsui_testinfo_issues(rl))
   if (length(issues) == 0) {
     return(shiny::tags$p(class = "kit-hint",
@@ -870,8 +870,8 @@ SIMPLE_ZIP_FILES <- c(
   stability_steps.csv = "\u5171\u540c\u984c\u8de8\u6ce2\u7a69\u5b9a\u6027\uff1a\u6bcf\u4e00\u5c0d\u6ce2\u6b21\u3001\u6bcf\u500b\u6b65\u9a5f\u7684\u5dee\u7570",
   # 原文：各波次能力值的人數、平均、標準差
   waves.csv = "\u5404\u6ce2\u6b21\u80fd\u529b\u503c\u7684\u4eba\u6578\u3001\u5e73\u5747\u3001\u6a19\u6e96\u5dee",
-  # 原文：測驗資訊（每一波一列）：題數、人數、地板、天花板、α、ω、分離信度、邊際信度、SI 的誤差變異數
-  test_info.csv = "\u6e2c\u9a57\u8cc7\u8a0a\uff08\u6bcf\u4e00\u6ce2\u4e00\u5217\uff09\uff1a\u984c\u6578\u3001\u4eba\u6578\u3001\u5730\u677f\u3001\u5929\u82b1\u677f\u3001\u03b1\u3001\u03c9\u3001\u5206\u96e2\u4fe1\u5ea6\u3001\u908a\u969b\u4fe1\u5ea6\u3001SI \u7684\u8aa4\u5dee\u8b8a\u7570\u6578",
+  # 原文：測驗資訊（每一波一列）：題數、人數、地板、天花板、α、ω、分離信度、Bechger 信度、SI 的誤差變異數
+  test_info.csv = "\u6e2c\u9a57\u8cc7\u8a0a\uff08\u6bcf\u4e00\u6ce2\u4e00\u5217\uff09\uff1a\u984c\u6578\u3001\u4eba\u6578\u3001\u5730\u677f\u3001\u5929\u82b1\u677f\u3001\u03b1\u3001\u03c9\u3001\u5206\u96e2\u4fe1\u5ea6\u3001Bechger \u4fe1\u5ea6\u3001SI \u7684\u8aa4\u5dee\u8b8a\u7570\u6578",
   # 原文：每人一列的能力值（id、ability_t1…、ability_se_t1…）：跑 SEM、成長模式用這個
   scores.csv = "\u6bcf\u4eba\u4e00\u5217\u7684\u80fd\u529b\u503c\uff08id\u3001ability_t1\u2026\u3001ability_se_t1\u2026\uff09\uff1a\u8dd1 SEM\u3001\u6210\u9577\u6a21\u5f0f\u7528\u9019\u500b",
   # 原文：一列一人一波的能力值（id、wave、time、ability、ability_se）：給多層次模式用

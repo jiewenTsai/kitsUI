@@ -19,7 +19,7 @@ Imports:
     dplyr (>= 1.1.0),
     haven,
     kitDesign (>= 0.8.0),
-    kits (>= 0.27.0),
+    kits (>= 0.28.0),
     plotly,
     purrr,
     readr,
