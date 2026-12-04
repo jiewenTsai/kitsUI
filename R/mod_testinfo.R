@@ -388,8 +388,8 @@ testinfo_body_ui <- function(ns, res) {
     shiny::tags$p(class = "kit-hint", paste0(
       # 原文：n_items 是這一波有人作答的題數，n 是人數。floor、ceiling 是 0 分與滿分（有作答的題都拿最高分）的比例，
       "n_items \u662f\u9019\u4e00\u6ce2\u6709\u4eba\u4f5c\u7b54\u7684\u984c\u6578\uff0cn \u662f\u4eba\u6578\u3002floor\u3001ceiling \u662f 0 \u5206\u8207\u6eff\u5206\uff08\u6709\u4f5c\u7b54\u7684\u984c\u90fd\u62ff\u6700\u9ad8\u5206\uff09\u7684\u6bd4\u4f8b\uff0c",
-      # 原文：超過 5% 時有提醒，超過 15% 時是橘色提醒。bechger 是 Bechger 信度（WLE 的重測信度），論文裡報這個（方法描述已經寫好）。
-      "\u8d85\u904e 5% \u6642\u6709\u63d0\u9192\uff0c\u8d85\u904e 15% \u6642\u662f\u6a58\u8272\u63d0\u9192\u3002bechger \u662f Bechger \u4fe1\u5ea6\uff08WLE \u7684\u91cd\u6e2c\u4fe1\u5ea6\uff09\uff0c\u8ad6\u6587\u88e1\u5831\u9019\u500b\uff08\u65b9\u6cd5\u63cf\u8ff0\u5df2\u7d93\u5beb\u597d\uff09\u3002",
+      # 原文：超過 5% 時有提醒，超過 15% 時是橘色提醒。bechger 是 Bechger 信度（估計能力值的信度，由模式算出，不需要重測），論文裡報這個（方法描述已經寫好）。
+      "\u8d85\u904e 5% \u6642\u6709\u63d0\u9192\uff0c\u8d85\u904e 15% \u6642\u662f\u6a58\u8272\u63d0\u9192\u3002bechger \u662f Bechger \u4fe1\u5ea6\uff08\u4f30\u8a08\u80fd\u529b\u503c\u7684\u4fe1\u5ea6\uff0c\u7531\u6a21\u5f0f\u7b97\u51fa\uff0c\u4e0d\u9700\u8981\u91cd\u6e2c\uff09\uff0c\u8ad6\u6587\u88e1\u5831\u9019\u500b\uff08\u65b9\u6cd5\u63cf\u8ff0\u5df2\u7d93\u5beb\u597d\uff09\u3002",
       # 原文：alpha、omega、separation（分離信度）當參考：α、ω 用原始分數、只用每一題都有作答的人，
       "alpha\u3001omega\u3001separation\uff08\u5206\u96e2\u4fe1\u5ea6\uff09\u7576\u53c3\u8003\uff1a\u03b1\u3001\u03c9 \u7528\u539f\u59cb\u5206\u6578\u3001\u53ea\u7528\u6bcf\u4e00\u984c\u90fd\u6709\u4f5c\u7b54\u7684\u4eba\uff0c",
       # 原文：Bechger 信度看的是能力值本身，定義不同，數字不必相同。
@@ -407,10 +407,12 @@ testinfo_body_ui <- function(ns, res) {
       shiny::withMathJax(
         # 原文：估計能力值的信度（Bechger et al., 2003）：真分數 \\(T = E[\\mathrm{WLE} \\mid \\theta]\\)，
         shiny::tags$p("\u4f30\u8a08\u80fd\u529b\u503c\u7684\u4fe1\u5ea6\uff08Bechger et al., 2003\uff09\uff1a\u771f\u5206\u6578 \\(T = E[\\mathrm{WLE} \\mid \\theta]\\)\uff0c",
-                      # 原文：也就是同一兒童重複施測無限多次的 WLE 平均。信度是 T 的變異占 WLE 變異的比例，
-                      "\u4e5f\u5c31\u662f\u540c\u4e00\u5152\u7ae5\u91cd\u8907\u65bd\u6e2c\u7121\u9650\u591a\u6b21\u7684 WLE \u5e73\u5747\u3002\u4fe1\u5ea6\u662f T \u7684\u8b8a\u7570\u5360 WLE \u8b8a\u7570\u7684\u6bd4\u4f8b\uff0c",
-                      # 原文：在該波估計的能力分布 \\(N(\\mu, \\sigma^2)\\) 上算出：
-                      "\u5728\u8a72\u6ce2\u4f30\u8a08\u7684\u80fd\u529b\u5206\u5e03 \\(N(\\mu, \\sigma^2)\\) \u4e0a\u7b97\u51fa\uff1a"),
+                      # 原文：是能力為 \\(\\theta\\) 的兒童在所有可能的作答下 WLE 的平均。信度是 T 的變異占 WLE 變異的比例。
+                      "\u662f\u80fd\u529b\u70ba \\(\\theta\\) \u7684\u5152\u7ae5\u5728\u6240\u6709\u53ef\u80fd\u7684\u4f5c\u7b54\u4e0b WLE \u7684\u5e73\u5747\u3002\u4fe1\u5ea6\u662f T \u7684\u8b8a\u7570\u5360 WLE \u8b8a\u7570\u7684\u6bd4\u4f8b\u3002",
+                      # 原文：這個值不需要重測資料：用題目參數算出每個 \\(\\theta\\) 的 WLE 平均與變異數，
+                      "\u9019\u500b\u503c\u4e0d\u9700\u8981\u91cd\u6e2c\u8cc7\u6599\uff1a\u7528\u984c\u76ee\u53c3\u6578\u7b97\u51fa\u6bcf\u500b \\(\\theta\\) \u7684 WLE \u5e73\u5747\u8207\u8b8a\u7570\u6578\uff0c",
+                      # 原文：再在該波估計的能力分布 \\(N(\\mu, \\sigma^2)\\) 上取平均：
+                      "\u518d\u5728\u8a72\u6ce2\u4f30\u8a08\u7684\u80fd\u529b\u5206\u5e03 \\(N(\\mu, \\sigma^2)\\) \u4e0a\u53d6\u5e73\u5747\uff1a"),
         shiny::tags$div("$$\\rho = \\frac{\\mathrm{Var}(T)}{\\mathrm{Var}(T) + E[\\mathrm{Var}(\\mathrm{WLE} \\mid \\theta)]}$$"),
         # 原文：SI 的誤差變異數 = (1 − ρ) × 樣本 Var(WLE)
         shiny::tags$p("SI \u7684\u8aa4\u5dee\u8b8a\u7570\u6578 = (1 \u2212 \u03c1) \u00d7 \u6a23\u672c Var(WLE)")

@@ -3147,7 +3147,7 @@
       "checksum": "68b5c7491d145f7551e849b070dc4f8a"
     },
     "R/mod_testinfo.R": {
-      "checksum": "5d9d589059e1a0c3bab5c80731eef8ef"
+      "checksum": "a8f17e6e7e772d533667273422d401b8"
     },
     "R/pipeline_bank.R": {
       "checksum": "aeef8a1c3194f8694155f85074d69f60"
@@ -3180,7 +3180,7 @@
       "checksum": "68383d04c7efef63f73a33efed6ff218"
     },
     "R/pipeline_simple.R": {
-      "checksum": "e19c1902014af28a9d05448fe19b2f31"
+      "checksum": "4f1d25298fc0dabad1dd907209132752"
     },
     "R/pipeline_status.R": {
       "checksum": "9e6056000f61c56fd39a7370fe785747"

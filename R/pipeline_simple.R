@@ -1190,8 +1190,8 @@ kitsui_simple_basis <- function() {
     "warm,rubin",
     # 原文：信度、地板與天花板
     "\u4fe1\u5ea6\u3001\u5730\u677f\u8207\u5929\u82b1\u677f",
-    # 原文：每一波的信度用 Bechger 信度：WLE 的重測信度，由題目參數和這一波估計的能力分布算出。
-    paste0("\u6bcf\u4e00\u6ce2\u7684\u4fe1\u5ea6\u7528 Bechger \u4fe1\u5ea6\uff1aWLE \u7684\u91cd\u6e2c\u4fe1\u5ea6\uff0c\u7531\u984c\u76ee\u53c3\u6578\u548c\u9019\u4e00\u6ce2\u4f30\u8a08\u7684\u80fd\u529b\u5206\u5e03\u7b97\u51fa\u3002",
+    # 原文：每一波的信度用 Bechger 信度：估計能力值的信度，由題目參數和這一波估計的能力分布算出，不需要重測資料。
+    paste0("\u6bcf\u4e00\u6ce2\u7684\u4fe1\u5ea6\u7528 Bechger \u4fe1\u5ea6\uff1a\u4f30\u8a08\u80fd\u529b\u503c\u7684\u4fe1\u5ea6\uff0c\u7531\u984c\u76ee\u53c3\u6578\u548c\u9019\u4e00\u6ce2\u4f30\u8a08\u7684\u80fd\u529b\u5206\u5e03\u7b97\u51fa\uff0c\u4e0d\u9700\u8981\u91cd\u6e2c\u8cc7\u6599\u3002",
            # 原文：0 分或滿分超過 15% 時提醒，這時能力值在那一端被壓扁，信度修不了。
            "0 \u5206\u6216\u6eff\u5206\u8d85\u904e 15% \u6642\u63d0\u9192\uff0c\u9019\u6642\u80fd\u529b\u503c\u5728\u90a3\u4e00\u7aef\u88ab\u58d3\u6241\uff0c\u4fe1\u5ea6\u4fee\u4e0d\u4e86\u3002",
            # 原文：α、ω、分離信度列在測驗資訊分頁當參考。
@@ -1263,10 +1263,10 @@ kitsui_simple_glossary <- function() {
     NA,
     # 原文：Bechger 信度（reliability of the WLE; Bechger et al., 2003）
     "Bechger \u4fe1\u5ea6\uff08reliability of the WLE; Bechger et al., 2003\uff09",
-    # 原文：把同一個人重測無限多次，WLE 的平均是他的真分數 \\(T = E[\\hat{\\theta} \\mid \\theta]\\)。
-    paste0("\u628a\u540c\u4e00\u500b\u4eba\u91cd\u6e2c\u7121\u9650\u591a\u6b21\uff0cWLE \u7684\u5e73\u5747\u662f\u4ed6\u7684\u771f\u5206\u6578 \\(T = E[\\hat{\\theta} \\mid \\theta]\\)\u3002",
-           # 原文：Bechger 信度是真分數的變異占 WLE 變異的比例，也就是兩次獨立施測的 WLE 的相關。
-           "Bechger \u4fe1\u5ea6\u662f\u771f\u5206\u6578\u7684\u8b8a\u7570\u5360 WLE \u8b8a\u7570\u7684\u6bd4\u4f8b\uff0c\u4e5f\u5c31\u662f\u5169\u6b21\u7368\u7acb\u65bd\u6e2c\u7684 WLE \u7684\u76f8\u95dc\u3002",
+    # 原文：能力為 \\(\\theta\\) 的人在所有可能的作答下，WLE 的平均是他的真分數 \\(T = E[\\hat{\\theta} \\mid \\theta]\\)。
+    paste0("\u80fd\u529b\u70ba \\(\\theta\\) \u7684\u4eba\u5728\u6240\u6709\u53ef\u80fd\u7684\u4f5c\u7b54\u4e0b\uff0cWLE \u7684\u5e73\u5747\u662f\u4ed6\u7684\u771f\u5206\u6578 \\(T = E[\\hat{\\theta} \\mid \\theta]\\)\u3002",
+           # 原文：Bechger 信度是真分數的變異占 WLE 變異的比例。這個值不需要重測資料：
+           "Bechger \u4fe1\u5ea6\u662f\u771f\u5206\u6578\u7684\u8b8a\u7570\u5360 WLE \u8b8a\u7570\u7684\u6bd4\u4f8b\u3002\u9019\u500b\u503c\u4e0d\u9700\u8981\u91cd\u6e2c\u8cc7\u6599\uff1a",
            # 原文：WLE 只由總分決定，所以用題目參數和這一波估計的能力分布 \\(N(\\mu, \\sigma^2)\\)
            "WLE \u53ea\u7531\u7e3d\u5206\u6c7a\u5b9a\uff0c\u6240\u4ee5\u7528\u984c\u76ee\u53c3\u6578\u548c\u9019\u4e00\u6ce2\u4f30\u8a08\u7684\u80fd\u529b\u5206\u5e03 \\(N(\\mu, \\sigma^2)\\)",
            # 原文：（題目參數固定）就能精確算出，不用近似。誤差在每一個 \\(\\theta\\) 下的平均都是 0，
@@ -1533,8 +1533,8 @@ kitsui_simple_method <- function(res) {
   )
   rel_zh <- paste0(
     if (!is.na(span(rl$bechger))) sprintf(
-      # 原文：%s能力值的 WLE 重測信度（reliability of the WLE; Bechger et al., 2003）%s，以資料估計的能力平均數與變異數計算。
-      "%s\u80fd\u529b\u503c\u7684 WLE \u91cd\u6e2c\u4fe1\u5ea6\uff08reliability of the WLE; Bechger et al., 2003\uff09%s\uff0c\u4ee5\u8cc7\u6599\u4f30\u8a08\u7684\u80fd\u529b\u5e73\u5747\u6578\u8207\u8b8a\u7570\u6578\u8a08\u7b97\u3002",
+      # 原文：%s能力值的信度（reliability of the WLE; Bechger et al., 2003）%s，由題目參數與資料估計的能力平均數、變異數算出，不需要重測資料。
+      "%s\u80fd\u529b\u503c\u7684\u4fe1\u5ea6\uff08reliability of the WLE; Bechger et al., 2003\uff09%s\uff0c\u7531\u984c\u76ee\u53c3\u6578\u8207\u8cc7\u6599\u4f30\u8a08\u7684\u80fd\u529b\u5e73\u5747\u6578\u3001\u8b8a\u7570\u6578\u7b97\u51fa\uff0c\u4e0d\u9700\u8981\u91cd\u6e2c\u8cc7\u6599\u3002",
       # 原文：各波次
       if (many) "\u5404\u6ce2\u6b21" else "", verb_zh(span(rl$bechger))),
     # 原文：%s，超過 15%%，能力值在那一端被壓扁，信度無法校正這個偏誤，結果應保守解讀。
@@ -1546,7 +1546,7 @@ kitsui_simple_method <- function(res) {
   )
   rel_en <- paste0(
     if (!is.na(span(rl$bechger, FALSE))) sprintf(
-      "The reliability of the abilities (the retest reliability of the WLE; Bechger et al., 2003), computed with the ability mean and variance estimated from the data, %s%s. ",
+      "The reliability of the abilities (the reliability of the WLE; Bechger et al., 2003), computed from the item parameters and the ability mean and variance estimated from the data, with no retest data needed, %s%s. ",
       verb_en(span(rl$bechger, FALSE)), if (many) " across waves" else ""),
     if (length(ext_en) > 0) sprintf("%s, more than 15%%, so the abilities were compressed at that end, a bias no reliability corrects, and the results should be read with care. ",
                                     en_list(ext_en) |> (\(x) paste0(toupper(substr(x, 1, 1)), substring(x, 2)))()),

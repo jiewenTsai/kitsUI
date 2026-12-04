@@ -178,10 +178,15 @@ test_that("方法描述有設計、數字、版本與文獻；文獻清單都有
   en <- paste(m$en, collapse = "\n")
   expect_match(zh, "同時校準 6 題在四個波次")
   expect_match(zh, "各題的得分是 0 到 2 分。")
-  expect_match(zh, "各波次能力值的 WLE 重測信度（reliability of the WLE; Bechger et al., 2003）在 .53 到 .66 之間")
+  expect_match(zh, "各波次能力值的信度（reliability of the WLE; Bechger et al., 2003）在 .53 到 .66 之間")
   expect_match(zh, "G4 有 25% 的人滿分，超過 15%，能力值在那一端被壓扁，信度無法校正這個偏誤，結果應保守解讀。")
   expect_match(en, "25% of the persons in G4 had a perfect score, more than 15%")
   expect_match(zh, "本研究保留這一題")
+  # 信度由模式算出，不是重測信度
+  expect_match(zh, "不需要重測資料")
+  expect_match(en, "no retest data needed")
+  expect_false(grepl("重測信度", zh))
+  expect_false(grepl("retest reliability", en))
   # 成長模式的方法段落範本：引用的文獻都在它的清單裡
   gm <- kitsui_simple_growth_method(4)
   expect_length(gm$zh, 1)

@@ -13,6 +13,9 @@ frozen report); items 1, 2, 3, 5 and 6 of the change list of 2026-12-05.
 * Bechger reliability below .5 now says that the personal scores of these waves have large errors
   and should be interpreted with care. The sentence that the SI results are unreliable is gone
   (here and in the SI method paragraph of simple mode).
+* The Bechger reliability is no longer called a retest reliability. The formula note, the glossary,
+  the column note and both method paragraphs now say that it is computed from the item parameters
+  and the estimated ability distribution of the wave, with no retest data needed.
 * Score files:
   * A blank reliability cell stays blank (source `none`, no `error_var`): the separation
     reliability is no longer filled in, because it is far too low when many children have 0 or
