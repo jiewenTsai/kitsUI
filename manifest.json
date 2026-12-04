@@ -942,8 +942,8 @@
       }
     },
     "ggplot2": {
-      "Source": "CRAN",
-      "Repository": "https://cloud.r-project.org",
+      "Source": "P3M",
+      "Repository": "https://packagemanager.posit.co/cran/latest",
       "description": {
         "Package": "ggplot2",
         "Title": "Create Elegant Data Visualisations Using the Grammar of Graphics",
@@ -1392,7 +1392,7 @@
       "description": {
         "Package": "kits",
         "Title": "Psychometric Tools for the Kids in Taiwan Developmental Scale",
-        "Version": "0.27.0",
+        "Version": "0.28.0",
         "Date": "2026-12-03",
         "Authors@R": "person(\"Jie-Wen\", \"Tsai\", email = \"tsai.jiewen@gmail.com\", role = c(\"aut\", \"cre\"))",
         "Description": "Tools for the developmental scale of KIT (Kids in Taiwan: National\n    Longitudinal Study of Child Development and Care). Each model is written\n    once and 'RTMB' gives every derivative (the conditional maximum likelihood,\n    the person scores, the threshold standard errors, the norms); the\n    closed-form steps use base R, and the data are handled with 'dplyr',\n    'tidyr' and 'purrr'. Items are calibrated with the partial credit model\n    (Masters, 1982) <doi:10.1007/BF02296272> by conditional maximum likelihood,\n    written as the elementary symmetric functions of the step parameters.\n    Cohorts are linked by mean/sigma (Marco, 1977)\n    <doi:10.1111/j.1745-3984.1977.tb00033.x> on the Thurstonian thresholds, and\n    anchor items link to the D score of the Global Scales for Early Development\n    (Weber et al., 2019) <doi:10.1136/bmjgh-2019-001724>. Person scores are\n    weighted likelihood estimates (Warm, 1989) <doi:10.1007/BF02294627>; for the\n    partial credit model they equal the Jeffreys modal estimates (Firth, 1993)\n    <doi:10.1093/biomet/80.1.27> (Magis, 2015) <doi:10.1007/s11336-013-9378-5>,\n    which are computed by the Newton method of 'RTMB', one per item set and raw\n    score. Norms are continuous sinh-arcsinh norms (Jones and Pewsey, 2009)\n    <doi:10.1093/biomet/asp053> fitted by maximum likelihood with the\n    polynomial model and bounds of 'cNORM' (Lenhard and Lenhard, 2021)\n    <doi:10.1177/0013164420928457>, minimised by nlminb with the gradient and\n    Hessian of 'RTMB'. Differential item\n    functioning combines the likelihood-ratio test of Andersen (1973)\n    <doi:10.1007/BF02291180> with the item-pair test of Bechger and Maris (2015)\n    <doi:10.1007/s11336-014-9408-y>, computed by CML in each group. The linking\n    error at each score and through a chain of links, the statistics of the\n    waves as a vertical scale, the precision of each form across the scale, and\n    IRT true-score and observed-score equating of raw scores follow Kolen and\n    Brennan (2014) <doi:10.1007/978-1-4939-0317-7>. The plots are drawn with\n    'plotly'. The algorithms are also exported as plain functions (the 'algo_'\n    layer) that chain with the pipe, and kits_algorithm() names the steps,\n    formulas and references behind a result; teaching scripts in 'inst/scripts'\n    recompute the estimates with 'RTMB' on the demo data. The companion package\n    'kitsPreview' computes the same results with 'dexter' and 'cNORM' for\n    validation.",
@@ -1414,17 +1414,17 @@
         "RemoteHost": "api.github.com",
         "RemoteRepo": "kits",
         "RemoteUsername": "jiewenTsai",
-        "RemoteRef": "v0.27.0",
-        "RemoteSha": "61f40a926ba550099001a0940f9370b685051b80",
+        "RemoteRef": "v0.28.0",
+        "RemoteSha": "0536190c0a8f2c3d6cb4311e35c8520919fdc955",
         "GithubRepo": "kits",
         "GithubUsername": "jiewenTsai",
-        "GithubRef": "v0.27.0",
-        "GithubSHA1": "61f40a926ba550099001a0940f9370b685051b80",
+        "GithubRef": "v0.28.0",
+        "GithubSHA1": "0536190c0a8f2c3d6cb4311e35c8520919fdc955",
         "NeedsCompilation": "no",
-        "Packaged": "2026-12-03 16:44:54 UTC; jw",
+        "Packaged": "2026-12-04 08:01:18 UTC; jw",
         "Author": "Jie-Wen Tsai [aut, cre]",
         "Maintainer": "Jie-Wen Tsai <tsai.jiewen@gmail.com>",
-        "Built": "R 4.5.3; ; 2026-12-03 16:44:54 UTC; unix"
+        "Built": "R 4.5.3; ; 2026-12-04 08:01:19 UTC; unix"
       }
     },
     "knitr": {
@@ -2796,7 +2796,7 @@
       "checksum": "a88997c1027ddd8ceaa5e0b0204884b6"
     },
     "DESCRIPTION": {
-      "checksum": "304e25406102775473718ecc8e287b09"
+      "checksum": "a1a1cafe75a4b88b25275a104a8cdf37"
     },
     "inst/CITATION": {
       "checksum": "e70b6add3970b1219fa1dc3872048246"
@@ -2904,7 +2904,7 @@
       "checksum": "c5cfd36d75fc8e0fa559bb0c54745623"
     },
     "NEWS.md": {
-      "checksum": "ea255dc8e95a29ef4c87fd300a156922"
+      "checksum": "26b55d40159de0754451425ea268b0a3"
     },
     "R/_disable_autoload.R": {
       "checksum": "b91376190cebf9415e20074975167885"
@@ -2946,10 +2946,10 @@
       "checksum": "e8e749a6a113e4b9e24ba7570fa50caa"
     },
     "R/mod_simple.R": {
-      "checksum": "978804fd208276282753dfdf9aefa4b8"
+      "checksum": "258acf1c5a94c92156ae6eb0f0b2272b"
     },
     "R/mod_testinfo.R": {
-      "checksum": "7e4e452f3fefb89e831bfc337b36e79d"
+      "checksum": "17d8c8afd25c01ab703862e19b3a1888"
     },
     "R/pipeline_bank.R": {
       "checksum": "aeef8a1c3194f8694155f85074d69f60"
@@ -2978,8 +2978,11 @@
     "R/pipeline_score.R": {
       "checksum": "d9eb6b93e4c4cb63088bcea598008e2b"
     },
+    "R/pipeline_scorefile.R": {
+      "checksum": "3b0eb0174a3d1407ae833009c1fcb084"
+    },
     "R/pipeline_simple.R": {
-      "checksum": "c1816f12a9f4f925c33e7b7177a7090c"
+      "checksum": "dd56d263cb70d27e0b08c572e1bbc0d5"
     },
     "R/pipeline_status.R": {
       "checksum": "9e6056000f61c56fd39a7370fe785747"
@@ -2997,10 +3000,10 @@
       "checksum": "a67f0e8342f84e415c862b6cb3e4e812"
     },
     "README.md": {
-      "checksum": "1cdb302a735074e6d64be04a96d932bd"
+      "checksum": "518c05a1c73abb5055a755c476df1d91"
     },
     "README.zh-TW.md": {
-      "checksum": "df151b53f312b2c2e175b6067c766a39"
+      "checksum": "87bfbc90f37ee631e8c3a7e004982a4f"
     }
   },
   "users": null
