@@ -571,10 +571,11 @@ KITSUI_CHECK_EXPLAIN <- c(
   "^domain balance" = paste0("\u4fdd\u7559\u7684\u9328\u984c\u9ede\u8d85\u904e\u4e09\u5206\u4e4b\u4e8c\u4f86\u81ea\u540c\u4e00\u500b\u9818\u57df\u3002",
                              # 原文：這條共用的線主要由那個領域決定。
                              "\u9019\u689d\u5171\u7528\u7684\u7dda\u4e3b\u8981\u7531\u90a3\u500b\u9818\u57df\u6c7a\u5b9a\u3002"),
-  # 原文：有領域單獨算的截距，和共用的截距差超過 2 個連結誤差。
-  "^max \\|domain intercept" = paste0("\u6709\u9818\u57df\u55ae\u7368\u7b97\u7684\u622a\u8ddd\uff0c\u548c\u5171\u7528\u7684\u622a\u8ddd\u5dee\u8d85\u904e 2 \u500b\u9023\u7d50\u8aa4\u5dee\u3002",
-                                     # 原文：一條共用的線不一定適合每個領域。
-                                     "\u4e00\u689d\u5171\u7528\u7684\u7dda\u4e0d\u4e00\u5b9a\u9069\u5408\u6bcf\u500b\u9818\u57df\u3002"),
+  # kits 0.29.0 起叫 "max |domain line - line| at domain means"（在各領域的平均處比兩條線）
+  # 原文：有領域單獨算的線，在那個領域的題目位置上，和共用的線差超過 2 個連結誤差。
+  "^max \\|domain (intercept|line)" = paste0("\u6709\u9818\u57df\u55ae\u7368\u7b97\u7684\u7dda\uff0c\u5728\u90a3\u500b\u9818\u57df\u7684\u984c\u76ee\u4f4d\u7f6e\u4e0a\uff0c\u548c\u5171\u7528\u7684\u7dda\u5dee\u8d85\u904e 2 \u500b\u9023\u7d50\u8aa4\u5dee\u3002",
+                                            # 原文：一條共用的線不一定適合每個領域。
+                                            "\u4e00\u689d\u5171\u7528\u7684\u7dda\u4e0d\u4e00\u5b9a\u9069\u5408\u6bcf\u500b\u9818\u57df\u3002"),
   # 原文：篩選拿掉的點超過一成。請在連結圖上看被拿掉的是哪些題。
   "^share dropped" = "\u7be9\u9078\u62ff\u6389\u7684\u9ede\u8d85\u904e\u4e00\u6210\u3002\u8acb\u5728\u9023\u7d50\u5716\u4e0a\u770b\u88ab\u62ff\u6389\u7684\u662f\u54ea\u4e9b\u984c\u3002",
   # 原文：篩選後留下來的共同題目步驟數。

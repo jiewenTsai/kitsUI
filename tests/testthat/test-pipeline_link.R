@@ -223,7 +223,7 @@ test_that("檢查表加上一句中文說明：領域的平衡、各領域截距
   expect_true("explain" %in% names(tab))
   bal <- tab$explain[tab$check == "domain balance of kept points"]
   expect_match(bal, "三分之二")
-  gap <- tab$explain[grepl("domain intercept", tab$check)]
+  gap <- tab$explain[grepl("domain (intercept|line)", tab$check)]
   expect_match(gap, "一條共用的線")
   # 不認得的檢查：空白；沒有 check 欄：原樣
   odd <- kitsui_check_explain(data.frame(check = "something new"))

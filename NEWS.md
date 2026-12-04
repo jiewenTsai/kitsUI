@@ -1,3 +1,8 @@
+# kitsUI 0.9.6.9000 (development)
+
+* The Chinese explanation of the link's domain check also matches its kits 0.29.0 name
+  (`max |domain line - line| at domain means`).
+
 # kitsUI 0.9.6
 
 * 測驗資訊 reports structural validity (unidimensionality) for each wave: a one-factor CFA with the
