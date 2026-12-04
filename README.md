@@ -65,8 +65,10 @@ itself (Bechger et al., 2003; its retest correlation, `bechger` of `kits::kits_m
 the one to report). It also gives the lavaan code for the single-indicator reliability correction
 (SI), with each error variance fixed at (1 − Bechger reliability) × Var(WLE), and a method
 paragraph. With only a score file (one row per
-person, `<domain>_<wave>_wle` and `<domain>_<wave>_se`), the same tab computes the SI error
-variances from reliabilities you type in (the separation reliability when left empty) and writes a
+person, one ability per domain and wave, WLE or EAP, with or without an SE), the same tab lets you
+pick the id column, the missing-value codes and, row by row, the domain, wave, score column and SE
+column (filled in first from the column names); it computes the SI error variances from
+reliabilities you type in (the separation reliability when left empty) and writes a
 latent growth model with SI at every wave for each domain, in lavaan and Mplus.
 
 To compute the abilities, set 「計算能力值時用哪些題」 (Items used for the abilities) in part 2 to

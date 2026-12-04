@@ -1,7 +1,8 @@
 # 測驗資訊：題數、人數、地板、天花板、各類信度，和單指標信度校正（SI）的語法。兩種資料來源：
 # 1 簡易模式算好的結果（mod_simple_server() 傳回的 full；計算在 pipeline_simple.R）；
-# 2 上傳的分數檔：每人一列、每個構面每一波有 WLE 與 SE（計算在 pipeline_scorefile.R），
-#   信度由使用者填（沒填的用分離信度），每個構面一個潛在成長模式（lavaan、Mplus）。
+# 2 上傳的分數檔：每人一列、每個構面每一波一個能力值（可以有 SE；計算在 pipeline_scorefile.R）。
+#   哪一欄是哪個構面哪一波由使用者選（先猜好），信度由使用者填（沒填的用分離信度），
+#   每個構面一個潛在成長模式（lavaan、Mplus）。
 
 #' @noRd
 mod_testinfo_ui <- function(id) {
@@ -12,15 +13,15 @@ mod_testinfo_ui <- function(id) {
       goal = paste0("\u770b\u9019\u4efd\u6e2c\u9a57\u5728\u6bcf\u4e00\u6ce2\u6e2c\u5f97\u6e96\u4e0d\u6e96\uff1a\u984c\u6578\u3001\u4eba\u6578\u30010 \u5206\u8207\u6eff\u5206\u7684\u6bd4\u4f8b\uff08\u5730\u677f\u3001\u5929\u82b1\u677f\uff09\u3001",
                     # 原文：各類信度，以及把能力值放進結構方程模式時的單指標信度校正（SI）語法。
                     "\u5404\u985e\u4fe1\u5ea6\uff0c\u4ee5\u53ca\u628a\u80fd\u529b\u503c\u653e\u9032\u7d50\u69cb\u65b9\u7a0b\u6a21\u5f0f\u6642\u7684\u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08SI\uff09\u8a9e\u6cd5\u3002",
-                    # 原文：只有分數檔（每個構面每一波的 WLE 與 SE）時，也可以在這裡算 SI 的校正值，
-                    "\u53ea\u6709\u5206\u6578\u6a94\uff08\u6bcf\u500b\u69cb\u9762\u6bcf\u4e00\u6ce2\u7684 WLE \u8207 SE\uff09\u6642\uff0c\u4e5f\u53ef\u4ee5\u5728\u9019\u88e1\u7b97 SI \u7684\u6821\u6b63\u503c\uff0c",
+                    # 原文：只有分數檔（每個構面每一波一個能力值，例如 WLE 或 EAP）時，也可以在這裡算 SI 的校正值，
+                    "\u53ea\u6709\u5206\u6578\u6a94\uff08\u6bcf\u500b\u69cb\u9762\u6bcf\u4e00\u6ce2\u4e00\u500b\u80fd\u529b\u503c\uff0c\u4f8b\u5982 WLE \u6216 EAP\uff09\u6642\uff0c\u4e5f\u53ef\u4ee5\u5728\u9019\u88e1\u7b97 SI \u7684\u6821\u6b63\u503c\uff0c",
                     # 原文：並產生潛在成長模式的 lavaan 與 Mplus 語法。
                     "\u4e26\u7522\u751f\u6f5b\u5728\u6210\u9577\u6a21\u5f0f\u7684 lavaan \u8207 Mplus \u8a9e\u6cd5\u3002"),
       steps = c(
         # 原文：選資料來源：簡易模式的結果（先在「簡易模式」按「開始計算」），或上傳分數檔。
         "\u9078\u8cc7\u6599\u4f86\u6e90\uff1a\u7c21\u6613\u6a21\u5f0f\u7684\u7d50\u679c\uff08\u5148\u5728\u300c\u7c21\u6613\u6a21\u5f0f\u300d\u6309\u300c\u958b\u59cb\u8a08\u7b97\u300d\uff09\uff0c\u6216\u4e0a\u50b3\u5206\u6578\u6a94\u3002",
-        # 原文：分數檔：欄名是「構面_波次_wle」「構面_波次_se」（例如 lan_t1_wle、lan_t1_se）；填每一波的信度與時間。
-        "\u5206\u6578\u6a94\uff1a\u6b04\u540d\u662f\u300c\u69cb\u9762_\u6ce2\u6b21_wle\u300d\u300c\u69cb\u9762_\u6ce2\u6b21_se\u300d\uff08\u4f8b\u5982 lan_t1_wle\u3001lan_t1_se\uff09\uff1b\u586b\u6bcf\u4e00\u6ce2\u7684\u4fe1\u5ea6\u8207\u6642\u9593\u3002",
+        # 原文：分數檔：選 id 欄、遺漏值代碼，每一列選構面、波次、分數欄（和 SE 欄）；再填每一波的信度與時間。
+        "\u5206\u6578\u6a94\uff1a\u9078 id \u6b04\u3001\u907a\u6f0f\u503c\u4ee3\u78bc\uff0c\u6bcf\u4e00\u5217\u9078\u69cb\u9762\u3001\u6ce2\u6b21\u3001\u5206\u6578\u6b04\uff08\u548c SE \u6b04\uff09\uff1b\u518d\u586b\u6bcf\u4e00\u6ce2\u7684\u4fe1\u5ea6\u8207\u6642\u9593\u3002",
         # 原文：看每一列的測驗資訊；有橘色的提醒先看。
         "\u770b\u6bcf\u4e00\u5217\u7684\u6e2c\u9a57\u8cc7\u8a0a\uff1b\u6709\u6a58\u8272\u7684\u63d0\u9192\u5148\u770b\u3002",
         # 原文：複製或下載 SI 的語法。
@@ -33,15 +34,16 @@ mod_testinfo_ui <- function(id) {
     shiny::radioButtons(ns("source"), "\u8cc7\u6599\u4f86\u6e90",
                         # 原文：簡易模式的結果
                         c("\u7c21\u6613\u6a21\u5f0f\u7684\u7d50\u679c" = "simple",
-                          # 原文：上傳分數檔（每人一列：構面_波次_wle、構面_波次_se）
-                          "\u4e0a\u50b3\u5206\u6578\u6a94\uff08\u6bcf\u4eba\u4e00\u5217\uff1a\u69cb\u9762_\u6ce2\u6b21_wle\u3001\u69cb\u9762_\u6ce2\u6b21_se\uff09" = "file")),
+                          # 原文：上傳分數檔（每人一列，每個構面每一波一個能力值）
+                          "\u4e0a\u50b3\u5206\u6578\u6a94\uff08\u6bcf\u4eba\u4e00\u5217\uff0c\u6bcf\u500b\u69cb\u9762\u6bcf\u4e00\u6ce2\u4e00\u500b\u80fd\u529b\u503c\uff09" = "file")),
     shiny::conditionalPanel(
       sprintf("input['%s'] == 'file'", ns("source")),
       # 原文：分數檔（CSV 或 SAV）
       shiny::fileInput(ns("file"), "\u5206\u6578\u6a94\uff08CSV \u6216 SAV\uff09", accept = c(".csv", ".sav", ".zsav"),
                        # 原文：選擇檔案… | 還沒有選檔案
                        buttonLabel = "\u9078\u64c7\u6a94\u6848\u2026", placeholder = "\u9084\u6c92\u6709\u9078\u6a94\u6848"),
-      shiny::uiOutput(ns("file_inputs"))
+      shiny::uiOutput(ns("file_inputs")),
+      shiny::uiOutput(ns("rel_inputs"))
     ),
     shiny::uiOutput(ns("body"))
   )
@@ -54,7 +56,7 @@ mod_testinfo_server <- function(id, simple) {
     ns <- session$ns
     use_file <- shiny::reactive(identical(input$source, "file"))
 
-    # 分數檔：讀檔、配對欄位
+    # 分數檔：讀檔，先猜欄位（換檔案時，對應表的列數回到猜的列數）
     sf_raw <- shiny::reactive({
       f <- input$file
       if (is.null(f)) return(NULL)
@@ -62,36 +64,74 @@ mod_testinfo_server <- function(id, simple) {
                     # 原文：讀取分數檔
                     error = \(e) list(error = kit_error_text(e, "\u8b80\u53d6\u5206\u6578\u6a94")))
       if (!is.null(r$error)) return(r)
-      df <- r$data
+      df <- as.data.frame(r$data)
       names(df) <- enc2utf8(names(df))
-      c(list(data = df, name = f$name), kitsui_scorefile_map(df))
+      df[] <- lapply(df, \(v) if (inherits(v, "haven_labelled")) as.vector(v) else v)   # SAV 的數值標籤拿掉
+      list(data = df, name = f$name, guess = kitsui_scorefile_guess(df))
     })
-    # 每個構面每一波一格信度、每一波一格時間（換檔案時重畫）
+    n_rows <- shiny::reactiveVal(1)
+    shiny::observeEvent(sf_raw(), n_rows(max(1, nrow(sf_raw()$guess$map))))
+    shiny::observeEvent(input$add_row, n_rows(n_rows() + 1))
+    shiny::observeEvent(input$drop_row, n_rows(max(1, n_rows() - 1)))
+    # 選欄位：id 欄、遺漏值代碼、分數種類、每一列的構面／波次／分數欄／SE 欄
     output$file_inputs <- shiny::renderUI({
       r <- sf_raw()
       if (is.null(r)) return(NULL)
       if (!is.null(r$error)) return(kitDesign::kit_status_ui(kitDesign::kit_status("error", r$error)))
-      if (length(r$problems) > 0) {
-        # 原文：分數檔的欄位有問題。
-        return(kitDesign::kit_status_ui(kitDesign::kit_status("error", "\u5206\u6578\u6a94\u7684\u6b04\u4f4d\u6709\u554f\u984c\u3002",
-                                                              warnings = r$problems)))
+      old <- shiny::isolate(shiny::reactiveValuesToList(input))   # 加一列時留住已經選的
+      scorefile_setup_ui(ns, r, n_rows(), old)
+    })
+    sf_map <- shiny::reactive({
+      r <- sf_raw()
+      shiny::req(r, is.null(r$error))
+      rows <- purrr::map(seq_len(n_rows()), \(k) {
+        sc <- input[[paste0("map_score_", k)]] %||% ""
+        if (!nzchar(sc)) return(NULL)
+        se <- input[[paste0("map_se_", k)]] %||% ""
+        tibble::tibble(domain = trimws(input[[paste0("map_dom_", k)]] %||% ""),
+                       wave = trimws(input[[paste0("map_wave_", k)]] %||% ""),
+                       score = sc, se = if (nzchar(se)) se else NA_character_)
+      })
+      map <- dplyr::bind_rows(rows)
+      if (nrow(map) == 0) map <- tibble::tibble(domain = character(), wave = character(), score = character(),
+                                                se = character())
+      codes <- kitsui_parse_codes(input$codes)
+      list(map = map, problems = kitsui_scorefile_check(r$data, map), codes = codes,
+           data = kitsui_scorefile_recode(r$data, map, codes))
+    })
+    # 每個構面每一波一格信度、每一波一格時間
+    output$rel_inputs <- shiny::renderUI({
+      m <- sf_map()
+      if (length(m$problems) > 0) {
+        # 原文：欄位還不能用。
+        return(kitDesign::kit_status_ui(kitDesign::kit_status("error", "\u6b04\u4f4d\u9084\u4e0d\u80fd\u7528\u3002", warnings = m$problems)))
       }
-      scorefile_inputs_ui(ns, r)
+      old <- shiny::isolate(shiny::reactiveValuesToList(input))
+      scorefile_rel_ui(ns, m$map, nrow(m$data), old)
     })
     sf_info <- shiny::reactive({
       r <- sf_raw()
-      shiny::req(r, is.null(r$error), length(r$problems) == 0)
-      rel <- purrr::map_dbl(seq_len(nrow(r$map)), \(k) as.numeric(input[[paste0("rel_", k)]] %||% NA))
-      times <- purrr::map_dbl(seq_along(r$waves), \(j) as.numeric(input[[paste0("time_", j)]] %||% (j - 1)))
-      times[is.na(times)] <- (seq_along(times) - 1)[is.na(times)]
-      list(info = kitsui_scorefile_info(r$data, r$map, rel), map = r$map, times = times,
-           data = r$data, name = r$name, id = r$id)
+      m <- sf_map()
+      shiny::req(length(m$problems) == 0)
+      map <- m$map
+      waves <- unique(map$wave)
+      rel <- purrr::map_dbl(seq_len(nrow(map)), \(k) {
+        as.numeric(input[[scorefile_key("rel", map$domain[k], map$wave[k])]] %||% NA)
+      })
+      default <- kitsui_scorefile_times(waves)
+      times <- purrr::map_dbl(seq_along(waves), \(j) {
+        as.numeric(input[[scorefile_key("time", waves[j])]] %||% default[j])
+      })
+      times[is.na(times)] <- default[is.na(times)]
+      id <- input$id_col %||% r$guess$id
+      list(info = kitsui_scorefile_info(m$data, map, rel), map = map, times = times, data = m$data,
+           name = r$name, id = if (nzchar(id %||% "")) id else NA_character_, kind = input$kind %||% "wle")
     })
 
     output$body <- shiny::renderUI({
       if (use_file()) {
         r <- sf_raw()
-        if (is.null(r) || !is.null(r$error) || length(r$problems) > 0) return(NULL)
+        if (is.null(r) || !is.null(r$error) || length(sf_map()$problems) > 0) return(NULL)
         return(scorefile_body_ui(ns, sf_info()))
       }
       res <- simple()
@@ -116,54 +156,122 @@ mod_testinfo_server <- function(id, simple) {
   })
 }
 
+# 輸入格的 id：信度是 rel + 構面 + 波次、時間是 time + 波次，寫成位元組的十六進位（中文也行；
+# 換欄位對應時，同一格留住填過的值）
+scorefile_key <- function(prefix, ...) {
+  key <- enc2utf8(paste(c(...), collapse = "\r"))
+  paste0(prefix, "_", paste(as.character(charToRaw(key)), collapse = ""))
+}
+
+# 分數檔：id 欄、遺漏值代碼、分數種類，和欄位對應表（每一列：構面、波次、分數欄、SE 欄）
+scorefile_setup_ui <- function(ns, r, n, old) {
+  df <- r$data
+  g <- r$guess
+  num <- names(df)[purrr::map_lgl(df, is.numeric)]
+  pick <- \(key, default) if (!is.null(old[[key]])) old[[key]] else default
+  row_ui <- \(k) {
+    gk <- if (k <= nrow(g$map)) g$map[k, ] else NULL
+    shiny::tags$tr(
+      shiny::tags$td(shiny::textInput(ns(paste0("map_dom_", k)), NULL,
+                                      pick(paste0("map_dom_", k), gk$domain %||% ""), width = "8rem")),
+      shiny::tags$td(shiny::textInput(ns(paste0("map_wave_", k)), NULL,
+                                      pick(paste0("map_wave_", k), gk$wave %||% ""), width = "6rem")),
+      # 原文：（選一欄）
+      shiny::tags$td(shiny::selectInput(ns(paste0("map_score_", k)), NULL, c("\uff08\u9078\u4e00\u6b04\uff09" = "", num),
+                                        pick(paste0("map_score_", k), gk$score %||% ""), width = "12rem")),
+      # 原文：（沒有）
+      shiny::tags$td(shiny::selectInput(ns(paste0("map_se_", k)), NULL, c("\uff08\u6c92\u6709\uff09" = "", num),
+                                        pick(paste0("map_se_", k), if (is.null(gk) || is.na(gk$se)) "" else gk$se),
+                                        width = "12rem"))
+    )
+  }
+  shiny::tagList(
+    kitDesign::kit_status_ui(kitDesign::kit_status("success", sprintf(
+      # 原文：讀進 %s 列、%d 欄。%s
+      "\u8b80\u9032 %s \u5217\u3001%d \u6b04\u3002%s", kitDesign::kit_num(nrow(df)), ncol(df),
+      # 原文：先猜了 %d 個分數欄，不對的話在下面改。
+      if (nrow(g$map) > 0) sprintf("\u5148\u731c\u4e86 %d \u500b\u5206\u6578\u6b04\uff0c\u4e0d\u5c0d\u7684\u8a71\u5728\u4e0b\u9762\u6539\u3002", nrow(g$map)) else
+        # 原文：猜不出哪些是分數欄，請在下面選。
+        "\u731c\u4e0d\u51fa\u54ea\u4e9b\u662f\u5206\u6578\u6b04\uff0c\u8acb\u5728\u4e0b\u9762\u9078\u3002"))),
+    shiny::tags$div(class = "d-flex flex-wrap gap-3",
+      # 原文：id 欄 | （沒有）
+      shiny::selectInput(ns("id_col"), "id \u6b04", c("\uff08\u6c92\u6709\uff09" = "", names(df)), pick("id_col", g$id %||% ""),
+                         width = "14rem"),
+      # 原文：遺漏值代碼（逗號分開）
+      shiny::textInput(ns("codes"), "\u907a\u6f0f\u503c\u4ee3\u78bc\uff08\u9017\u865f\u5206\u958b\uff09",
+                       pick("codes", paste(g$codes, collapse = ", ")), width = "14rem"),
+      # 原文：分數是 | 其他
+      shiny::radioButtons(ns("kind"), "\u5206\u6578\u662f", c("WLE" = "wle", "EAP" = "eap", "\u5176\u4ed6" = "other"),
+                          pick("kind", g$kind), inline = TRUE)
+    ),
+    # 原文：欄位對應
+    shiny::tags$p(shiny::tags$strong("\u6b04\u4f4d\u5c0d\u61c9"), class = "mb-1"),
+    shiny::tags$p(class = "kit-hint", paste0(
+      # 原文：每一列是一個構面的一個波次：填構面與波次的名字，選分數欄；有 SE 欄就選，可以算分離信度。
+      "\u6bcf\u4e00\u5217\u662f\u4e00\u500b\u69cb\u9762\u7684\u4e00\u500b\u6ce2\u6b21\uff1a\u586b\u69cb\u9762\u8207\u6ce2\u6b21\u7684\u540d\u5b57\uff0c\u9078\u5206\u6578\u6b04\uff1b\u6709 SE \u6b04\u5c31\u9078\uff0c\u53ef\u4ee5\u7b97\u5206\u96e2\u4fe1\u5ea6\u3002",
+      # 原文：同一個構面要有 3 個波次以上才有成長模式。分數欄空著的列不用。
+      "\u540c\u4e00\u500b\u69cb\u9762\u8981\u6709 3 \u500b\u6ce2\u6b21\u4ee5\u4e0a\u624d\u6709\u6210\u9577\u6a21\u5f0f\u3002\u5206\u6578\u6b04\u7a7a\u8457\u7684\u5217\u4e0d\u7528\u3002")),
+    shiny::tags$div(class = "kit-table-scroll", shiny::tags$table(
+      class = "table table-sm w-auto",
+      # 原文：構面 | 波次
+      shiny::tags$thead(shiny::tags$tr(shiny::tags$th("\u69cb\u9762"), shiny::tags$th("\u6ce2\u6b21"),
+                                       # 原文：分數欄 | SE 欄
+                                       shiny::tags$th("\u5206\u6578\u6b04"), shiny::tags$th("SE \u6b04"))),
+      shiny::tags$tbody(purrr::map(seq_len(n), row_ui))
+    )),
+    shiny::tags$div(class = "d-flex gap-2 mb-3",
+      # 原文：加一列
+      shiny::actionButton(ns("add_row"), "\u52a0\u4e00\u5217", class = kitDesign::kit_btn_class("secondary")),
+      # 原文：刪最後一列
+      if (n > 1) shiny::actionButton(ns("drop_row"), "\u522a\u6700\u5f8c\u4e00\u5217", class = kitDesign::kit_btn_class("secondary")))
+  )
+}
+
 # 分數檔：每個構面一列、每一波一欄的信度輸入格，和每一波的時間
-scorefile_inputs_ui <- function(ns, r) {
-  map <- r$map
-  cell <- \(k) shiny::numericInput(ns(paste0("rel_", k)), NULL, value = NA, min = 0, max = 1,
-                                   step = 0.01, width = "6rem")
-  rows <- purrr::map(r$domains, \(d) shiny::tags$tr(
+scorefile_rel_ui <- function(ns, map, n_persons, old) {
+  domains <- unique(map$domain)
+  waves <- unique(map$wave)
+  pick <- \(key, default) if (!is.null(old[[key]])) old[[key]] else default
+  cell <- \(d, w) {
+    key <- scorefile_key("rel", d, w)
+    shiny::numericInput(ns(key), NULL, value = pick(key, NA), min = 0, max = 1, step = 0.01, width = "6rem")
+  }
+  rows <- purrr::map(domains, \(d) shiny::tags$tr(
     shiny::tags$th(d),
-    purrr::map(r$waves, \(w) {
-      k <- which(map$domain == d & map$wave == w)
-      # 原文：—
-      shiny::tags$td(if (length(k) == 1) cell(k) else "\u2014")
-    })
+    # 原文：—
+    purrr::map(waves, \(w) shiny::tags$td(if (any(map$domain == d & map$wave == w)) cell(d, w) else "\u2014"))
   ))
+  default <- kitsui_scorefile_times(waves)
   times <- shiny::tags$tr(
     # 原文：時間
     shiny::tags$th("\u6642\u9593"),
-    purrr::map(seq_along(r$waves), \(j) shiny::tags$td(
-      shiny::numericInput(ns(paste0("time_", j)), NULL, value = j - 1, step = 1, width = "6rem")
-    ))
+    purrr::map(seq_along(waves), \(j) {
+      key <- scorefile_key("time", waves[j])
+      shiny::tags$td(shiny::numericInput(ns(key), NULL, value = pick(key, default[j]), step = 1, width = "6rem"))
+    })
   )
+  no_se <- map$domain[is.na(map$se)]
   shiny::tagList(
-    kitDesign::kit_status_ui(kitDesign::kit_status("success", sprintf(
-      # 原文：讀進 %s 人；%d 個構面（%s），%d 個波次（%s）；id 欄是 %s。
-      "\u8b80\u9032 %s \u4eba\uff1b%d \u500b\u69cb\u9762\uff08%s\uff09\uff0c%d \u500b\u6ce2\u6b21\uff08%s\uff09\uff1bid \u6b04\u662f %s\u3002",
-      # 原文：、
-      kitDesign::kit_num(nrow(r$data)), length(r$domains), paste(r$domains, collapse = "\u3001"),
-      # 原文：、
-      length(r$waves), paste(r$waves, collapse = "\u3001"), r$id))),
     # 原文：每一波的信度
     shiny::tags$p(shiny::tags$strong("\u6bcf\u4e00\u6ce2\u7684\u4fe1\u5ea6"), class = "mb-1"),
     shiny::tags$p(class = "kit-hint", paste0(
-      # 原文：只有 WLE 與 SE 時算不出 Bechger 信度（要用題目參數和逐題作答估的能力分布），
-      "\u53ea\u6709 WLE \u8207 SE \u6642\u7b97\u4e0d\u51fa Bechger \u4fe1\u5ea6\uff08\u8981\u7528\u984c\u76ee\u53c3\u6578\u548c\u9010\u984c\u4f5c\u7b54\u4f30\u7684\u80fd\u529b\u5206\u5e03\uff09\uff0c",
-      # 原文：請填 kitsUI「測驗資訊」或 KIT 官方的 Bechger 信度（0 到 1）。空著的格子用分離信度：
-      "\u8acb\u586b kitsUI\u300c\u6e2c\u9a57\u8cc7\u8a0a\u300d\u6216 KIT \u5b98\u65b9\u7684 Bechger \u4fe1\u5ea6\uff080 \u5230 1\uff09\u3002\u7a7a\u8457\u7684\u683c\u5b50\u7528\u5206\u96e2\u4fe1\u5ea6\uff1a",
-      # 原文：滿分或 0 分多時它偏低很多，校正會過頭。
-      "\u6eff\u5206\u6216 0 \u5206\u591a\u6642\u5b83\u504f\u4f4e\u5f88\u591a\uff0c\u6821\u6b63\u6703\u904e\u982d\u3002")),
+      # 原文：只有分數（和 SE）時算不出 Bechger 信度（要用題目參數和逐題作答估的能力分布），
+      "\u53ea\u6709\u5206\u6578\uff08\u548c SE\uff09\u6642\u7b97\u4e0d\u51fa Bechger \u4fe1\u5ea6\uff08\u8981\u7528\u984c\u76ee\u53c3\u6578\u548c\u9010\u984c\u4f5c\u7b54\u4f30\u7684\u80fd\u529b\u5206\u5e03\uff09\uff0c",
+      # 原文：請填 kitsUI「測驗資訊」或 KIT 官方的信度（0 到 1）。空著的格子用分離信度（要有 SE 欄）：
+      "\u8acb\u586b kitsUI\u300c\u6e2c\u9a57\u8cc7\u8a0a\u300d\u6216 KIT \u5b98\u65b9\u7684\u4fe1\u5ea6\uff080 \u5230 1\uff09\u3002\u7a7a\u8457\u7684\u683c\u5b50\u7528\u5206\u96e2\u4fe1\u5ea6\uff08\u8981\u6709 SE \u6b04\uff09\uff1a",
+      # 原文：滿分或 0 分多時它偏低很多，校正會過頭。沒有 SE 欄的格子一定要填，否則那一格無法校正。
+      "\u6eff\u5206\u6216 0 \u5206\u591a\u6642\u5b83\u504f\u4f4e\u5f88\u591a\uff0c\u6821\u6b63\u6703\u904e\u982d\u3002\u6c92\u6709 SE \u6b04\u7684\u683c\u5b50\u4e00\u5b9a\u8981\u586b\uff0c\u5426\u5247\u90a3\u4e00\u683c\u7121\u6cd5\u6821\u6b63\u3002")),
     shiny::tags$div(class = "kit-table-scroll", shiny::tags$table(
       class = "table table-sm w-auto",
       # 原文：構面
-      shiny::tags$thead(shiny::tags$tr(shiny::tags$th("\u69cb\u9762"), purrr::map(r$waves, shiny::tags$th))),
+      shiny::tags$thead(shiny::tags$tr(shiny::tags$th("\u69cb\u9762"), purrr::map(waves, shiny::tags$th))),
       shiny::tags$tbody(rows, times)
     )),
     shiny::tags$p(class = "kit-hint", paste0(
-      # 原文：時間是潛在成長模式的時間係數：預設 0、1、2…（截距是第一波）；
-      "\u6642\u9593\u662f\u6f5b\u5728\u6210\u9577\u6a21\u5f0f\u7684\u6642\u9593\u4fc2\u6578\uff1a\u9810\u8a2d 0\u30011\u30012\u2026\uff08\u622a\u8ddd\u662f\u7b2c\u4e00\u6ce2\uff09\uff1b",
-      # 原文：波次間隔不等時填實際的時間，例如月齡 36、48、60，或從第一波算起的年數 0、1、3。
-      "\u6ce2\u6b21\u9593\u9694\u4e0d\u7b49\u6642\u586b\u5be6\u969b\u7684\u6642\u9593\uff0c\u4f8b\u5982\u6708\u9f61 36\u300148\u300160\uff0c\u6216\u5f9e\u7b2c\u4e00\u6ce2\u7b97\u8d77\u7684\u5e74\u6578 0\u30011\u30013\u3002"))
+      # 原文：時間是潛在成長模式的時間係數（截距是時間為 0 的那一點）。波次的名字都有數字時（例如 w03、w06、w12）
+      "\u6642\u9593\u662f\u6f5b\u5728\u6210\u9577\u6a21\u5f0f\u7684\u6642\u9593\u4fc2\u6578\uff08\u622a\u8ddd\u662f\u6642\u9593\u70ba 0 \u7684\u90a3\u4e00\u9ede\uff09\u3002\u6ce2\u6b21\u7684\u540d\u5b57\u90fd\u6709\u6578\u5b57\u6642\uff08\u4f8b\u5982 w03\u3001w06\u3001w12\uff09",
+      # 原文：預設用那個數字（3、6、12），否則預設 0、1、2…；可以改成實際的時間，例如月齡或從第一波算起的年數。
+      "\u9810\u8a2d\u7528\u90a3\u500b\u6578\u5b57\uff083\u30016\u300112\uff09\uff0c\u5426\u5247\u9810\u8a2d 0\u30011\u30012\u2026\uff1b\u53ef\u4ee5\u6539\u6210\u5be6\u969b\u7684\u6642\u9593\uff0c\u4f8b\u5982\u6708\u9f61\u6216\u5f9e\u7b2c\u4e00\u6ce2\u7b97\u8d77\u7684\u5e74\u6578\u3002"))
   )
 }
 
@@ -174,9 +282,30 @@ scorefile_body_ui <- function(ns, s) {
   syntax <- kitsui_scorefile_mplus(info, s$map, s$times)
   n_waves <- table(factor(s$map$domain, unique(s$map$domain)))
   few <- names(n_waves)[n_waves < 3]
+  none <- info$source == "none"
   shiny::tagList(
     # 原文：測驗資訊（分數檔）
     shiny::h4("\u6e2c\u9a57\u8cc7\u8a0a\uff08\u5206\u6578\u6a94\uff09"),
+    if (identical(s$kind, "eap")) kitDesign::kit_callout(
+      # 原文：分數是 EAP：
+      shiny::tags$strong("\u5206\u6578\u662f EAP\uff1a"),
+      # 原文：EAP 往平均縮，縮多少看信度。SI 校正的是測量誤差，校正不了縮減：各波信度不同時，
+      "EAP \u5f80\u5e73\u5747\u7e2e\uff0c\u7e2e\u591a\u5c11\u770b\u4fe1\u5ea6\u3002SI \u6821\u6b63\u7684\u662f\u6e2c\u91cf\u8aa4\u5dee\uff0c\u6821\u6b63\u4e0d\u4e86\u7e2e\u6e1b\uff1a\u5404\u6ce2\u4fe1\u5ea6\u4e0d\u540c\u6642\uff0c",
+      # 原文：各波的平均被縮的程度不同，成長的平均與斜率會被扭曲（相關係數與標準化的結果大致不受影響）。
+      "\u5404\u6ce2\u7684\u5e73\u5747\u88ab\u7e2e\u7684\u7a0b\u5ea6\u4e0d\u540c\uff0c\u6210\u9577\u7684\u5e73\u5747\u8207\u659c\u7387\u6703\u88ab\u626d\u66f2\uff08\u76f8\u95dc\u4fc2\u6578\u8207\u6a19\u6e96\u5316\u7684\u7d50\u679c\u5927\u81f4\u4e0d\u53d7\u5f71\u97ff\uff09\u3002",
+      # 原文：有 WLE 時建議改用 WLE；只有 EAP 時，成長的平均與斜率要保守解讀。
+      "\u6709 WLE \u6642\u5efa\u8b70\u6539\u7528 WLE\uff1b\u53ea\u6709 EAP \u6642\uff0c\u6210\u9577\u7684\u5e73\u5747\u8207\u659c\u7387\u8981\u4fdd\u5b88\u89e3\u8b80\u3002",
+      warn = TRUE
+    ),
+    if (any(none)) kitDesign::kit_callout(
+      # 原文：沒有信度的格子：
+      shiny::tags$strong("\u6c92\u6709\u4fe1\u5ea6\u7684\u683c\u5b50\uff1a"),
+      # 原文：、 | 。
+      paste(sprintf("%s %s", info$domain[none], info$wave[none]), collapse = "\u3001"), "\u3002",
+      # 原文：沒有填信度也沒有 SE 欄，算不出誤差變異數，這些構面沒有成長模式。請在上面的表填信度。
+      "\u6c92\u6709\u586b\u4fe1\u5ea6\u4e5f\u6c92\u6709 SE \u6b04\uff0c\u7b97\u4e0d\u51fa\u8aa4\u5dee\u8b8a\u7570\u6578\uff0c\u9019\u4e9b\u69cb\u9762\u6c92\u6709\u6210\u9577\u6a21\u5f0f\u3002\u8acb\u5728\u4e0a\u9762\u7684\u8868\u586b\u4fe1\u5ea6\u3002",
+      warn = TRUE
+    ),
     if (any(sep)) kitDesign::kit_callout(
       # 原文：用分離信度的格子：
       shiny::tags$strong("\u7528\u5206\u96e2\u4fe1\u5ea6\u7684\u683c\u5b50\uff1a"),
@@ -190,14 +319,14 @@ scorefile_body_ui <- function(ns, s) {
     ),
     shiny::tags$div(class = "kit-table-scroll", shiny::tableOutput(ns("sf_table"))),
     shiny::tags$p(class = "kit-hint", paste0(
-      # 原文：每個構面每一波一列。n 是有分數的人數，var_wle 是 WLE 的變異數，mean_se2 是 SE 平方的平均，
-      "\u6bcf\u500b\u69cb\u9762\u6bcf\u4e00\u6ce2\u4e00\u5217\u3002n \u662f\u6709\u5206\u6578\u7684\u4eba\u6578\uff0cvar_wle \u662f WLE \u7684\u8b8a\u7570\u6578\uff0cmean_se2 \u662f SE \u5e73\u65b9\u7684\u5e73\u5747\uff0c",
-      # 原文：separation 是分離信度（1 − mean_se2 ÷ var_wle）。reliability 是這裡用的信度，
-      "separation \u662f\u5206\u96e2\u4fe1\u5ea6\uff081 \u2212 mean_se2 \u00f7 var_wle\uff09\u3002reliability \u662f\u9019\u88e1\u7528\u7684\u4fe1\u5ea6\uff0c",
-      # 原文：source 寫它是你填的（input）還是分離信度（separation）。
-      "source \u5beb\u5b83\u662f\u4f60\u586b\u7684\uff08input\uff09\u9084\u662f\u5206\u96e2\u4fe1\u5ea6\uff08separation\uff09\u3002",
-      # 原文：error_var = (1 − reliability) × var_wle，是 SI 固定的誤差變異數。
-      "error_var = (1 \u2212 reliability) \u00d7 var_wle\uff0c\u662f SI \u56fa\u5b9a\u7684\u8aa4\u5dee\u8b8a\u7570\u6578\u3002")),
+      # 原文：每個構面每一波一列。n 是有分數的人數，var_score 是分數的變異數，mean_se2 是 SE 平方的平均，
+      "\u6bcf\u500b\u69cb\u9762\u6bcf\u4e00\u6ce2\u4e00\u5217\u3002n \u662f\u6709\u5206\u6578\u7684\u4eba\u6578\uff0cvar_score \u662f\u5206\u6578\u7684\u8b8a\u7570\u6578\uff0cmean_se2 \u662f SE \u5e73\u65b9\u7684\u5e73\u5747\uff0c",
+      # 原文：separation 是分離信度（1 − mean_se2 ÷ var_score；沒有 SE 欄時空白）。reliability 是這裡用的信度，
+      "separation \u662f\u5206\u96e2\u4fe1\u5ea6\uff081 \u2212 mean_se2 \u00f7 var_score\uff1b\u6c92\u6709 SE \u6b04\u6642\u7a7a\u767d\uff09\u3002reliability \u662f\u9019\u88e1\u7528\u7684\u4fe1\u5ea6\uff0c",
+      # 原文：source 寫它是你填的（input）、分離信度（separation），還是沒有（none）。
+      "source \u5beb\u5b83\u662f\u4f60\u586b\u7684\uff08input\uff09\u3001\u5206\u96e2\u4fe1\u5ea6\uff08separation\uff09\uff0c\u9084\u662f\u6c92\u6709\uff08none\uff09\u3002",
+      # 原文：error_var = (1 − reliability) × var_score，是 SI 固定的誤差變異數。
+      "error_var = (1 \u2212 reliability) \u00d7 var_score\uff0c\u662f SI \u56fa\u5b9a\u7684\u8aa4\u5dee\u8b8a\u7570\u6578\u3002")),
     shiny::tags$div(class = "kit-downloads", ui_download(ns("dl_sf"))),
     shiny::tags$small(class = "kit-hint d-block", paste0(
       # 原文：zip 裡有這張表（test_info.csv）、lavaan 語法（lgm_si.R）、每個構面一個 Mplus 輸入檔（lgm_<構面>.inp）、
@@ -212,8 +341,8 @@ scorefile_body_ui <- function(ns, s) {
       # 原文：、
       paste(few, collapse = "\u3001"))),
     shiny::tags$p(class = "kit-hint", paste0(
-      # 原文：每個構面一個模式：每一波的 WLE 是潛在變項 f 的唯一指標（負荷 1，誤差變異數固定為 error_var），
-      "\u6bcf\u500b\u69cb\u9762\u4e00\u500b\u6a21\u5f0f\uff1a\u6bcf\u4e00\u6ce2\u7684 WLE \u662f\u6f5b\u5728\u8b8a\u9805 f \u7684\u552f\u4e00\u6307\u6a19\uff08\u8ca0\u8377 1\uff0c\u8aa4\u5dee\u8b8a\u7570\u6578\u56fa\u5b9a\u70ba error_var\uff09\uff0c",
+      # 原文：每個構面一個模式：每一波的分數是潛在變項 f 的唯一指標（負荷 1，誤差變異數固定為 error_var），
+      "\u6bcf\u500b\u69cb\u9762\u4e00\u500b\u6a21\u5f0f\uff1a\u6bcf\u4e00\u6ce2\u7684\u5206\u6578\u662f\u6f5b\u5728\u8b8a\u9805 f \u7684\u552f\u4e00\u6307\u6a19\uff08\u8ca0\u8377 1\uff0c\u8aa4\u5dee\u8b8a\u7570\u6578\u56fa\u5b9a\u70ba error_var\uff09\uff0c",
       # 原文：i 是時間為 0 時的平均，s 是時間每增加 1 的平均成長。f 的殘差變異數是扣掉測量誤差後，
       "i \u662f\u6642\u9593\u70ba 0 \u6642\u7684\u5e73\u5747\uff0cs \u662f\u6642\u9593\u6bcf\u589e\u52a0 1 \u7684\u5e73\u5747\u6210\u9577\u3002f \u7684\u6b98\u5dee\u8b8a\u7570\u6578\u662f\u6263\u6389\u6e2c\u91cf\u8aa4\u5dee\u5f8c\uff0c",
       # 原文：那一波偏離成長線的部分。
@@ -231,7 +360,7 @@ scorefile_body_ui <- function(ns, s) {
       purrr::imap(syntax, \(txt, f) kitDesign::kit_code(txt, label = f))
     ),
     # 原文：方法段落範本
-    kitDesign::kit_detail("\u65b9\u6cd5\u6bb5\u843d\u7bc4\u672c", simple_method_ui(kitsui_scorefile_method(info, s$times)))
+    kitDesign::kit_detail("\u65b9\u6cd5\u6bb5\u843d\u7bc4\u672c", simple_method_ui(kitsui_scorefile_method(info, s$times, s$kind)))
   )
 }
 

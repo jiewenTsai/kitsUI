@@ -1,3 +1,21 @@
+# kitsUI 0.9.6
+
+* 測驗資訊, score file: the columns are chosen by the user instead of a fixed naming rule
+  (`<domain>_<wave>_wle`). Each row of a mapping table picks a domain, a wave, a score column and
+  an optional SE column; kitsUI fills it in first from the column names (`lan_t1_wle`/`lan_t1_se`,
+  `cog_eap_w03`/`cog_se_w03` of merged KIT files, or `cog_eap` of a one-wave KIT file), and the
+  user can change or add rows. The id column and the missing-value codes are chosen too (9999 and
+  similar codes found in the data are filled in), and the scores can be WLE, EAP or other.
+* The SE is optional: without it the separation reliability is not available, so that cell needs
+  a typed reliability; cells with neither have no error variance, and their domains get no growth
+  model (with a warning).
+* EAP scores get a warning: SI corrects measurement error but not the shrinkage of EAP, so with
+  different reliabilities across waves the growth means and slopes are distorted (correlations and
+  standardized results are mostly unaffected); use WLE when available.
+* Wave times default to the numbers in the wave names when every name has one (w03, w06, w12 give
+  3, 6, 12); plain numbering (t1, t2, t3) keeps 0, 1, 2.
+* The table column `var_wle` is now `var_score`.
+
 # kitsUI 0.9.5
 
 * The reliability reported is now the reliability of the WLE itself, rho_B (Bechger et al., 2003;
