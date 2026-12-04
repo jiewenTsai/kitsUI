@@ -510,7 +510,9 @@ kitsui_simple_split_suggest <- function(st, item) {
 #' @return list(prep（分開估計後的）, item, coef, fit, stability（沒有波次或只有一波時 NULL）,
 #'   scores, table, patterns, waves, exclude, n_unscored)
 #' @noRd
-kitsui_simple_run <- function(prep, exclude = character(), split = list()) {
+#' @param cache NULL, or an environment that keeps the per-wave reliability and validity and the score
+#'   tables of this run, so a later kitsui_simple_score(cache = ) reuses what is unchanged
+kitsui_simple_run <- function(prep, exclude = character(), split = list(), cache = NULL) {
   prep <- kitsui_simple_split(prep, split)
   X <- prep$X
   item <- suppressMessages(kits::kits_item(X, scale = "scale"))
@@ -523,16 +525,9 @@ kitsui_simple_run <- function(prep, exclude = character(), split = list()) {
   }
   res <- list(prep = prep, item = item, coef = as.data.frame(stats::coef(item)),
               fit = as.data.frame(fit), stability = stability)
-  c(res, kitsui_simple_score(prep, res, exclude))
+  c(res, kitsui_simple_score(prep, res, exclude, cache))
 }
 
-#' 能力值與分數對照表：用一次校準的題目參數，計分時可以不用某些題
-#'
-#' 不用的題在每一列都當作沒有作答；題目參數不重新估計，所以分數仍然在同一把尺上。
-#' 拿掉之後一題都沒有的列，沒有能力值（n_unscored）。
-#' @param res kitsui_simple_run() 的校準部分（item、coef）
-#' @return list(scores, table, patterns, waves（各波次的人數、平均、標準差）, exclude, n_unscored)
-#' @noRd
 #' 測驗資訊（每一波一列）：題數、人數、地板、天花板、α、ω、分離信度、Bechger 信度
 #'
 #' 地板、天花板是 0 分、滿分（有作答的題都拿最高分）的比例。α 與 ω 用原始分數，只用這一波每一題都有
@@ -546,7 +541,8 @@ kitsui_simple_run <- function(prep, exclude = character(), split = list()) {
 #' @param scores kitsui_simple_score() 的 scores（wave、raw、raw_max、theta、se）
 #' @param item 題目參數（kits_item）
 #' @noRd
-kitsui_simple_reliability <- function(X, persons, scores, item) {
+#' @param cache NULL, or an environment: a wave with the same rows and items as before is not computed again
+kitsui_simple_reliability <- function(X, persons, scores, item, cache = NULL) {
   wave_of <- persons$wave[match(rownames(X), persons$visit_id)]
   time_of <- persons$time[match(rownames(X), persons$visit_id)]
   waves <- unique(data.frame(wave = wave_of, time = time_of))
@@ -555,28 +551,31 @@ kitsui_simple_reliability <- function(X, persons, scores, item) {
   rows <- purrr::pmap(waves, \(wave, time) {
     Xw <- X[wave_of == wave, , drop = FALSE]
     Xw <- Xw[, colSums(!is.na(Xw)) > 0, drop = FALSE]
-    cc <- Xw[stats::complete.cases(Xw), , drop = FALSE]
-    cc <- cc[, apply(cc, 2, stats::var) > 0, drop = FALSE]
-    k <- ncol(cc)
-    alpha <- if (k >= 2 && nrow(cc) >= 3) {
-      k / (k - 1) * (1 - sum(apply(cc, 2, stats::var)) / stats::var(rowSums(cc)))
-    } else NA_real_
-    omega <- if (k >= 3 && nrow(cc) > k) tryCatch({
-      f <- suppressWarnings(stats::factanal(covmat = stats::cor(cc), factors = 1, n.obs = nrow(cc)))
-      lam <- abs(as.numeric(f$loadings))
-      sum(lam)^2 / (sum(lam)^2 + sum(f$uniquenesses))
-    }, error = \(e) NA_real_) else NA_real_
-    s <- scores[scores$wave == wave, , drop = FALSE]
-    m <- tryCatch(suppressMessages(kits::kits_marginal_rel(Xw, item)), error = \(e) NULL)
-    tibble::tibble(time = time, wave = wave, n_items = ncol(Xw), n = nrow(s),
-                   floor = mean(s$raw == 0), ceiling = mean(s$raw == s$raw_max),
-                   alpha = alpha, omega = omega, separation = sep(s$theta, s$se),
-                   bechger = if (is.null(m)) NA_real_ else m$bechger,
-                   n_complete = nrow(cc),
-                   ability_mean = if (is.null(m)) NA_real_ else m$mean,
-                   ability_sd = if (is.null(m)) NA_real_ else m$sd,
-                   var_wle = if (nrow(s) >= 2) stats::var(s$theta) else NA_real_,
-                   error_var = if (is.null(m)) NA_real_ else m$error_var)
+    # The rows and items of a wave decide its row: same wave and items, same numbers
+    kitsui_cache_get(cache, kitsui_cache_key("rel", wave, colnames(Xw)), \() {
+      cc <- Xw[stats::complete.cases(Xw), , drop = FALSE]
+      cc <- cc[, apply(cc, 2, stats::var) > 0, drop = FALSE]
+      k <- ncol(cc)
+      alpha <- if (k >= 2 && nrow(cc) >= 3) {
+        k / (k - 1) * (1 - sum(apply(cc, 2, stats::var)) / stats::var(rowSums(cc)))
+      } else NA_real_
+      omega <- if (k >= 3 && nrow(cc) > k) tryCatch({
+        f <- suppressWarnings(stats::factanal(covmat = stats::cor(cc), factors = 1, n.obs = nrow(cc)))
+        lam <- abs(as.numeric(f$loadings))
+        sum(lam)^2 / (sum(lam)^2 + sum(f$uniquenesses))
+      }, error = \(e) NA_real_) else NA_real_
+      s <- scores[scores$wave == wave, , drop = FALSE]
+      m <- tryCatch(suppressMessages(kits::kits_marginal_rel(Xw, item)), error = \(e) NULL)
+      tibble::tibble(time = time, wave = wave, n_items = ncol(Xw), n = nrow(s),
+                     floor = mean(s$raw == 0), ceiling = mean(s$raw == s$raw_max),
+                     alpha = alpha, omega = omega, separation = sep(s$theta, s$se),
+                     bechger = if (is.null(m)) NA_real_ else m$bechger,
+                     n_complete = nrow(cc),
+                     ability_mean = if (is.null(m)) NA_real_ else m$mean,
+                     ability_sd = if (is.null(m)) NA_real_ else m$sd,
+                     var_wle = if (nrow(s) >= 2) stats::var(s$theta) else NA_real_,
+                     error_var = if (is.null(m)) NA_real_ else m$error_var)
+    })
   })
   dplyr::bind_rows(rows)
 }
@@ -590,7 +589,8 @@ kitsui_simple_reliability <- function(X, persons, scores, item) {
 #' @param X 計分用的作答矩陣（列名是 visit_id）
 #' @param persons prep$persons（visit_id、wave、time）
 #' @noRd
-kitsui_simple_validity <- function(X, persons) {
+#' @param cache NULL, or an environment, as in kitsui_simple_reliability()
+kitsui_simple_validity <- function(X, persons, cache = NULL) {
   wave_of <- persons$wave[match(rownames(X), persons$visit_id)]
   time_of <- persons$time[match(rownames(X), persons$visit_id)]
   waves <- unique(data.frame(wave = wave_of, time = time_of))
@@ -598,9 +598,11 @@ kitsui_simple_validity <- function(X, persons) {
   rows <- purrr::pmap(waves, \(wave, time) {
     Xw <- X[wave_of == wave, , drop = FALSE]
     Xw <- Xw[, colSums(!is.na(Xw)) > 0, drop = FALSE]
-    Xw <- Xw[, apply(Xw, 2, \(v) length(unique(v[!is.na(v)])) >= 2), drop = FALSE]
-    c(list(time = time, wave = wave, n = nrow(Xw), n_items = ncol(Xw)),
-      kitsui_cfa_one(Xw), kitsui_eigen_one(Xw))
+    kitsui_cache_get(cache, kitsui_cache_key("val", wave, colnames(Xw)), \() {
+      Xw <- Xw[, apply(Xw, 2, \(v) length(unique(v[!is.na(v)])) >= 2), drop = FALSE]
+      c(list(time = time, wave = wave, n = nrow(Xw), n_items = ncol(Xw)),
+        kitsui_cfa_one(Xw), kitsui_eigen_one(Xw))
+    })
   })
   dplyr::bind_rows(rows)
 }
@@ -748,39 +750,94 @@ kitsui_testinfo_issues <- function(rl) {
        low = sprintf("%sBechger \u4fe1\u5ea6 %s\uff08\u4f4e\u65bc .5\uff09", name, r2(rl$bechger))[low])
 }
 
-kitsui_simple_score <- function(prep, res, exclude = character()) {
+#' 能力值與分數對照表：用一次校準的題目參數，計分時可以不用某些題
+#'
+#' 不用的題在每一列都當作沒有作答；題目參數不重新估計，所以分數仍然在同一把尺上。
+#' 拿掉之後一題都沒有的列，沒有能力值（n_unscored）。
+#' @param res kitsui_simple_run() 的校準部分（item、coef）
+#' @return list(scores, table, patterns, waves（各波次的人數、平均、標準差）, exclude, n_unscored)
+#' @param cache NULL, or an environment that keeps unchanged parts (kitsui_simple_score_slow())
+#' @noRd
+kitsui_simple_score <- function(prep, res, exclude = character(), cache = NULL) {
+  quick <- kitsui_simple_score_quick(prep, res, exclude)
+  slow <- kitsui_simple_score_slow(prep, res, quick, cache)
+  list(scores = quick$scores, table = slow$table, patterns = quick$patterns, waves = quick$waves,
+       reliability = slow$reliability, validity = slow$validity,
+       exclude = quick$exclude,
+       n_unscored = quick$n_unscored)
+}
+
+#' Which items are left out when scoring: the ones asked for, with the items split from them
+#' @return list(X (the rows that still have an item), exclude, keep)
+#' @noRd
+kitsui_simple_score_x <- function(prep, exclude = character()) {
   # 排除分開估計過的題時，連它分出來的新題一起排除
   extra <- purrr::imap(prep$split, \(w, item) if (item %in% exclude) kitsui_simple_split_name(item, w))
   exclude <- intersect(c(exclude, unlist(extra)), colnames(prep$X))
   X <- prep$X[, !colnames(prep$X) %in% exclude, drop = FALSE]
   keep <- rowSums(!is.na(X)) > 0
-  X <- X[keep, , drop = FALSE]
+  list(X = X[keep, , drop = FALSE], exclude = exclude, keep = keep)
+}
+
+#' The fast part of kitsui_simple_score(): abilities, patterns, wave means
+#'
+#' What the results page shows at once. The score table, reliability and validity
+#' (kitsui_simple_score_slow()) are slow on large data, so the app computes them only when shown.
+#' @return list(scores, patterns, waves, exclude, n_unscored)
+#' @noRd
+kitsui_simple_score_quick <- function(prep, res, exclude = character()) {
+  sx <- kitsui_simple_score_x(prep, exclude)
+  X <- sx$X
   scores <- kits::kits_subj(X, res$item) |>
     as.data.frame() |>
     dplyr::left_join(prep$persons, by = "visit_id") |>
     dplyr::select("id", "wave", "time", "pattern_id", "raw", "raw_max", "theta", "se")
   patterns <- kitsui_simple_patterns(X, scores, prep$waves)
+  waves <- scores |>
+    dplyr::summarise(n = dplyr::n(), mean = mean(.data$theta), sd = stats::sd(.data$theta),
+                     .by = c("time", "wave")) |>
+    dplyr::arrange(.data$time)
+  list(scores = scores, patterns = patterns, waves = waves, exclude = sx$exclude,
+       n_unscored = sum(!sx$keep))
+}
+
+#' The slow part of kitsui_simple_score(): score table, test information (reliability), validity
+#'
+#' cache (an environment, or NULL) keeps each pattern's table and each wave's reliability and
+#' validity, so items left out later recompute only the patterns and waves they change.
+#' @param quick kitsui_simple_score_quick() with the same exclude
+#' @return list(table, reliability, validity)
+#' @noRd
+kitsui_simple_score_slow <- function(prep, res, quick, cache = NULL) {
+  X <- kitsui_simple_score_x(prep, quick$exclude)$X
   pars <- dplyr::select(res$coef, "item_id", "item_score", "beta")
   # 每一種作答組合：只用那些題的參數做原始分數 -> 能力值
-  table <- purrr::pmap(patterns, \(pattern_id, items, n_items, ...) {
+  # (one table per set of items; the item parameters are fixed in a run, so the set is the key)
+  table <- purrr::pmap(quick$patterns, \(pattern_id, items, n_items, ...) {
     ids <- strsplit(items, ", ", fixed = TRUE)[[1]]
-    kits::kits_subj_table(dplyr::filter(pars, .data$item_id %in% ids)) |>
-      as.data.frame() |>
+    kitsui_cache_get(cache, kitsui_cache_key("tab", items), \() {
+      as.data.frame(kits::kits_subj_table(dplyr::filter(pars, .data$item_id %in% ids)))
+    }) |>
       dplyr::mutate(pattern_id = .env$pattern_id, items = .env$items, n_items = .env$n_items)
   }) |>
     purrr::list_rbind() |>
     dplyr::mutate(raw_original = .data$raw + prep$shift * .data$n_items) |>
     dplyr::select("pattern_id", "items", "n_items", "raw", "raw_original", "theta", "se")
-  waves <- scores |>
-    dplyr::summarise(n = dplyr::n(), mean = mean(.data$theta), sd = stats::sd(.data$theta),
-                     .by = c("time", "wave")) |>
-    dplyr::arrange(.data$time)
-  reliability <- kitsui_simple_reliability(X, prep$persons, scores, res$item)
-  validity <- kitsui_simple_validity(X, prep$persons)
-  list(scores = scores, table = table, patterns = patterns, waves = waves, reliability = reliability,
-       validity = validity,
-       exclude = exclude,
-       n_unscored = sum(!keep))
+  list(table = table,
+       reliability = kitsui_simple_reliability(X, prep$persons, quick$scores, res$item, cache),
+       validity = kitsui_simple_validity(X, prep$persons, cache))
+}
+
+#' A cache key: kind, then the parts (wave, item names), with a separator no name has
+#' @noRd
+kitsui_cache_key <- function(...) paste(c(...), collapse = "\x1f")
+
+#' Keep a value in cache (an environment) under key; with no cache, just compute it
+#' @noRd
+kitsui_cache_get <- function(cache, key, compute) {
+  if (is.null(cache)) return(compute())
+  if (!exists(key, envir = cache, inherits = FALSE)) assign(key, compute(), envir = cache)
+  get(key, envir = cache, inherits = FALSE)
 }
 
 #' 每人一列的能力值（寬格式，給 SEM 用）：ability_t1、ability_t2…、ability_se_t1…

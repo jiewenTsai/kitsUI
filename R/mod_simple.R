@@ -250,9 +250,11 @@ mod_simple_server <- function(id) {
     result <- shiny::reactiveVal(NULL)
     shiny::observeEvent(prep(), result(NULL), ignoreNULL = FALSE)
     run_with <- function(p, split = list()) {
+      # Keeps this run's per-wave reliability and validity and score tables for later exclusions
+      cache <- new.env(parent = emptyenv())
       # 原文：計算中…
       res <- shiny::withProgress(message = "\u8a08\u7b97\u4e2d\u2026", value = 0.3, tryCatch(
-        kitsui_simple_run(p, split = split),
+        kitsui_simple_run(p, split = split, cache = cache),
         error = \(e) list(error = kitsui_simple_error(e))
       ))
       if (!is.null(res$error) && length(split) > 0 && !is.null(result()$res)) {
@@ -271,7 +273,7 @@ mod_simple_server <- function(id) {
         return()
       }
       r <- raw()
-      result(list(res = res, file = r$name, encoding = r$encoding,
+      result(list(res = res, cache = cache, file = r$name, encoding = r$encoding,
                   id = shiny::isolate(input$id), wave = shiny::isolate(input$wave %||% "")))
       st <- kitsui_simple_status(res)
       kitsui_after_run(st$state, st$message)
@@ -311,7 +313,7 @@ mod_simple_server <- function(id) {
         if (!is.null(r$split_error)) {
           kitDesign::kit_status_ui(kitDesign::kit_status("error", r$split_error))
         },
-        kitDesign::kit_status_ui(kitsui_simple_status(full()))
+        kitDesign::kit_status_ui(kitsui_simple_status(scored()))
       )
     })
     output$results <- shiny::renderUI({
@@ -326,36 +328,58 @@ mod_simple_server <- function(id) {
       if (!identical(input$score_mode, "exclude")) return(character())
       input$exclude %||% character()
     })
-    full <- shiny::reactive({
+    # Abilities with the items left out. The run already scored with no item left out, so then
+    # this is the run itself; otherwise only the fast part (abilities, patterns, wave means).
+    scored <- shiny::reactive({
       r <- res()
       ex <- exclude()
       shiny::validate(shiny::need(length(setdiff(r$prep$items, ex)) > 0,
                                   # 原文：至少要留一題來計算能力值。
                                   "\u81f3\u5c11\u8981\u7559\u4e00\u984c\u4f86\u8a08\u7b97\u80fd\u529b\u503c\u3002"))
-      scored <- kitsui_simple_score(r$prep, r, ex)
-      r[names(scored)] <- scored
+      if (identical(kitsui_simple_score_x(r$prep, ex)$exclude, r$exclude)) return(r)
+      quick <- kitsui_simple_score_quick(r$prep, r, ex)
+      r[names(quick)] <- quick
+      r[c("table", "reliability", "validity")] <- list(NULL)
+      r
+    })
+    # Everything, with the score table, reliability and validity. Slow on large data, so it is
+    # read only by what needs it: the score table and method (closed until opened), the code,
+    # the zip and the test information tab. Waves and patterns the exclusion does not change
+    # come from the run's cache.
+    full <- shiny::reactive({
+      r <- scored()
+      if (!is.null(r$reliability)) return(r)
+      # 原文：計算分數對照表、信度與結構效度中…
+      slow <- shiny::withProgress(message = "\u8a08\u7b97\u5206\u6578\u5c0d\u7167\u8868\u3001\u4fe1\u5ea6\u8207\u7d50\u69cb\u6548\u5ea6\u4e2d\u2026",
+                                  value = 0.3, kitsui_simple_score_slow(r$prep, r, r, result()$cache))
+      r[names(slow)] <- slow
       r
     })
     # 結果的表（畫面上 2 位小數；下載的 CSV 是完整的數字）
+    # quick_tables() is what the page shows at once; tables() adds the score table and test information
+    quick_tables <- shiny::reactive(simple_tables(scored()))
     tables <- shiny::reactive(simple_tables(full()))
-    output$coef <- kit_table(tables()$items)
-    output$fit <- kit_table(tables()$fit)
-    output$stability <- kit_table(tables()$stability)
-    output$stability_steps <- kit_table(tables()$stability_steps)
-    output$waves <- kit_table(tables()$waves)
-    output$scores <- kit_table(utils::head(tables()$scores, 10))
-    output$patterns <- kit_table(tables()$patterns, digits = 0)
+    output$coef <- kit_table(quick_tables()$items)
+    output$fit <- kit_table(quick_tables()$fit)
+    output$stability <- kit_table(quick_tables()$stability)
+    output$stability_steps <- kit_table(quick_tables()$stability_steps)
+    output$waves <- kit_table(quick_tables()$waves)
+    output$scores <- kit_table(utils::head(quick_tables()$scores, 10))
+    output$patterns <- kit_table(quick_tables()$patterns, digits = 0)
     output$table <- kit_table(tables()$table)
     output$stability_plot <- plotly::renderPlotly(simple_stability_plot(res()$stability))
-    output$wright <- plotly::renderPlotly(simple_wright_plot(full()))
-    output$growth <- plotly::renderPlotly(simple_growth_plot(full()))
+    output$wright <- plotly::renderPlotly(simple_wright_plot(scored()))
+    output$growth <- plotly::renderPlotly(simple_growth_plot(scored()))
+    output$reliability_note <- shiny::renderUI(simple_reliability_note(scored()$exclude))
     output$basis <- shiny::renderUI(simple_basis_ui())
     output$glossary <- shiny::renderUI(simple_glossary_ui())
     output$method <- shiny::renderUI(simple_method_ui(kitsui_simple_method(full())))
 
     csv <- \(name, label, key) {
+      # Only the score table needs the slow part
+      from <- if (key == "table") tables else quick_tables
       output[[paste0(name, "_ui")]] <- render_download_csv(session, name, label,
-                                                           \() tables()[[key]], paste0("simple_", key))
+                                                           \() from()[[key]], paste0("simple_", key))
     }
     # 原文：下載題目參數（CSV）
     csv("dl_items", "\u4e0b\u8f09\u984c\u76ee\u53c3\u6578\uff08CSV\uff09", "items")
@@ -499,6 +523,7 @@ simple_results_ui <- function(ns, res) {
              "\u9019\u5f35\u8868\u53ef\u4ee5\u76f4\u63a5\u62ff\u53bb\u8dd1 SEM\uff08\u4f8b\u5982 lavaan\u3001Mplus\uff09\u3002\u756b\u9762\u53ea\u5217\u524d 10 \u4eba\uff0c\u5168\u90e8\u8acb\u4e0b\u8f09\u3002"),
       if (multi) plotly::plotlyOutput(ns("growth"), height = "320px"),
       simple_reliability_ui(res),
+      shiny::uiOutput(ns("reliability_note")),
       simple_exclude_ui(ns, res),
       scroll("scores"),
       downloads(ui_download(ns("dl_scores")), ui_download(ns("dl_scores_long"))),
@@ -604,6 +629,19 @@ simple_stability_ui <- function(ns, res) {
 # 一列一格的橫向圖：高度跟著列數
 simple_plot_height <- function(n, extra = 0) {
   paste0(120 + extra + 40 * max(n, 1), "px")
+}
+
+# The reliability above is the run's (all items). With items left out, say so in one line:
+# the test information tab recomputes it when opened.
+simple_reliability_note <- function(exclude) {
+  if (length(exclude) == 0) return(NULL)
+  shiny::tags$p(class = "kit-hint", paste0(
+    # 原文：上面的信度是計分時排除題目之前（全部的題）算的。排除 %s 之後的信度在「測驗資訊」分頁，
+    sprintf("\u4e0a\u9762\u7684\u4fe1\u5ea6\u662f\u8a08\u5206\u6642\u6392\u9664\u984c\u76ee\u4e4b\u524d\uff08\u5168\u90e8\u7684\u984c\uff09\u7b97\u7684\u3002\u6392\u9664 %s \u4e4b\u5f8c\u7684\u4fe1\u5ea6\u5728\u300c\u6e2c\u9a57\u8cc7\u8a0a\u300d\u5206\u9801\uff0c",
+            # 原文：、
+            paste(exclude, collapse = "\u3001")),
+    # 原文：打開那一頁時才重算；資料大時要等幾分鐘。
+    "\u6253\u958b\u90a3\u4e00\u9801\u6642\u624d\u91cd\u7b97\uff1b\u8cc7\u6599\u5927\u6642\u8981\u7b49\u5e7e\u5206\u9418\u3002"))
 }
 
 # 信度與地板、天花板在「測驗資訊」分頁：這裡一句話指過去；有波次要注意時用橘色框
@@ -755,7 +793,7 @@ simple_tables <- function(res) {
     scores = kitsui_simple_wide(res$scores, res$prep$has_wave),
     scores_long = kitsui_display_names(res$scores),
     patterns = res$patterns,
-    table = kitsui_display_names(res$table)
+    table = if (!is.null(res$table)) kitsui_display_names(res$table)
   )
 }
 

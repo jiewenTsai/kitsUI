@@ -1,3 +1,18 @@
+# kitsUI 0.9.8
+
+* Simple mode is faster on large data; the results are unchanged.
+  * The results page no longer scores everything a second time: with no item left out of
+    scoring it shows the scores the run already computed.
+  * Leaving items out of scoring (計分時排除) recomputes only the abilities, patterns and wave
+    means at once. The score table, reliability (測驗資訊) and structural validity are computed
+    when they are shown (the score table or the method opened, the code, the zip, or the 測驗資訊
+    tab), with a progress message.
+  * A run keeps each wave's reliability and validity and each pattern's score table, so leaving
+    items out recomputes only the waves and patterns that change (for example, an item given in
+    one wave recomputes that wave only), and going back to all items recomputes nothing.
+  * With items left out, a line under the reliability says that it is from all items and that
+    the reliability without them is in 測驗資訊.
+
 # kitsUI 0.9.7
 
 * Needs kits 0.28.1 (fixes from a review of kits; the D scores of the KIT data are unchanged).

@@ -393,3 +393,29 @@ test_that("結構效度：每一波一個單因素 CFA（WLSMV）與多分格特
   bad <- dplyr::mutate(v, rmsea = c(0.09, rmsea[-1]), n_parallel = c(2L, n_parallel[-1]))
   expect_equal(kitsui_validity_issues(bad), c("G1 RMSEA .09", "G1 平行分析建議 2 個成分"))
 })
+
+test_that("計分：快取的結果和重算的一樣；沒有變的波次與作答組合不重算", {
+  prep <- demo_prep()
+  cache <- new.env()
+  res <- kitsui_simple_run(prep, cache = cache)
+  parts <- c("scores", "table", "patterns", "waves", "reliability", "exclude", "n_unscored")
+  # 計算時的計分就是沒有排除題時的計分
+  again <- kitsui_simple_score(res$prep, res)
+  expect_equal(res[parts], again[parts])
+  n <- count_calls("kits_marginal_rel", env = asNamespace("kits"))
+  m <- count_calls("kits_subj_table", env = asNamespace("kits"))
+  for (ex in list("emo6", "emo3", c("emo4", "emo5"))) {
+    a <- kitsui_simple_score(res$prep, res, ex, cache)
+    b <- kitsui_simple_score(res$prep, res, ex)
+    expect_equal(a[parts], b[parts], info = paste(ex, collapse = ","))
+    expect_equal(dplyr::select(a$validity, -"n_parallel"), dplyr::select(b$validity, -"n_parallel"))
+    # 快兩半合起來就是 kitsui_simple_score()
+    q <- kitsui_simple_score_quick(res$prep, res, ex)
+    expect_equal(c(q, kitsui_simple_score_slow(res$prep, res, q, cache))[names(a)], a)
+  }
+  # emo6 只有 G4 有：快取時只算 G4；emo3 四個波次都有：四波都算；emo4、emo5 在 G1–G3
+  # 不用快取的那幾次每次都是四波
+  expect_equal(n$kits_marginal_rel, (1 + 4) + (4 + 4) + (3 + 4) + 0)
+  # 作答組合：emo6 只換掉 G4 的組合，G1–G3 的組合用算過的表
+  expect_lt(m$kits_subj_table, 2 * 3 * 2)
+})

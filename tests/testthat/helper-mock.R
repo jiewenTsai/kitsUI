@@ -22,3 +22,20 @@ code_of <- function(x) {
   for (k in names(ents)) code <- gsub(paste0("&", k, ";"), ents[[k]], code, fixed = TRUE)
   code
 }
+
+# 數一個函式被呼叫幾次（測試結束換回來）：n <- count_calls("f"); ...; n$f
+count_calls <- function(names, env = environment(kit_app), frame = parent.frame(), counter = new.env()) {
+  force(frame)
+  for (name in names) {
+    counter[[name]] <- 0
+    local({
+      nm <- name
+      old <- get(nm, envir = env)
+      mock_app_fn(nm, function(...) {
+        counter[[nm]] <- counter[[nm]] + 1
+        old(...)
+      }, env = env, frame = frame)
+    })
+  }
+  counter
+}

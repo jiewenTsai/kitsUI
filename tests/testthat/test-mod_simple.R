@@ -139,3 +139,47 @@ test_that("測驗資訊分頁：還沒算時是說明；算好後有表、提醒
     expect_true(all(c("bechger", "error_var", "ability_sd") %in% names(d)))
   })
 })
+
+test_that("結果頁不再計分一次；排除題目時信度等到要看才算，沒有變的波次用算過的", {
+  n <- count_calls(c("kitsui_simple_score", "kitsui_simple_score_quick", "kitsui_simple_score_slow"))
+  n <- count_calls("kits_marginal_rel", env = asNamespace("kits"), counter = n)
+  shiny::testServer(mod_simple_server, {
+    session$setInputs(source = "demo")
+    session$setInputs(id = "id", wave = "wave", items = paste0("emo", 1:6))
+    session$elapse(600)
+    session$setInputs(run = 1)
+    # 開始計算：計分一次，四個波次的信度各一次
+    expect_equal(c(n$kitsui_simple_score, n$kitsui_simple_score_slow, n$kits_marginal_rel), c(1, 1, 4))
+    # 沒有排除題：結果頁的表、圖、方法、程式、下載和測驗資訊都用計算時的結果
+    for (x in c("status", "scores", "waves", "patterns", "table", "wright", "growth", "method")) output[[x]]
+    code_of(output$code)
+    r <- session$getReturned()()
+    kit_test_dl_csv(output, session, "dl_table")
+    expect_equal(c(n$kitsui_simple_score, n$kitsui_simple_score_quick, n$kitsui_simple_score_slow,
+                   n$kits_marginal_rel), c(1, 1, 1, 4))
+    expect_identical(full(), res())
+    expect_null(output$reliability_note)
+    # 排除 emo6（只有 G4 有）：畫面上馬上要的（能力值、狀態、圖）只重算能力值，不帶信度
+    session$setInputs(score_mode = "exclude", exclude = "emo6")
+    expect_null(scored()$reliability)
+    expect_null(scored()$table)
+    expect_equal(scored()$exclude, "emo6")
+    expect_match(output$reliability_note$html, "排除 emo6 之後的信度在「測驗資訊」分頁")
+    # 分數對照表、方法與測驗資訊才要信度（瀏覽器裡是打開時才算；testServer 每次都算全部的 output）。
+    # G1–G3 沒有變，用計算時的；只算 G4
+    output$table
+    expect_equal(c(n$kitsui_simple_score_quick, n$kitsui_simple_score_slow, n$kits_marginal_rel), c(2, 2, 5))
+    ex <- full()
+    direct <- kitsui_simple_score(res()$prep, res(), "emo6")
+    for (k in c("scores", "table", "patterns", "waves", "reliability", "exclude", "n_unscored")) {
+      expect_equal(ex[[k]], direct[[k]], info = k)
+    }
+    expect_equal(dplyr::select(ex$validity, -"n_parallel"), dplyr::select(direct$validity, -"n_parallel"))
+    # 換回全部的題：用計算時的結果，不再算
+    session$setInputs(score_mode = "all")
+    output$table
+    expect_identical(full(), res())
+    # 3 = 上面直接呼叫的那一次 kitsui_simple_score()
+    expect_equal(c(n$kitsui_simple_score_quick, n$kitsui_simple_score_slow), c(3, 3))
+  })
+})
