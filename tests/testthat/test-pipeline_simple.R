@@ -151,6 +151,13 @@ test_that("產生的 R 程式能跑，結果和 app 相同；每行不超過 70 
   withr::with_dir(dir, suppressMessages(eval(parse(text = code), envir = env)))
   expect_equal(coef(env$item)$beta, res$coef$beta)
   expect_equal(env$scores$theta, res$scores$theta)
+  # 分數對照表：程式一次算所有組合，用 pattern_id、原始分數對回 app 的表
+  expect_false(grepl("library(purrr)", code, fixed = TRUE))
+  expect_equal(sum(grepl("kits_subj_table(", lines, fixed = TRUE)), 1)
+  key <- c("pattern_id", "raw")
+  got <- as.data.frame(env$score_table)[c(key, "theta", "se")] |> dplyr::arrange(.data$pattern_id, .data$raw)
+  want <- res$table[c(key, "theta", "se")] |> dplyr::arrange(.data$pattern_id, .data$raw)
+  expect_equal(got, as.data.frame(want), tolerance = 1e-10, ignore_attr = TRUE)
   wide <- kitsui_simple_wide(res$scores)
   expect_equal(nrow(wide), 400)
   expect_named(wide, c("id", paste0("ability_t", 1:4), paste0("ability_se_t", 1:4)))

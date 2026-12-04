@@ -13,7 +13,9 @@
   * With items left out, a line under the reliability says that it is from all items and that
     the reliability without them is in 測驗資訊.
   * The score tables of all item patterns come from one `kits_subj_table(pars, design = )` call
-    instead of one call per pattern (same numbers within 1e-10).
+    instead of one call per pattern (same numbers within 1e-10). The R code (程式碼) does the same:
+    it builds a `design` from the patterns and calls `kits_subj_table(coef(item), design = )`
+    once (the result is `score_table`), and no longer loads purrr.
 * Needs kits 0.32.1 (`kits_subj_table()` with `design`; faster `kits_subj()` and
   `kits_marginal_rel()` with the same numbers). Remotes now pins kits to its tag
   (`jiewenTsai/kits@v0.32.1`), as it does kitDesign.

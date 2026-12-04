@@ -1710,7 +1710,8 @@ kitsui_simple_code <- function(res, file = NULL, id, wave = "", encoding = NULL)
   items <- unique(items)
   exclude <- res$exclude %||% character()
   combos <- strsplit(res$patterns$items %||% character(), ", ", fixed = TRUE)
-  combo_lines <- purrr::map_chr(combos, \(ids) paste0("  ", kitsui_r(ids)))
+  combo_lines <- purrr::map2_chr(res$patterns$pattern_id %||% character(), combos,
+                                 \(pid, ids) paste0("  ", kitsui_r(pid), " = ", kitsui_r(ids)))
   split_lines <- purrr::imap(prep$split, \(w, item) {
     new <- kitsui_simple_split_name(item, w)
     # 原文：# %s 在 %s 當成另一題（%s） | 、
@@ -1724,7 +1725,6 @@ kitsui_simple_code <- function(res, file = NULL, id, wave = "", encoding = NULL)
   c(
     "library(kits)",
     "library(dplyr)",
-    "library(purrr)",
     read,
     sprintf("  mutate(row = %s)", row),
     # 原文：# 作答矩陣：一列是一個人的一次施測，一欄是一題
@@ -1803,9 +1803,13 @@ kitsui_simple_code <- function(res, file = NULL, id, wave = "", encoding = NULL)
     # 原文：# 分數對照表：每一種作答組合，原始分數 -> 能力值
     "# \u5206\u6578\u5c0d\u7167\u8868\uff1a\u6bcf\u4e00\u7a2e\u4f5c\u7b54\u7d44\u5408\uff0c\u539f\u59cb\u5206\u6578 -> \u80fd\u529b\u503c",
     "combos <- list(", paste0(combo_lines, c(rep(",", length(combo_lines) - 1), "")), ")",
-    "pars <- coef(item)",
-    "combos |>",
-    "  map(\\(ids) kits_subj_table(filter(pars, item_id %in% ids)))"
+    # 原文：# 所有組合一次算，用 pattern_id 對回（列的順序是 kits 排的）
+    "# \u6240\u6709\u7d44\u5408\u4e00\u6b21\u7b97\uff0c\u7528 pattern_id \u5c0d\u56de\uff08\u5217\u7684\u9806\u5e8f\u662f kits \u6392\u7684\uff09",
+    "design <- tibble::tibble(",
+    "  pattern_id = rep(names(combos), lengths(combos)),",
+    "  item_id = unlist(combos, use.names = FALSE)",
+    ")",
+    "score_table <- kits_subj_table(coef(item), design = design)"
   ) |>
     paste(collapse = "\n")
 }
