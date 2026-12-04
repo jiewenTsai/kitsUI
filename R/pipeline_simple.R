@@ -581,6 +581,147 @@ kitsui_simple_reliability <- function(X, persons, scores, item) {
   dplyr::bind_rows(rows)
 }
 
+#' 結構效度（單向度），每一波一列：單因素驗證性因素分析（CFA；題目是次序變項，WLSMV，lavaan）的
+#' 適配度，和多分格相關矩陣（psych::polychoric()）的特徵值：第一與第二特徵值的比、第一個成分解釋的
+#' 變異比例、平行分析（psych::fa.parallel()，主成分）建議的成分數。
+#'
+#' 只用這一波有人作答、而且有兩種以上分數的題；題數少於 3 時不算（一個因素至少要 3 題），3 題時
+#' 模式剛好識別（df = 0），適配度沒有意義（留空）。估計失敗時那一欄留空，note 寫原因。
+#' @param X 計分用的作答矩陣（列名是 visit_id）
+#' @param persons prep$persons（visit_id、wave、time）
+#' @noRd
+kitsui_simple_validity <- function(X, persons) {
+  wave_of <- persons$wave[match(rownames(X), persons$visit_id)]
+  time_of <- persons$time[match(rownames(X), persons$visit_id)]
+  waves <- unique(data.frame(wave = wave_of, time = time_of))
+  waves <- waves[order(waves$time), , drop = FALSE]
+  rows <- purrr::pmap(waves, \(wave, time) {
+    Xw <- X[wave_of == wave, , drop = FALSE]
+    Xw <- Xw[, colSums(!is.na(Xw)) > 0, drop = FALSE]
+    Xw <- Xw[, apply(Xw, 2, \(v) length(unique(v[!is.na(v)])) >= 2), drop = FALSE]
+    c(list(time = time, wave = wave, n = nrow(Xw), n_items = ncol(Xw)),
+      kitsui_cfa_one(Xw), kitsui_eigen_one(Xw))
+  })
+  dplyr::bind_rows(rows)
+}
+
+#' 一波的單因素 CFA（WLSMV）：scaled 的 CFI、TLI、RMSEA（90% 信賴區間）和 SRMR
+#' @noRd
+kitsui_cfa_one <- function(Xw) {
+  empty <- list(df = NA_real_, chisq = NA_real_, cfi = NA_real_, tli = NA_real_, rmsea = NA_real_,
+                rmsea_lo = NA_real_, rmsea_hi = NA_real_, srmr = NA_real_, cfa_note = "")
+  if (ncol(Xw) < 3) return(utils::modifyList(empty, list(cfa_note = "fewer than 3 items")))
+  d <- as.data.frame(Xw)
+  names(d) <- paste0("x", seq_len(ncol(d)))   # lavaan 的變數名稱只用英文與數字
+  model <- paste("f =~", paste(names(d), collapse = " + "))
+  fit <- tryCatch(suppressWarnings(lavaan::cfa(model, data = d, ordered = names(d), estimator = "WLSMV",
+                                                missing = "pairwise", std.lv = TRUE)),
+                  error = \(e) e)
+  if (inherits(fit, "error")) return(utils::modifyList(empty, list(cfa_note = conditionMessage(fit))))
+  if (!lavaan::lavInspect(fit, "converged")) return(utils::modifyList(empty, list(cfa_note = "did not converge")))
+  fm <- lavaan::fitMeasures(fit, c("df.scaled", "chisq.scaled", "cfi.scaled", "tli.scaled", "rmsea.scaled",
+                                   "rmsea.ci.lower.scaled", "rmsea.ci.upper.scaled", "srmr"))
+  if (fm[["df.scaled"]] == 0) {
+    return(utils::modifyList(empty, list(df = 0, cfa_note = "3 items: just identified, no fit indices")))
+  }
+  list(df = unname(fm[["df.scaled"]]), chisq = unname(fm[["chisq.scaled"]]), cfi = unname(fm[["cfi.scaled"]]),
+       tli = unname(fm[["tli.scaled"]]), rmsea = unname(fm[["rmsea.scaled"]]),
+       rmsea_lo = unname(fm[["rmsea.ci.lower.scaled"]]), rmsea_hi = unname(fm[["rmsea.ci.upper.scaled"]]),
+       srmr = unname(fm[["srmr"]]), cfa_note = "")
+}
+
+#' 一波的多分格相關矩陣：第一與第二特徵值的比、第一個成分解釋的變異比例、平行分析建議的成分數
+#' @noRd
+kitsui_eigen_one <- function(Xw) {
+  empty <- list(eigen_ratio = NA_real_, first_share = NA_real_, n_parallel = NA_integer_)
+  if (ncol(Xw) < 3) return(empty)
+  rho <- tryCatch(suppressWarnings(suppressMessages(psych::polychoric(as.data.frame(Xw))$rho)),
+                  error = \(e) NULL)
+  if (is.null(rho)) return(empty)
+  ev <- eigen(rho, symmetric = TRUE, only.values = TRUE)$values
+  pa <- tryCatch(suppressWarnings(suppressMessages(utils::capture.output(
+    out <- psych::fa.parallel(rho, n.obs = nrow(Xw), fa = "pc", plot = FALSE, n.iter = 20)
+  ))), error = \(e) NULL)
+  list(eigen_ratio = ev[1] / ev[2], first_share = ev[1] / sum(ev),
+       n_parallel = if (is.null(pa)) NA_integer_ else as.integer(out$ncomp))
+}
+
+# 單向度的門檻：CFI、TLI 至少 .95，RMSEA 至多 .06，SRMR 至多 .08（Hu & Bentler, 1999）
+KITSUI_FIT_CUT <- list(cfi = 0.95, tli = 0.95, rmsea = 0.06, srmr = 0.08)
+
+#' 結構效度要注意的波次，一個問題一句（例如「G2 RMSEA .09」「G3 平行分析建議 2 個成分」）
+#' @noRd
+kitsui_validity_issues <- function(v) {
+  name <- ifelse(nzchar(v$wave), paste0(v$wave, " "), "")
+  r2 <- \(x) sub("^(-?)0\\.", "\\1.", sprintf("%.2f", x))
+  cut <- KITSUI_FIT_CUT
+  c(sprintf("%sCFI %s", name, r2(v$cfi))[!is.na(v$cfi) & v$cfi < cut$cfi],
+    sprintf("%sTLI %s", name, r2(v$tli))[!is.na(v$tli) & v$tli < cut$tli],
+    sprintf("%sRMSEA %s", name, r2(v$rmsea))[!is.na(v$rmsea) & v$rmsea > cut$rmsea],
+    sprintf("%sSRMR %s", name, r2(v$srmr))[!is.na(v$srmr) & v$srmr > cut$srmr],
+    # 原文：%s平行分析建議 %d 個成分
+    sprintf("%s\u5e73\u884c\u5206\u6790\u5efa\u8b70 %d \u500b\u6210\u5206", name, v$n_parallel)[!is.na(v$n_parallel) & v$n_parallel > 1])
+}
+
+#' 結構效度的方法段落範本
+#' @noRd
+kitsui_simple_validity_method <- function(v) {
+  r2 <- \(x) sub("^(-?)0\\.", "\\1.", sprintf("%.2f", x))
+  rng <- \(x, zh = TRUE) {
+    x <- x[!is.na(x)]
+    # 原文：—
+    if (length(x) == 0) return("\u2014")
+    if (length(x) == 1 || isTRUE(all.equal(min(x), max(x)))) return(r2(x[1]))
+    # 原文：%s 到 %s
+    if (zh) sprintf("%s \u5230 %s", r2(min(x)), r2(max(x))) else sprintf("%s to %s", r2(min(x)), r2(max(x)))
+  }
+  many <- nrow(v) > 1
+  par1 <- all(v$n_parallel %in% c(1L, NA))
+  ver <- tryCatch(as.character(utils::packageVersion("psych")), error = \(e) "")
+  year <- tryCatch(utils::citation("psych")$year, error = \(e) NULL) %||% format(Sys.Date(), "%Y")
+  psych_ref <- sprintf(paste0("Revelle, W. (%s). psych: Procedures for psychological, psychometric, and personality ",
+                              "research (R package version %s). Northwestern University. ",
+                              "https://CRAN.R-project.org/package=psych"), year, ver)
+  list(
+    zh = paste0(
+      # 原文：結構效度以單因素驗證性因素分析（confirmatory factor analysis, CFA）檢驗單向度：
+      "\u7d50\u69cb\u6548\u5ea6\u4ee5\u55ae\u56e0\u7d20\u9a57\u8b49\u6027\u56e0\u7d20\u5206\u6790\uff08confirmatory factor analysis, CFA\uff09\u6aa2\u9a57\u55ae\u5411\u5ea6\uff1a",
+      # 原文：題目視為次序變項，以加權最小平方平均數與變異數校正法（WLSMV; Flora & Curran, 2004）估計，
+      "\u984c\u76ee\u8996\u70ba\u6b21\u5e8f\u8b8a\u9805\uff0c\u4ee5\u52a0\u6b0a\u6700\u5c0f\u5e73\u65b9\u5e73\u5747\u6578\u8207\u8b8a\u7570\u6578\u6821\u6b63\u6cd5\uff08WLSMV; Flora & Curran, 2004\uff09\u4f30\u8a08\uff0c",
+      # 原文：使用 R 套件 lavaan（Rosseel, 2012）。
+      "\u4f7f\u7528 R \u5957\u4ef6 lavaan\uff08Rosseel, 2012\uff09\u3002",
+      # 原文：%sCFI 是 %s、TLI 是 %s、RMSEA 是 %s、SRMR 是 %s
+      sprintf("%sCFI \u662f %s\u3001TLI \u662f %s\u3001RMSEA \u662f %s\u3001SRMR \u662f %s",
+              # 原文：各波次的 
+              if (many) "\u5404\u6ce2\u6b21\u7684 " else "", rng(v$cfi), rng(v$tli), rng(v$rmsea), rng(v$srmr)),
+      # 原文：（良好適配是 CFI、TLI ≥ .95，RMSEA ≤ .06，SRMR ≤ .08; Hu & Bentler, 1999）。
+      "\uff08\u826f\u597d\u9069\u914d\u662f CFI\u3001TLI \u2265 .95\uff0cRMSEA \u2264 .06\uff0cSRMR \u2264 .08; Hu & Bentler, 1999\uff09\u3002",
+      # 原文：另以 R 套件 psych（Revelle, %s）計算多分格相關矩陣的特徵值，
+      sprintf("\u53e6\u4ee5 R \u5957\u4ef6 psych\uff08Revelle, %s\uff09\u8a08\u7b97\u591a\u5206\u683c\u76f8\u95dc\u77e9\u9663\u7684\u7279\u5fb5\u503c\uff0c", year),
+      # 原文：第一與第二特徵值的比%s， | 到 | 在  |  之間
+      sprintf("\u7b2c\u4e00\u8207\u7b2c\u4e8c\u7279\u5fb5\u503c\u7684\u6bd4%s\uff0c", if (grepl("\u5230", rng(v$eigen_ratio))) paste0("\u5728 ", rng(v$eigen_ratio), " \u4e4b\u9593") else
+        # 原文：是 
+        paste0("\u662f ", rng(v$eigen_ratio))),
+      # 原文：平行分析（Horn, 1965）%s。 | 建議保留 1 個成分
+      sprintf("\u5e73\u884c\u5206\u6790\uff08Horn, 1965\uff09%s\u3002", if (par1) "\u5efa\u8b70\u4fdd\u7559 1 \u500b\u6210\u5206" else
+        # 原文：建議的成分數是 %s | 、
+        sprintf("\u5efa\u8b70\u7684\u6210\u5206\u6578\u662f %s", paste(unique(stats::na.omit(v$n_parallel)), collapse = "\u3001")))),
+    en = paste0(
+      "Structural validity was examined by a one-factor confirmatory factor analysis (CFA) for unidimensionality, ",
+      "with the items treated as ordinal and estimated by WLSMV (Flora & Curran, 2004) in the R package lavaan ",
+      sprintf("(Rosseel, 2012). CFI %s, TLI %s, RMSEA %s and SRMR %s%s ",
+              rng(v$cfi, FALSE), rng(v$tli, FALSE), rng(v$rmsea, FALSE), rng(v$srmr, FALSE),
+              if (many) " across waves" else ""),
+      "(good fit: CFI and TLI at least .95, RMSEA at most .06, SRMR at most .08; Hu & Bentler, 1999). ",
+      sprintf("The eigenvalues of the polychoric correlation matrix were computed with the R package psych (Revelle, %s); ", year),
+      sprintf("the ratio of the first to the second eigenvalue %s %s, and parallel analysis (Horn, 1965) ",
+              if (grepl("to", rng(v$eigen_ratio, FALSE))) "ranged from" else "was", rng(v$eigen_ratio, FALSE)),
+      if (par1) "suggested one component." else
+        sprintf("suggested %s components.", paste(unique(stats::na.omit(v$n_parallel)), collapse = " or "))),
+    refs = sort(c(unname(KITSUI_SIMPLE_REFS[c("flora_curran", "rosseel2012", "hu_bentler", "horn")]), psych_ref))
+  )
+}
+
 # 地板或天花板超過這個比例（KIT 篩選表的門檻）時提醒：能力值在那一端被壓扁，信度修不了
 KITSUI_SIMPLE_EXTREME_CUT <- 0.15
 
@@ -635,7 +776,9 @@ kitsui_simple_score <- function(prep, res, exclude = character()) {
                      .by = c("time", "wave")) |>
     dplyr::arrange(.data$time)
   reliability <- kitsui_simple_reliability(X, prep$persons, scores, res$item)
+  validity <- kitsui_simple_validity(X, prep$persons)
   list(scores = scores, table = table, patterns = patterns, waves = waves, reliability = reliability,
+       validity = validity,
        exclude = exclude,
        n_unscored = sum(!keep))
 }
@@ -839,6 +982,17 @@ KITSUI_SIMPLE_REFS <- c(
                   "maximum likelihood estimation for missing data in structural equation models. Structural ",
                   # 原文：Equation Modeling, 8(3), 430–457. https://doi.org/10.1207/S15328007SEM0803_5
                   "Equation Modeling, 8(3), 430\u2013457. https://doi.org/10.1207/S15328007SEM0803_5"),
+  hu_bentler = paste0("Hu, L., & Bentler, P. M. (1999). Cutoff criteria for fit indexes in covariance structure ",
+                      "analysis: Conventional criteria versus new alternatives. Structural Equation Modeling, 6(1), ",
+                      # 原文：1–55. https://doi.org/10.1080/10705519909540118
+                      "1\u201355. https://doi.org/10.1080/10705519909540118"),
+  horn = paste0("Horn, J. L. (1965). A rationale and test for the number of factors in factor analysis. ",
+                # 原文：Psychometrika, 30(2), 179–185. https://doi.org/10.1007/BF02289447
+                "Psychometrika, 30(2), 179\u2013185. https://doi.org/10.1007/BF02289447"),
+  flora_curran = paste0("Flora, D. B., & Curran, P. J. (2004). An empirical evaluation of alternative methods of ",
+                        "estimation for confirmatory factor analysis with ordinal data. Psychological Methods, 9(4), ",
+                        # 原文：466–491. https://doi.org/10.1037/1082-989X.9.4.466
+                        "466\u2013491. https://doi.org/10.1037/1082-989X.9.4.466"),
   rosseel2012 = paste0("Rosseel, Y. (2012). lavaan: An R package for structural equation modeling. Journal ",
                        # 原文：of Statistical Software, 48(2), 1–36. https://doi.org/10.18637/jss.v048.i02
                        "of Statistical Software, 48(2), 1\u201336. https://doi.org/10.18637/jss.v048.i02"),
@@ -1597,24 +1751,16 @@ kitsui_simple_growth_method <- function(n_waves = 4) {
 #' @noRd
 kitsui_simple_si_method <- function() {
   list(
-    # 原文：以前一波的能力值預測後一波時，為了避免測量誤差使係數被低估（Cole & Preacher, 2014），
-    zh = paste0("\u4ee5\u524d\u4e00\u6ce2\u7684\u80fd\u529b\u503c\u9810\u6e2c\u5f8c\u4e00\u6ce2\u6642\uff0c\u70ba\u4e86\u907f\u514d\u6e2c\u91cf\u8aa4\u5dee\u4f7f\u4fc2\u6578\u88ab\u4f4e\u4f30\uff08Cole & Preacher, 2014\uff09\uff0c",
-                # 原文：使用單指標信度校正（single-indicator reliability correction, SI; Savalei, 2019）：
-                "\u4f7f\u7528\u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08single-indicator reliability correction, SI; Savalei, 2019\uff09\uff1a",
-                # 原文：每一波的能力值是潛在變項的唯一指標，負荷固定為 1，誤差變異數固定為
-                "\u6bcf\u4e00\u6ce2\u7684\u80fd\u529b\u503c\u662f\u6f5b\u5728\u8b8a\u9805\u7684\u552f\u4e00\u6307\u6a19\uff0c\u8ca0\u8377\u56fa\u5b9a\u70ba 1\uff0c\u8aa4\u5dee\u8b8a\u7570\u6578\u56fa\u5b9a\u70ba",
-                # 原文：（1 − 該波的信度）× 該波能力值的變異數。信度是 WLE 的重測信度（Bechger et al., 2003），
-                "\uff081 \u2212 \u8a72\u6ce2\u7684\u4fe1\u5ea6\uff09\u00d7 \u8a72\u6ce2\u80fd\u529b\u503c\u7684\u8b8a\u7570\u6578\u3002\u4fe1\u5ea6\u662f WLE \u7684\u91cd\u6e2c\u4fe1\u5ea6\uff08Bechger et al., 2003\uff09\uff0c",
-                # 原文：以資料估計的能力平均數與變異數計算，誤差和潛在變項（WLE 的真分數）無關正好成立。
-                "\u4ee5\u8cc7\u6599\u4f30\u8a08\u7684\u80fd\u529b\u5e73\u5747\u6578\u8207\u8b8a\u7570\u6578\u8a08\u7b97\uff0c\u8aa4\u5dee\u548c\u6f5b\u5728\u8b8a\u9805\uff08WLE \u7684\u771f\u5206\u6578\uff09\u7121\u95dc\u6b63\u597d\u6210\u7acb\u3002"),
-    en = paste0("When the ability in one wave predicted the next, the single-indicator reliability correction ",
-                "(SI; Savalei, 2019) was used so that measurement error would not bias the coefficients toward zero ",
-                "(Cole & Preacher, 2014). Each ability was the only indicator of a latent variable, with its loading ",
-                # 原文：fixed at 1 and its error variance fixed at (1 − reliability) times the variance of the 
-                "fixed at 1 and its error variance fixed at (1 \u2212 reliability) times the variance of the ",
-                "abilities in that wave. The reliability was the retest reliability of the WLE (Bechger et al., 2003), ",
-                "computed with the ability mean and variance estimated from the data, so the error was exactly ",
-                "uncorrelated with the latent variable (the true score of the WLE)."),
+    # 原文：為避免能力值的測量誤差使路徑係數產生偏誤（Cole & Preacher, 2014），以前一波能力值預測後一波時，
+    zh = paste0("\u70ba\u907f\u514d\u80fd\u529b\u503c\u7684\u6e2c\u91cf\u8aa4\u5dee\u4f7f\u8def\u5f91\u4fc2\u6578\u7522\u751f\u504f\u8aa4\uff08Cole & Preacher, 2014\uff09\uff0c\u4ee5\u524d\u4e00\u6ce2\u80fd\u529b\u503c\u9810\u6e2c\u5f8c\u4e00\u6ce2\u6642\uff0c",
+                # 原文：採用單指標信度校正（Savalei, 2019），信度為估計能力值的信度（Bechger et al., 2003），
+                "\u63a1\u7528\u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08Savalei, 2019\uff09\uff0c\u4fe1\u5ea6\u70ba\u4f30\u8a08\u80fd\u529b\u503c\u7684\u4fe1\u5ea6\uff08Bechger et al., 2003\uff09\uff0c",
+                # 原文：由題庫參數與該波的能力分布算出。
+                "\u7531\u984c\u5eab\u53c3\u6578\u8207\u8a72\u6ce2\u7684\u80fd\u529b\u5206\u5e03\u7b97\u51fa\u3002"),
+    en = paste0("To keep the measurement error of the abilities from biasing the path coefficients (Cole & Preacher, ",
+                "2014), the single-indicator reliability correction (Savalei, 2019) was used when the ability in one ",
+                "wave predicted the next. The reliability was that of the estimated abilities (Bechger et al., 2003), ",
+                "computed from the item bank parameters and the ability distribution of each wave."),
     refs = sort(unname(KITSUI_SIMPLE_REFS[c("cole", "savalei", "bechger")]))
   )
 }

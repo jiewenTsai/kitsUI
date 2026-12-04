@@ -11,8 +11,8 @@ mod_testinfo_ui <- function(id) {
     kitDesign::kit_tab_guide(
       # 原文：看這份測驗在每一波測得準不準：題數、人數、0 分與滿分的比例（地板、天花板）、
       goal = paste0("\u770b\u9019\u4efd\u6e2c\u9a57\u5728\u6bcf\u4e00\u6ce2\u6e2c\u5f97\u6e96\u4e0d\u6e96\uff1a\u984c\u6578\u3001\u4eba\u6578\u30010 \u5206\u8207\u6eff\u5206\u7684\u6bd4\u4f8b\uff08\u5730\u677f\u3001\u5929\u82b1\u677f\uff09\u3001",
-                    # 原文：各類信度，以及把能力值放進結構方程模式時的單指標信度校正（SI）語法。
-                    "\u5404\u985e\u4fe1\u5ea6\uff0c\u4ee5\u53ca\u628a\u80fd\u529b\u503c\u653e\u9032\u7d50\u69cb\u65b9\u7a0b\u6a21\u5f0f\u6642\u7684\u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08SI\uff09\u8a9e\u6cd5\u3002",
+                    # 原文：各類信度、結構效度（單向度），以及把能力值放進結構方程模式時的單指標信度校正（SI）語法。
+                    "\u5404\u985e\u4fe1\u5ea6\u3001\u7d50\u69cb\u6548\u5ea6\uff08\u55ae\u5411\u5ea6\uff09\uff0c\u4ee5\u53ca\u628a\u80fd\u529b\u503c\u653e\u9032\u7d50\u69cb\u65b9\u7a0b\u6a21\u5f0f\u6642\u7684\u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08SI\uff09\u8a9e\u6cd5\u3002",
                     # 原文：只有分數檔（每個構面每一波一個能力值，例如 WLE 或 EAP）時，也可以在這裡算 SI 的校正值，
                     "\u53ea\u6709\u5206\u6578\u6a94\uff08\u6bcf\u500b\u69cb\u9762\u6bcf\u4e00\u6ce2\u4e00\u500b\u80fd\u529b\u503c\uff0c\u4f8b\u5982 WLE \u6216 EAP\uff09\u6642\uff0c\u4e5f\u53ef\u4ee5\u5728\u9019\u88e1\u7b97 SI \u7684\u6821\u6b63\u503c\uff0c",
                     # 原文：並產生潛在成長模式的 lavaan 與 Mplus 語法。
@@ -143,6 +143,10 @@ mod_testinfo_server <- function(id, simple) {
       testinfo_body_ui(ns, res)
     })
     output$table <- kit_table(testinfo_display(shiny::req(simple())$reliability))
+    output$validity <- kit_table(validity_display(shiny::req(simple())$validity))
+    # 原文：下載結構效度（CSV）
+    output$dl_validity_ui <- render_download_csv(session, "dl_validity", "\u4e0b\u8f09\u7d50\u69cb\u6548\u5ea6\uff08CSV\uff09",
+                                                 \() shiny::req(simple())$validity, "structural_validity")
     # 原文：下載測驗資訊（CSV）
     output$dl_testinfo_ui <- render_download_csv(session, "dl_testinfo", "\u4e0b\u8f09\u6e2c\u9a57\u8cc7\u8a0a\uff08CSV\uff09",
                                                  \() shiny::req(simple())$reliability, "test_info")
@@ -411,16 +415,18 @@ testinfo_body_ui <- function(ns, res) {
       # 原文：公式
       "\u516c\u5f0f",
       shiny::withMathJax(
-        # 原文：Bechger 信度：真分數 \\(T = E[\\hat{\\theta} \\mid \\theta]\\)（重測無限多次的 WLE 平均）
-        shiny::tags$p("Bechger \u4fe1\u5ea6\uff1a\u771f\u5206\u6578 \\(T = E[\\hat{\\theta} \\mid \\theta]\\)\uff08\u91cd\u6e2c\u7121\u9650\u591a\u6b21\u7684 WLE \u5e73\u5747\uff09",
-                      # 原文：的變異占 WLE 變異的比例，在這一波估計的能力分布 \\(N(\\mu, \\sigma^2)\\) 上精確算。
-                      "\u7684\u8b8a\u7570\u5360 WLE \u8b8a\u7570\u7684\u6bd4\u4f8b\uff0c\u5728\u9019\u4e00\u6ce2\u4f30\u8a08\u7684\u80fd\u529b\u5206\u5e03 \\(N(\\mu, \\sigma^2)\\) \u4e0a\u7cbe\u78ba\u7b97\u3002"),
-        shiny::tags$div("$$\\rho_B = \\frac{\\mathrm{Var}(E[\\hat{\\theta} \\mid \\theta])}{\\mathrm{Var}(E[\\hat{\\theta} \\mid \\theta]) + E[\\mathrm{Var}(\\hat{\\theta} \\mid \\theta)]}$$"),
-        # 原文：SI 的誤差變異數：
-        shiny::tags$p("SI \u7684\u8aa4\u5dee\u8b8a\u7570\u6578\uff1a"),
-        shiny::tags$div("$$\\mathrm{Var}(e) = (1 - \\rho_B)\\,\\mathrm{Var}(\\hat{\\theta}^{WLE})$$")
+        # 原文：估計能力值的信度（Bechger et al., 2003）：真分數 \\(T = E[\\mathrm{WLE} \\mid \\theta]\\)，
+        shiny::tags$p("\u4f30\u8a08\u80fd\u529b\u503c\u7684\u4fe1\u5ea6\uff08Bechger et al., 2003\uff09\uff1a\u771f\u5206\u6578 \\(T = E[\\mathrm{WLE} \\mid \\theta]\\)\uff0c",
+                      # 原文：也就是同一兒童重複施測無限多次的 WLE 平均。信度是 T 的變異占 WLE 變異的比例，
+                      "\u4e5f\u5c31\u662f\u540c\u4e00\u5152\u7ae5\u91cd\u8907\u65bd\u6e2c\u7121\u9650\u591a\u6b21\u7684 WLE \u5e73\u5747\u3002\u4fe1\u5ea6\u662f T \u7684\u8b8a\u7570\u5360 WLE \u8b8a\u7570\u7684\u6bd4\u4f8b\uff0c",
+                      # 原文：在該波估計的能力分布 \\(N(\\mu, \\sigma^2)\\) 上算出：
+                      "\u5728\u8a72\u6ce2\u4f30\u8a08\u7684\u80fd\u529b\u5206\u5e03 \\(N(\\mu, \\sigma^2)\\) \u4e0a\u7b97\u51fa\uff1a"),
+        shiny::tags$div("$$\\rho = \\frac{\\mathrm{Var}(T)}{\\mathrm{Var}(T) + E[\\mathrm{Var}(\\mathrm{WLE} \\mid \\theta)]}$$"),
+        # 原文：SI 的誤差變異數 = (1 − ρ) × 樣本 Var(WLE)
+        shiny::tags$p("SI \u7684\u8aa4\u5dee\u8b8a\u7570\u6578 = (1 \u2212 \u03c1) \u00d7 \u6a23\u672c Var(WLE)")
       )
     ),
+    validity_ui(ns, res$validity),
     # 原文：單指標信度校正（SI）
     shiny::h4("\u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08SI\uff09"),
     shiny::tags$p(class = "kit-hint", paste0(
@@ -490,4 +496,55 @@ testinfo_wave_map <- function(rl) {
   if (all(!nzchar(rl$wave))) return("\u80fd\u529b\u503c\u5728 ability \u6b04")
   # 原文：ability_t%d 是 %s | 、
   paste(sprintf("ability_t%d \u662f %s", rl$time, rl$wave), collapse = "\u3001")
+}
+
+# 結構效度（單向度）：提醒、表、說明、方法段落
+validity_ui <- function(ns, v) {
+  if (is.null(v) || nrow(v) == 0) return(NULL)
+  issues <- kitsui_validity_issues(v)
+  shiny::tagList(
+    # 原文：結構效度（單向度）
+    shiny::h4("\u7d50\u69cb\u6548\u5ea6\uff08\u55ae\u5411\u5ea6\uff09"),
+    if (length(issues) > 0) kitDesign::kit_callout(
+      # 原文：沒有達到良好適配的波次： | 、 | 。
+      shiny::tags$strong("\u6c92\u6709\u9054\u5230\u826f\u597d\u9069\u914d\u7684\u6ce2\u6b21\uff1a"), paste(issues, collapse = "\u3001"), "\u3002",
+      # 原文：這些波次的題目可能不只測一個能力（或有幾題彼此特別相關）。看一下這一波的題目內容；
+      "\u9019\u4e9b\u6ce2\u6b21\u7684\u984c\u76ee\u53ef\u80fd\u4e0d\u53ea\u6e2c\u4e00\u500b\u80fd\u529b\uff08\u6216\u6709\u5e7e\u984c\u5f7c\u6b64\u7279\u5225\u76f8\u95dc\uff09\u3002\u770b\u4e00\u4e0b\u9019\u4e00\u6ce2\u7684\u984c\u76ee\u5167\u5bb9\uff1b",
+      # 原文：論文裡照實報告這些數字。
+      "\u8ad6\u6587\u88e1\u7167\u5be6\u5831\u544a\u9019\u4e9b\u6578\u5b57\u3002",
+      warn = TRUE
+    ),
+    shiny::tags$div(class = "kit-table-scroll", shiny::tableOutput(ns("validity"))),
+    shiny::tags$div(class = "kit-downloads", ui_download(ns("dl_validity"))),
+    shiny::tags$p(class = "kit-hint", paste0(
+      # 原文：每一波一個單因素驗證性因素分析（CFA）：題目當作次序變項，用 WLSMV 估計（R 套件 lavaan），
+      "\u6bcf\u4e00\u6ce2\u4e00\u500b\u55ae\u56e0\u7d20\u9a57\u8b49\u6027\u56e0\u7d20\u5206\u6790\uff08CFA\uff09\uff1a\u984c\u76ee\u7576\u4f5c\u6b21\u5e8f\u8b8a\u9805\uff0c\u7528 WLSMV \u4f30\u8a08\uff08R \u5957\u4ef6 lavaan\uff09\uff0c",
+      # 原文：cfi、tli、rmsea（rmsea_ci 是 90% 信賴區間）、srmr 是適配度，良好適配是 CFI、TLI 至少 .95，
+      "cfi\u3001tli\u3001rmsea\uff08rmsea_ci \u662f 90% \u4fe1\u8cf4\u5340\u9593\uff09\u3001srmr \u662f\u9069\u914d\u5ea6\uff0c\u826f\u597d\u9069\u914d\u662f CFI\u3001TLI \u81f3\u5c11 .95\uff0c",
+      # 原文：RMSEA 至多 .06，SRMR 至多 .08（Hu & Bentler, 1999），沒達到的有橘色提醒。
+      "RMSEA \u81f3\u591a .06\uff0cSRMR \u81f3\u591a .08\uff08Hu & Bentler, 1999\uff09\uff0c\u6c92\u9054\u5230\u7684\u6709\u6a58\u8272\u63d0\u9192\u3002",
+      # 原文：只有 3 題時模式剛好識別，沒有適配度（留空）。eigen_ratio 是多分格相關矩陣第一與第二特徵值的比，
+      "\u53ea\u6709 3 \u984c\u6642\u6a21\u5f0f\u525b\u597d\u8b58\u5225\uff0c\u6c92\u6709\u9069\u914d\u5ea6\uff08\u7559\u7a7a\uff09\u3002eigen_ratio \u662f\u591a\u5206\u683c\u76f8\u95dc\u77e9\u9663\u7b2c\u4e00\u8207\u7b2c\u4e8c\u7279\u5fb5\u503c\u7684\u6bd4\uff0c",
+      # 原文：first_share 是第一個成分解釋的變異比例，n_parallel 是平行分析建議的成分數（1 就是單向度；R 套件 psych）。
+      "first_share \u662f\u7b2c\u4e00\u500b\u6210\u5206\u89e3\u91cb\u7684\u8b8a\u7570\u6bd4\u4f8b\uff0cn_parallel \u662f\u5e73\u884c\u5206\u6790\u5efa\u8b70\u7684\u6210\u5206\u6578\uff081 \u5c31\u662f\u55ae\u5411\u5ea6\uff1bR \u5957\u4ef6 psych\uff09\u3002",
+      # 原文：只用這一波有人作答、而且有兩種以上分數的題。
+      "\u53ea\u7528\u9019\u4e00\u6ce2\u6709\u4eba\u4f5c\u7b54\u3001\u800c\u4e14\u6709\u5169\u7a2e\u4ee5\u4e0a\u5206\u6578\u7684\u984c\u3002")),
+    # 原文：結構效度的方法段落範本
+    kitDesign::kit_detail("\u7d50\u69cb\u6548\u5ea6\u7684\u65b9\u6cd5\u6bb5\u843d\u7bc4\u672c", simple_method_ui(kitsui_simple_validity_method(v)))
+  )
+}
+
+# 結構效度的表：適配度到小數 3 位，RMSEA 的信賴區間寫成一欄；沒有波次時不列 wave
+validity_display <- function(v) {
+  f3 <- \(x) ifelse(is.na(x), "", sprintf("%.3f", x))
+  d <- data.frame(wave = v$wave, n = v$n, n_items = v$n_items, df = ifelse(is.na(v$df), "", format(v$df)),
+                  cfi = f3(v$cfi), tli = f3(v$tli), rmsea = f3(v$rmsea),
+                  rmsea_ci = ifelse(is.na(v$rmsea_lo), "", sprintf("[%.3f, %.3f]", v$rmsea_lo, v$rmsea_hi)),
+                  srmr = f3(v$srmr), eigen_ratio = ifelse(is.na(v$eigen_ratio), "", sprintf("%.2f", v$eigen_ratio)),
+                  first_share = ifelse(is.na(v$first_share), "", kitsui_pct(v$first_share)),
+                  n_parallel = ifelse(is.na(v$n_parallel), "", format(v$n_parallel)),
+                  note = v$cfa_note)
+  if (all(!nzchar(d$note))) d$note <- NULL
+  if (all(!nzchar(d$wave))) d$wave <- NULL
+  d
 }

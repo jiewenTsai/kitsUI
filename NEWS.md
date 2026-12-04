@@ -1,5 +1,15 @@
 # kitsUI 0.9.6
 
+* 測驗資訊 reports structural validity (unidimensionality) for each wave: a one-factor CFA with the
+  items as ordinal (WLSMV, lavaan; scaled CFI, TLI, RMSEA with its 90% CI, SRMR, noted below the
+  Hu & Bentler, 1999, cutoffs), and the eigenvalues of the polychoric correlation matrix (psych):
+  the first-to-second ratio, the share of the first component and the number of components
+  suggested by parallel analysis (Horn, 1965). With 3 items the model is just identified and has
+  no fit indices. A method paragraph (Chinese and English) and a CSV download come with it.
+  kitsUI now imports lavaan and psych; kits does not.
+* The SI method paragraph and the formula box use the author's wording: the reliability of the
+  estimated abilities (Bechger et al., 2003), computed from the item bank parameters and the
+  ability distribution of each wave; SI error variance = (1 − ρ) × sample Var(WLE).
 * 測驗資訊, score file: the columns are chosen by the user instead of a fixed naming rule
   (`<domain>_<wave>_wle`). Each row of a mapping table picks a domain, a wave, a score column and
   an optional SE column; kitsUI fills it in first from the column names (`lan_t1_wle`/`lan_t1_se`,

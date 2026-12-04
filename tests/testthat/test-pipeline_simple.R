@@ -364,3 +364,32 @@ test_that("百分比：整數不帶小數，14.75% 寫 14.8%（不會看起來�
   expect_equal(kitsui_testinfo_issues(rl)$extreme, "G4 滿分 25%（超過 15%）")
   expect_length(kitsui_testinfo_issues(rl)$low, 0)
 })
+
+test_that("結構效度：每一波一個單因素 CFA（WLSMV）與多分格特徵值、平行分析", {
+  res <- kitsui_simple_run(demo_prep())
+  v <- res$validity
+  expect_equal(v$wave, c("G1", "G2", "G3", "G4"))
+  expect_true(all(c("cfi", "tli", "rmsea", "rmsea_lo", "rmsea_hi", "srmr", "eigen_ratio", "first_share",
+                    "n_parallel") %in% names(v)))
+  # 和直接用 lavaan 跑的一樣
+  X <- res$prep$X[res$prep$persons$wave[match(rownames(res$prep$X), res$prep$persons$visit_id)] == "G1", ]
+  X <- X[, colSums(!is.na(X)) > 0]
+  d <- as.data.frame(X)
+  names(d) <- paste0("x", seq_len(ncol(d)))
+  fit <- lavaan::cfa(paste("f =~", paste(names(d), collapse = " + ")), data = d, ordered = names(d),
+                     estimator = "WLSMV", missing = "pairwise", std.lv = TRUE)
+  expect_equal(v$cfi[1], unname(lavaan::fitMeasures(fit, "cfi.scaled")))
+  expect_true(all(v$n_parallel == 1))
+  # 3 題：剛好識別，沒有適配度
+  three <- kitsui_cfa_one(X[, 1:3])
+  expect_equal(three$df, 0)
+  expect_true(is.na(three$cfi))
+  m <- kitsui_simple_validity_method(v)
+  expect_match(m$zh, "WLSMV; Flora & Curran, 2004")
+  expect_match(m$zh, "平行分析（Horn, 1965）建議保留 1 個成分")
+  expect_false(grepl("；", m$zh))
+  expect_true(any(grepl("^Revelle, W\\. \\(", m$refs)))
+  expect_length(kitsui_validity_issues(v), 0)
+  bad <- dplyr::mutate(v, rmsea = c(0.09, rmsea[-1]), n_parallel = c(2L, n_parallel[-1]))
+  expect_equal(kitsui_validity_issues(bad), c("G1 RMSEA .09", "G1 平行分析建議 2 個成分"))
+})
