@@ -372,6 +372,26 @@ test_that("百分比：整數不帶小數，14.75% 寫 14.8%（不會看起來�
   expect_length(kitsui_testinfo_issues(rl)$low, 0)
 })
 
+test_that("提醒的分級：超過 15% 是 extreme，超過 5% 到 15% 是 mild，題數少於 3 是 few，Bechger 低於 .5 是 low", {
+  rl <- tibble::tibble(wave = c("G1", "G2", "G3", "G4", "G5"), n_items = c(5L, 5L, 2L, 4L, NA),
+                       floor = c(0, 0.06, 0, 0, 0), ceiling = c(0.05, 0.148, 0.02, 0.25, 0),
+                       bechger = c(0.7, 0.6, 0.45, 0.6, NA))
+  iss <- kitsui_testinfo_issues(rl)
+  expect_equal(iss$extreme, "G4 滿分 25%（超過 15%）")
+  expect_equal(iss$mild, c("G2 滿分 14.8%", "G2 0 分 6%"))
+  expect_equal(iss$few, "G3 2 題")
+  expect_equal(iss$low, "G3 Bechger 信度 .45（低於 .5）")
+  html <- as.character(testinfo_warning_ui(rl))
+  expect_match(html, "滿分或 0 分超過 5%：</strong>\\s*G2 滿分 14.8%、G2 0 分 6%")
+  expect_match(html, "斜率平均受影響較小", fixed = TRUE)
+  expect_match(html, "這些波次不建議放進縱貫模式", fixed = TRUE)
+  expect_match(html, "題數少於 3 題：</strong>\\s*G3 2 題")
+  expect_match(html, "個別兒童的分數要小心解釋", fixed = TRUE)
+  expect_false(grepl("SI 的結果也可能不可靠", html, fixed = TRUE))
+  # 5% 一級不是橘色；15%、題數、Bechger 是橘色
+  expect_equal(lengths(regmatches(html, gregexpr("kit-callout-warn", html))), 3)
+})
+
 test_that("結構效度：每一波一個單因素 CFA（WLSMV）與多分格特徵值、平行分析", {
   res <- kitsui_simple_run(demo_prep())
   v <- res$validity

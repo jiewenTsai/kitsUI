@@ -1,3 +1,33 @@
+# kitsUI 0.9.9
+
+Changes from the paper on scale scores and reliability correction in longitudinal surveys (its
+frozen report); items 1, 2, 3, 5 and 6 of the change list of 2026-12-05.
+
+* 測驗資訊 warns in two levels for 0 or perfect scores. Above 5% (a plain note): in a latent
+  growth model the slope variance and the intercept-slope correlation come out too low, and a
+  reliability correction cannot fix it; the slope mean changes little. Above 15% (orange, as
+  before) it now also says these waves are not recommended for longitudinal models. The results
+  page of simple mode keeps listing only the 15% level.
+* A wave with fewer than 3 items gets an orange note: its scores take very few values, so it is
+  not recommended for longitudinal models (also on the results page of simple mode).
+* Bechger reliability below .5 now says that the personal scores of these waves have large errors
+  and should be interpreted with care. The sentence that the SI results are unreliable is gone
+  (here and in the SI method paragraph of simple mode).
+* Score files:
+  * A blank reliability cell stays blank (source `none`, no `error_var`): the separation
+    reliability is no longer filled in, because it is far too low when many children have 0 or
+    a perfect score, and correcting with it overcorrects. The separation column stays as a
+    reference. The note at the top lists the cells without reliability.
+  * The latent growth model has no single-indicator reliability correction: each wave's score is
+    an observed variable with a free residual variance (measurement error goes into the residuals;
+    the intercept and slope are not affected; Bollen & Curran, 2006). It no longer needs any
+    reliability. The lavaan script is `lgm.R` (`growth()`, FIML).
+  * Mplus: an MplusAutomation script (`lgm_mplus.R`, `mplusObject()` and `mplusModeler()`) that
+    passes the data from R, with short column names (D1T1, ...) made in the script. It replaces
+    the `.inp` files, `scores_mplus.dat` and `id_map.csv`.
+  * Both scripts set the missing-value codes to NA after reading the file.
+  * The method paragraph describes the model without reliability correction.
+
 # kitsUI 0.9.8
 
 * Simple mode is faster on large data; the results are unchanged.

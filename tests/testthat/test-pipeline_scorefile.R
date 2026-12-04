@@ -57,28 +57,30 @@ test_that("猜欄位：構面、波次、分數、SE；沒有 SE 時 NA；構面
   expect_true(is.na(info$error_var[2]))
 })
 
-test_that("信度：填的用填的，沒填的用分離信度；誤差變異數 = (1 - 信度) × Var(WLE)", {
+test_that("信度：只用填的，沒填的不代入分離信度（分離信度只當參考）；誤差變異數 = (1 - 信度) × Var(WLE)", {
   d <- sim_scorefile()
   m <- kitsui_scorefile_map(d$df)
   info <- kitsui_scorefile_info(d$df, m$map, c(d$rel[1], NA, d$rel[3]))
   x <- d$df$lan_t2_wle
   expect_equal(info$var_score[2], var(x))
   expect_equal(info$separation[2], 1 - mean(d$df$lan_t2_se^2) / var(x))
-  expect_equal(info$source, c("input", "separation", "input"))
-  expect_equal(info$reliability, c(d$rel[1], info$separation[2], d$rel[3]))
+  expect_equal(info$source, c("input", "none", "input"))
+  expect_equal(info$reliability, c(d$rel[1], NA, d$rel[3]))
   expect_equal(info$error_var, (1 - info$reliability) * info$var_score)
+  expect_true(is.na(info$error_var[2]))
   # 填的不在 0 到 1 之間時當沒填
-  expect_equal(kitsui_scorefile_info(d$df, m$map, c(1.5, NA, -1))$source, rep("separation", 3))
+  expect_equal(kitsui_scorefile_info(d$df, m$map, c(1.5, NA, -1))$source, rep("none", 3))
 })
 
-test_that("lavaan 的 LGM 語法能跑；用 Bechger 信度時每一波的殘差變異數接近真值 0.09", {
+test_that("lavaan 的 LGM：每一波的分數直接當觀察變項（不做 SI），不需要信度也能跑", {
   skip_if_not_installed("lavaan")
   d <- sim_scorefile()
   m <- kitsui_scorefile_map(d$df)
-  info <- kitsui_scorefile_info(d$df, m$map, d$rel)
-  code <- kitsui_scorefile_lavaan(info, m$map, c(0, 1, 2))
-  expect_match(code, sprintf("lan_t2_wle ~~ %.4f*lan_t2_wle", info$error_var[2]), fixed = TRUE)
-  expect_match(code, "s =~ 0*f1 + 1*f2 + 2*f3", fixed = TRUE)
+  code <- kitsui_scorefile_lavaan(m$map, c(0, 1, 2))
+  expect_match(code, "i =~ 1*lan_t1_wle + 1*lan_t2_wle + 1*lan_t3_wle", fixed = TRUE)
+  expect_match(code, "s =~ 0*lan_t1_wle + 1*lan_t2_wle + 2*lan_t3_wle", fixed = TRUE)
+  expect_false(grepl("~~", code, fixed = TRUE))
+  expect_match(code, "不做信度校正", fixed = TRUE)
   expect_true(all(nchar(strsplit(code, "\n")[[1]], type = "width") <= 70))
   dir <- withr::local_tempdir()
   readr::write_csv(d$df, file.path(dir, "scores.csv"))
@@ -87,34 +89,56 @@ test_that("lavaan 的 LGM 語法能跑；用 Bechger 信度時每一波的殘差
   expect_true(lavaan::lavInspect(env$fit_lan, "converged"))
   pe <- lavaan::parameterEstimates(env$fit_lan)
   expect_gt(pe$est[pe$lhs == "s" & pe$op == "~1"], 0.3)
-  resid <- pe$est[pe$op == "~~" & pe$lhs %in% c("f1", "f2") & pe$lhs == pe$rhs]
-  expect_true(all(resid > 0 & resid < 0.2))
+  # 殘差變異數自由估計：每一波都是正的（測量誤差在這裡）
+  resid <- pe$est[pe$op == "~~" & pe$lhs == pe$rhs & grepl("_wle$", pe$lhs)]
+  expect_length(resid, 3)
+  expect_true(all(resid > 0))
   # 時間不等距
-  expect_match(kitsui_scorefile_lavaan(info, m$map, c(36, 48, 72)), "s =~ 36*f1 + 48*f2 + 72*f3", fixed = TRUE)
+  expect_match(kitsui_scorefile_lavaan(m$map, c(36, 48, 72)), "s =~ 36*lan_t1_wle + 48*lan_t2_wle + 72*lan_t3_wle",
+               fixed = TRUE)
+  # 遺漏值代碼：腳本裡分數欄的代碼換成 NA
+  coded <- kitsui_scorefile_lavaan(m$map, c(0, 1, 2), codes = c(-9, 99))
+  expect_match(coded, 'cols <- c("lan_t1_wle", "lan_t2_wle", "lan_t3_wle")', fixed = TRUE)
+  expect_match(coded, "x %in% c(-9, 99)", fixed = TRUE)
+  expect_match(kitsui_scorefile_lavaan(m$map, c(0, 1, 2), "s.sav"), 'haven::read_sav("s.sav")', fixed = TRUE)
 })
 
-test_that("Mplus：每個構面一個 .inp（只有 ASCII、欄名 8 字以內），資料檔用短欄名與 -999", {
+test_that("Mplus：MplusAutomation 的腳本，短欄名 D1T1，和 lgm.R 相同的模式；少於 3 波的構面沒有模式", {
   d <- sim_scorefile(200)
   df <- d$df
   df$mot_t1_wle <- df$lan_t1_wle
   df$mot_t1_se <- df$lan_t1_se
-  df$lan_t3_wle[1:5] <- NA
+  df$lan_t3_wle[1:5] <- -9
   m <- kitsui_scorefile_map(df)
-  info <- kitsui_scorefile_info(df, m$map)
-  inp <- kitsui_scorefile_mplus(info, m$map, c(0, 1, 2))
+  code <- kitsui_scorefile_mplus(m$map, c(0, 1, 2), codes = -9)
+  expect_match(code, "library(MplusAutomation)", fixed = TRUE)
+  expect_match(code, 'D1T2 = as.numeric(scores[["lan_t2_wle"]]),', fixed = TRUE)
+  expect_match(code, 'D2T1 = as.numeric(scores[["mot_t1_wle"]])', fixed = TRUE)
+  expect_match(code, 'MODEL = "i s | D1T1@0 D1T2@1 D1T3@2;"', fixed = TRUE)
+  expect_match(code, 'modelout = "lgm_D1.inp"', fixed = TRUE)
   # mot 只有 1 波：沒有成長模式
-  expect_named(inp, "lgm_lan.inp")
-  expect_match(kitsui_scorefile_lavaan(info, m$map, c(0, 1, 2)), "# mot：只有 1 波，線性成長模式至少要 3 波", fixed = TRUE)
-  expect_true(all(!grepl("[^\x01-\x7e\n]", inp)))
-  expect_match(inp[[1]], "NAMES = ROW D1T1 D1T2 D1T3 D2T1;", fixed = TRUE)
-  expect_match(inp[[1]], sprintf("D1T2@%.4f;", info$error_var[2]), fixed = TRUE)
-  expect_match(inp[[1]], "i s | F1@0 F2@1 F3@2;", fixed = TRUE)
-  expect_true(all(nchar(strsplit(inp[[1]], "\n")[[1]]) <= 90))
-  dat <- kitsui_scorefile_mplus_data(df, m$map)
-  expect_named(dat, c("ROW", "D1T1", "D1T2", "D1T3", "D2T1"))
-  expect_true(is.na(dat$D1T3[1]))
-  meth <- kitsui_scorefile_method(info, c(0, 1, 2))
-  expect_match(meth$zh, "分離信度（person separation reliability; Wright & Masters, 1982）")
+  expect_false(grepl("lgm_D2", code, fixed = TRUE))
+  expect_match(kitsui_scorefile_lavaan(m$map, c(0, 1, 2)), "# mot：只有 1 波，線性成長模式至少要 3 波", fixed = TRUE)
+  # 不跑 Mplus（run = 0L）：寫出的輸入檔與資料檔
+  skip_if_not_installed("MplusAutomation")
+  dir <- withr::local_tempdir()
+  readr::write_csv(df, file.path(dir, "scores.csv"))
+  env <- new.env(parent = globalenv())
+  withr::with_dir(dir, suppressMessages(suppressWarnings(capture.output(
+    eval(parse(text = sub("run = 1L", "run = 0L", code, fixed = TRUE)), envir = env)))))
+  expect_true(all(is.na(env$mplus_data$D1T3[1:5])))
+  inp <- readLines(file.path(dir, "lgm_D1.inp"))
+  expect_true(any(grepl("i s | D1T1@0 D1T2@1 D1T3@2;", inp, fixed = TRUE)))
+  expect_true(any(grepl("MISSING", inp, fixed = TRUE)))
+  expect_true(all(!grepl("[^\x01-\x7e]", inp)))
+})
+
+test_that("分數檔的方法段落：LGM、不做信度校正、FIML、lavaan", {
+  meth <- kitsui_scorefile_method(c(0, 1, 2))
+  expect_match(meth$zh, "時間係數是 0、1、2。", fixed = TRUE)
+  expect_match(meth$zh, "因此不做信度校正", fixed = TRUE)
+  expect_match(meth$en, "no reliability correction was applied", fixed = TRUE)
+  expect_false(grepl("Wright & Masters|Savalei", paste(c(meth$zh, meth$en, meth$refs), collapse = " ")))
   expect_false(grepl("；", meth$zh))
 })
 
@@ -130,18 +154,19 @@ test_that("測驗資訊分頁：上傳分數檔，填信度與時間，表、語
                       map_dom_2 = "lan", map_wave_2 = "t2", map_score_2 = "lan_t2_wle", map_se_2 = "lan_t2_se",
                       map_dom_3 = "lan", map_wave_3 = "t3", map_score_3 = "lan_t3_wle", map_se_3 = "lan_t3_se",
                       id_col = "id", codes = "", kind = "wle")
+    expect_match(output$rel_inputs$html, "所以這裡不會自動代入", fixed = TRUE)
     k <- \(...) scorefile_key(...)
     do.call(session$setInputs, stats::setNames(list(0.6, NA, 0.55, 0, 1, 3),
                                                c(k("rel", "lan", "t1"), k("rel", "lan", "t2"), k("rel", "lan", "t3"),
                                                  k("time", "t1"), k("time", "t2"), k("time", "t3"))))
     html <- output$body$html
-    for (s in c("用分離信度的格子", "lan t2", "lgm_si.R", "lgm_lan.inp", "s =~ 0*f1 + 1*f2 + 3*f3",
-                "方法段落範本")) {
+    for (s in c("沒有信度的格子", "lan t2", "lgm.R", "lgm_mplus.R", "s =~ 0*lan_t1_wle + 1*lan_t2_wle + 3*lan_t3_wle",
+                "所以不需要校正（Bollen &amp; Curran, 2006）", "方法段落範本")) {
       expect_match(html, s, fixed = TRUE)
     }
+    expect_false(grepl("用分離信度的格子", html, fixed = TRUE))
     expect_match(output$sf_table, "separation")
     z <- kit_test_dl_file(output, session, "dl_sf")
-    expect_setequal(zip::zip_list(z)$filename,
-                    c("test_info.csv", "lgm_si.R", "lgm_lan.inp", "scores_mplus.dat", "id_map.csv"))
+    expect_setequal(zip::zip_list(z)$filename, c("test_info.csv", "lgm.R", "lgm_mplus.R"))
   })
 })

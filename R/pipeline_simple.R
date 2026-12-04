@@ -726,6 +726,8 @@ kitsui_simple_validity_method <- function(v) {
 
 # 地板或天花板超過這個比例（KIT 篩選表的門檻）時提醒：能力值在那一端被壓扁，信度修不了
 KITSUI_SIMPLE_EXTREME_CUT <- 0.15
+# 0 分或滿分超過 5% 時一般的提醒：成長模式的斜率變異與截距–斜率相關會偏低（論文的模擬）
+KITSUI_SIMPLE_MILD_CUT <- 0.05
 
 #' 比例寫成百分比：整數就不帶小數，否則一位（14.75% 寫 14.8%，不會看起來像到了 15%）
 #' @noRd
@@ -736,9 +738,13 @@ kitsui_pct <- function(x) {
 }
 
 #' 要注意的波次，一個問題一句（例如「G4 滿分 25%」「G4 Bechger 信度 .45」）：測驗資訊與簡易模式共用
+#'
+#' extreme：0 分或滿分超過 15%；mild：超過 5% 但沒有超過 15%（成長模式的斜率變異與截距–斜率相關會偏低）；
+#' few：題數少於 3 題；low：Bechger 信度低於 .5
 #' @noRd
 kitsui_testinfo_issues <- function(rl) {
   cut <- KITSUI_SIMPLE_EXTREME_CUT
+  mild <- KITSUI_SIMPLE_MILD_CUT
   name <- ifelse(nzchar(rl$wave), paste0(rl$wave, " "), "")
   r2 <- \(x) sub("^(-?)0\\.", "\\1.", sprintf("%.2f", x))
   low <- !is.na(rl$bechger) & rl$bechger < 0.5
@@ -746,6 +752,12 @@ kitsui_testinfo_issues <- function(rl) {
   list(extreme = c(sprintf("%s\u6eff\u5206 %s\uff08\u8d85\u904e 15%%\uff09", name, kitsui_pct(rl$ceiling))[rl$ceiling > cut],
                    # 原文：%s0 分 %s（超過 15%%）
                    sprintf("%s0 \u5206 %s\uff08\u8d85\u904e 15%%\uff09", name, kitsui_pct(rl$floor))[rl$floor > cut]),
+       # 原文：%s滿分 %s
+       mild = c(sprintf("%s\u6eff\u5206 %s", name, kitsui_pct(rl$ceiling))[rl$ceiling > mild & rl$ceiling <= cut],
+                # 原文：%s0 分 %s
+                sprintf("%s0 \u5206 %s", name, kitsui_pct(rl$floor))[rl$floor > mild & rl$floor <= cut]),
+       # 原文：%s%d 題
+       few = sprintf("%s%d \u984c", name, rl$n_items)[!is.na(rl$n_items) & rl$n_items < 3],
        # 原文：%sBechger 信度 %s（低於 .5）
        low = sprintf("%sBechger \u4fe1\u5ea6 %s\uff08\u4f4e\u65bc .5\uff09", name, r2(rl$bechger))[low])
 }
@@ -1294,8 +1306,8 @@ kitsui_simple_glossary <- function() {
            "\u4fc2\u6578\u6703\u88ab\u4f4e\u4f30\uff08Cole & Preacher, 2014\uff09\u3002SI \u628a\u6bcf\u4e00\u6ce2\u7684\u80fd\u529b\u503c\u7576\u4f5c\u6f5b\u5728\u8b8a\u9805\u7684\u552f\u4e00\u6307\u6a19\uff0c",
            # 原文：負荷固定為 1，誤差變異數固定為（1 − Bechger 信度）× 能力值的變異數（測驗資訊分頁的 error_var 欄）。
            "\u8ca0\u8377\u56fa\u5b9a\u70ba 1\uff0c\u8aa4\u5dee\u8b8a\u7570\u6578\u56fa\u5b9a\u70ba\uff081 \u2212 Bechger \u4fe1\u5ea6\uff09\u00d7 \u80fd\u529b\u503c\u7684\u8b8a\u7570\u6578\uff08\u6e2c\u9a57\u8cc7\u8a0a\u5206\u9801\u7684 error_var \u6b04\uff09\u3002",
-           # 原文：程式在測驗資訊分頁。Bechger 信度低於 .5 的波次，校正後的結果不可靠（例如標準化係數大於 1）。
-           "\u7a0b\u5f0f\u5728\u6e2c\u9a57\u8cc7\u8a0a\u5206\u9801\u3002Bechger \u4fe1\u5ea6\u4f4e\u65bc .5 \u7684\u6ce2\u6b21\uff0c\u6821\u6b63\u5f8c\u7684\u7d50\u679c\u4e0d\u53ef\u9760\uff08\u4f8b\u5982\u6a19\u6e96\u5316\u4fc2\u6578\u5927\u65bc 1\uff09\u3002"),
+           # 原文：程式在測驗資訊分頁。
+           "\u7a0b\u5f0f\u5728\u6e2c\u9a57\u8cc7\u8a0a\u5206\u9801\u3002"),
     "\\mathrm{Var}(e) = (1 - \\rho_B)\\,\\mathrm{Var}(\\hat{\\theta}^{WLE})",
     # 原文：未加權與加權適配均方（outfit and infit mean square; Wright & Masters, 1982）
     "\u672a\u52a0\u6b0a\u8207\u52a0\u6b0a\u9069\u914d\u5747\u65b9\uff08outfit and infit mean square; Wright & Masters, 1982\uff09",

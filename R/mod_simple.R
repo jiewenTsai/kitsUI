@@ -653,7 +653,8 @@ simple_reliability_ui <- function(res) {
   rng <- if (length(m) == 0) "" else if (length(m) == 1) sprintf("\uff08Bechger \u4fe1\u5ea6 %s\uff09", r2(m)) else
     # 原文：（各波次的 Bechger 信度 %s 到 %s）
     sprintf("\uff08\u5404\u6ce2\u6b21\u7684 Bechger \u4fe1\u5ea6 %s \u5230 %s\uff09", r2(min(m)), r2(max(m)))
-  issues <- unlist(kitsui_testinfo_issues(rl))
+  # 5% 一級只在測驗資訊分頁提醒（很常見；這裡只列要小心的）
+  issues <- unlist(kitsui_testinfo_issues(rl)[c("extreme", "few", "low")])
   if (length(issues) == 0) {
     return(shiny::tags$p(class = "kit-hint",
                          # 原文：信度、0 分與滿分的比例（地板、天花板）見「測驗資訊」分頁 | 。

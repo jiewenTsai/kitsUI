@@ -130,9 +130,10 @@ kitsui_scorefile_times <- function(waves) {
   if (ok && !identical(as.numeric(num), as.numeric(seq_along(waves)))) num else seq_along(waves) - 1
 }
 
-#' 每個構面每一波一列：人數、分數的變異數、SE 平方的平均、分離信度、用的信度與來源、SI 的誤差變異數
+#' 每個構面每一波一列：人數、分數的變異數、SE 平方的平均、分離信度（參考）、填的信度、誤差變異數
 #' @param rel 使用者填的信度：和 map 同順序的數字向量（NA 是沒填）
-#' @return source 是 input（填的）、separation（分離信度）或 none（沒填也沒有 SE：無法校正，error_var 是 NA）
+#' @return source 是 input（填的）或 none（沒填：reliability 與 error_var 是 NA）。分離信度只列出來當參考，
+#'   不會自動代入：滿分或 0 分多時它偏低很多，拿來校正會過頭
 #' @noRd
 kitsui_scorefile_info <- function(df, map, rel = rep(NA_real_, nrow(map))) {
   rows <- purrr::pmap(map, \(domain, wave, score, se) {
@@ -146,46 +147,48 @@ kitsui_scorefile_info <- function(df, map, rel = rep(NA_real_, nrow(map))) {
                    mean_se2 = m2, separation = 1 - m2 / v)
   })
   info <- dplyr::bind_rows(rows)
-  rel <- ifelse(is.finite(rel) & rel > 0 & rel < 1, rel, NA_real_)
-  info$reliability <- dplyr::coalesce(rel, info$separation)
-  info$source <- dplyr::case_when(!is.na(rel) ~ "input", !is.na(info$separation) ~ "separation", .default = "none")
+  info$reliability <- ifelse(is.finite(rel) & rel > 0 & rel < 1, rel, NA_real_)
+  info$source <- ifelse(is.na(info$reliability), "none", "input")
   info$error_var <- (1 - info$reliability) * info$var_score
   info
 }
 
-#' lavaan：每個構面一個潛在成長模式，每一波單指標信度校正（數字直接寫在模式裡）
-#' @param info kitsui_scorefile_info()；map 給欄名；times 每一波的時間（照 waves 的順序）
+# 腳本裡讀分數檔的幾行（lavaan 與 MplusAutomation 共用）：有遺漏值代碼時，分數欄裡的代碼換成 NA
+kitsui_scorefile_read_lines <- function(file, cols, codes = numeric()) {
+  read <- if (grepl("\\.z?sav$", file, ignore.case = TRUE)) sprintf("scores <- haven::read_sav(%s)", kitsui_r(file)) else
+    sprintf("scores <- readr::read_csv(%s)", kitsui_r(file))
+  if (length(codes) == 0) return(read)
+  c(read,
+    # 原文：# 遺漏值代碼當成空白
+    "# \u907a\u6f0f\u503c\u4ee3\u78bc\u7576\u6210\u7a7a\u767d",
+    sprintf("cols <- %s", kitsui_r(cols)),
+    sprintf("scores[cols] <- lapply(scores[cols], \\(x) replace(x, x %%in%% %s, NA))", kitsui_r(codes)))
+}
+
+# 線性成長模式至少要 3 波：夠的構面
+kitsui_scorefile_lgm_domains <- function(map) {
+  n <- table(factor(map$domain, unique(map$domain)))
+  names(n)[n >= 3]
+}
+
+#' lavaan：每個構面一個潛在成長模式。每一波的分數直接當觀察變項，殘差變異數自由估計：
+#' 分數當依變項時，測量誤差進到每一波的殘差，截距與斜率不受影響，所以不做單指標信度校正
+#' @param map 欄位對應；times 每一波的時間（照 waves 的順序）；codes 遺漏值代碼
 #' @noRd
-kitsui_scorefile_lavaan <- function(info, map, times, file = "scores.csv") {
-  read <- if (grepl("\\.sav$", file, ignore.case = TRUE)) sprintf("scores <- haven::read_sav(\"%s\")", file) else
-    sprintf("scores <- readr::read_csv(\"%s\")", file)
+kitsui_scorefile_lavaan <- function(map, times, file = "scores.csv", codes = numeric()) {
   waves <- unique(map$wave)
   blocks <- purrr::map(unique(map$domain), \(d) {
-    m <- dplyr::left_join(map[map$domain == d, ], info, by = c("domain", "wave"))
+    m <- map[map$domain == d, ]
     if (nrow(m) < 3) {
       # 原文：# %s：只有 %d 波，線性成長模式至少要 3 波，這裡不跑
       return(c(sprintf("# %s\uff1a\u53ea\u6709 %d \u6ce2\uff0c\u7dda\u6027\u6210\u9577\u6a21\u5f0f\u81f3\u5c11\u8981 3 \u6ce2\uff0c\u9019\u88e1\u4e0d\u8dd1", d, nrow(m)), ""))
     }
-    if (anyNA(m$error_var)) {
-      # 原文：# %s：%s 沒有信度（沒填也沒有 SE），算不出誤差變異數，這裡不跑
-      return(c(sprintf("# %s\uff1a%s \u6c92\u6709\u4fe1\u5ea6\uff08\u6c92\u586b\u4e5f\u6c92\u6709 SE\uff09\uff0c\u7b97\u4e0d\u51fa\u8aa4\u5dee\u8b8a\u7570\u6578\uff0c\u9019\u88e1\u4e0d\u8dd1", d,
-                       # 原文：、
-                       paste(m$wave[is.na(m$error_var)], collapse = "\u3001")), ""))
-    }
     t <- times[match(m$wave, waves)]
-    f <- paste0("f", seq_len(nrow(m)))
     obj <- make.names(d)
     c(
-      # 原文：# %s：每一波的誤差變異數 = (1 - 信度) × 這一波分數的變異數
-      sprintf("# %s\uff1a\u6bcf\u4e00\u6ce2\u7684\u8aa4\u5dee\u8b8a\u7570\u6578 = (1 - \u4fe1\u5ea6) \u00d7 \u9019\u4e00\u6ce2\u5206\u6578\u7684\u8b8a\u7570\u6578", d),
-      # 原文：#   %s：(1 - %.4f) × %.4f = %.4f
-      sprintf("#   %s\uff1a(1 - %.4f) \u00d7 %.4f = %.4f", m$score, m$reliability, m$var_score, m$error_var),
       sprintf("model_%s <- \"", obj),
-      sprintf("  %s =~ 1*%s", f, m$score),
-      sprintf("  %s ~~ %.4f*%s", m$score, m$error_var, m$score),
-      sprintf("  %s ~ 0*1", f),
-      paste0("  i =~ ", paste0("1*", f, collapse = " + ")),
-      paste0("  s =~ ", paste0(format_time(t), "*", f, collapse = " + ")),
+      paste0("  i =~ ", paste0("1*", m$score, collapse = " + ")),
+      paste0("  s =~ ", paste0(format_time(t), "*", m$score, collapse = " + ")),
       "\"",
       sprintf("fit_%s <- growth(model_%s, data = scores, missing = \"fiml\")", obj, obj),
       sprintf("summary(fit_%s, fit.measures = TRUE, standardized = TRUE)", obj),
@@ -196,13 +199,17 @@ kitsui_scorefile_lavaan <- function(info, map, times, file = "scores.csv") {
     "library(lavaan)",
     # 原文：# 分數檔：每人一列，每個構面每一波一個能力值
     "# \u5206\u6578\u6a94\uff1a\u6bcf\u4eba\u4e00\u5217\uff0c\u6bcf\u500b\u69cb\u9762\u6bcf\u4e00\u6ce2\u4e00\u500b\u80fd\u529b\u503c",
-    read,
-    # 原文：# 潛在成長模式（LGM）：f 是每一波的能力（單指標信度校正：
-    "# \u6f5b\u5728\u6210\u9577\u6a21\u5f0f\uff08LGM\uff09\uff1af \u662f\u6bcf\u4e00\u6ce2\u7684\u80fd\u529b\uff08\u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff1a",
-    # 原文：# 負荷 1、誤差變異數固定）。i 是時間為 0 時的平均，
-    "# \u8ca0\u8377 1\u3001\u8aa4\u5dee\u8b8a\u7570\u6578\u56fa\u5b9a\uff09\u3002i \u662f\u6642\u9593\u70ba 0 \u6642\u7684\u5e73\u5747\uff0c",
-    # 原文：# s 是時間每增加 1 的平均成長。某一波沒來的人用 FIML
-    "# s \u662f\u6642\u9593\u6bcf\u589e\u52a0 1 \u7684\u5e73\u5747\u6210\u9577\u3002\u67d0\u4e00\u6ce2\u6c92\u4f86\u7684\u4eba\u7528 FIML",
+    kitsui_scorefile_read_lines(file, map$score, codes),
+    # 原文：# 潛在成長模式（LGM）：每一波的分數直接當觀察變項，
+    "# \u6f5b\u5728\u6210\u9577\u6a21\u5f0f\uff08LGM\uff09\uff1a\u6bcf\u4e00\u6ce2\u7684\u5206\u6578\u76f4\u63a5\u7576\u89c0\u5bdf\u8b8a\u9805\uff0c",
+    # 原文：# 殘差變異數自由估計。測量誤差進到每一波的殘差，
+    "# \u6b98\u5dee\u8b8a\u7570\u6578\u81ea\u7531\u4f30\u8a08\u3002\u6e2c\u91cf\u8aa4\u5dee\u9032\u5230\u6bcf\u4e00\u6ce2\u7684\u6b98\u5dee\uff0c",
+    # 原文：# 截距與斜率不受影響，所以不做信度校正。
+    "# \u622a\u8ddd\u8207\u659c\u7387\u4e0d\u53d7\u5f71\u97ff\uff0c\u6240\u4ee5\u4e0d\u505a\u4fe1\u5ea6\u6821\u6b63\u3002",
+    # 原文：# i 是時間為 0 時的平均，s 是時間每增加 1 的平均成長。
+    "# i \u662f\u6642\u9593\u70ba 0 \u6642\u7684\u5e73\u5747\uff0cs \u662f\u6642\u9593\u6bcf\u589e\u52a0 1 \u7684\u5e73\u5747\u6210\u9577\u3002",
+    # 原文：# 某一波沒來的人用 FIML
+    "# \u67d0\u4e00\u6ce2\u6c92\u4f86\u7684\u4eba\u7528 FIML",
     "",
     unlist(blocks)
   ), collapse = "\n")
@@ -211,120 +218,84 @@ kitsui_scorefile_lavaan <- function(info, map, times, file = "scores.csv") {
 # 時間係數寫成最短的數字（0、1、2.5）
 format_time <- function(t) sub("\\.?0+$", "", sprintf("%.4f", t))
 
-#' Mplus 的資料檔：第一欄是列號（ROW），每個分數一欄，短欄名 D1T1…（構面 d、波次 t），遺漏是 -999
-#' @noRd
-kitsui_scorefile_mplus_data <- function(df, map) {
-  short <- kitsui_scorefile_short(map)
-  out <- data.frame(ROW = seq_len(nrow(df)))
-  for (k in seq_len(nrow(map))) out[[short[k]]] <- df[[map$score[k]]]
-  out
-}
-
 # Mplus 的欄名最多 8 個字：D<構面序號>T<波次序號>
 kitsui_scorefile_short <- function(map) {
   sprintf("D%dT%d", match(map$domain, unique(map$domain)), match(map$wave, unique(map$wave)))
 }
 
-#' Mplus：一個構面一個 .inp（只用英文與數字：Mplus 不一定讀得懂中文）
-#' @return 具名的字串向量：名稱是檔名（lgm_<構面>.inp）
+#' MplusAutomation：和 lgm.R 相同的潛在成長模式，由 R 把資料傳給 Mplus（mplusObject() 與 mplusModeler()）
+#'
+#' 分數欄換成 Mplus 能用的短名 D1T1…（構面 d、波次 t），對照寫在建資料的那幾行；
+#' 輸入檔與資料檔由 mplusModeler() 寫出（lgm_D1.inp），所以不用另外的 .dat 與列號對照
+#' @return 一段 R 腳本（lgm_mplus.R）
 #' @noRd
-kitsui_scorefile_mplus <- function(info, map, times, dat = "scores_mplus.dat") {
+kitsui_scorefile_mplus <- function(map, times, file = "scores.csv", codes = numeric()) {
   short <- kitsui_scorefile_short(map)
   waves <- unique(map$wave)
-  wrap <- \(words, lead) {
-    lines <- kitsui_code_pack(words, width = 76, indent = "    ", sep = "")
-    lines[1] <- paste0("  ", lead, " ", trimws(lines[1]))
-    lines[length(lines)] <- paste0(lines[length(lines)], ";")
-    lines
-  }
-  # 線性成長模式至少要 3 波
-  # 每一波都要有誤差變異數
-  domains <- names(which(table(factor(map$domain, unique(map$domain))) >= 3))
-  full <- dplyr::left_join(map, info, by = c("domain", "wave"))
-  domains <- setdiff(domains, unique(full$domain[is.na(full$error_var)]))
-  out <- purrr::map_chr(domains, \(d) {
+  domains <- unique(map$domain)
+  blocks <- purrr::map(kitsui_scorefile_lgm_domains(map), \(d) {
     k <- which(map$domain == d)
-    m <- dplyr::left_join(map[k, ], info, by = c("domain", "wave"))
-    v <- short[k]
-    f <- paste0("F", seq_along(k))
-    t <- times[match(m$wave, waves)]
-    paste(c(
-      sprintf("TITLE: LGM of %s with single-indicator reliability correction (SI);", ascii(d)),
-      "DATA: FILE = scores_mplus.dat;",
-      "VARIABLE:",
-      wrap(c("ROW", short), "NAMES ="),
-      wrap(v, "USEVARIABLES ="),
-      "  IDVARIABLE = ROW;",
-      "  MISSING = ALL (-999);",
-      "MODEL:",
-      sprintf("  ! %s = %s; error variance = (1 - %.4f) * %.4f", v, ascii(m$score), m$reliability, m$var_score),
-      sprintf("  %s BY %s@1;", f, v),
-      sprintf("  %s@%.4f;", v, m$error_var),
-      sprintf("  [%s@0];", v),
-      paste0("  i s | ", paste0(f, "@", format_time(t), collapse = " "), ";"),
-      "OUTPUT: STANDARDIZED;"
-    ), collapse = "\n")
+    t <- times[match(map$wave[k], waves)]
+    obj <- make.names(d)
+    tag <- paste0("D", match(d, domains))
+    c(
+      sprintf("# %s: %s", tag, d),
+      sprintf("model_%s <- mplusObject(", obj),
+      sprintf("  TITLE = \"LGM of %s;\",", tag),
+      sprintf("  MODEL = \"i s | %s;\",", paste0(short[k], "@", format_time(t), collapse = " ")),
+      "  OUTPUT = \"STANDARDIZED;\",",
+      sprintf("  usevariables = %s,", kitsui_r(short[k])),
+      "  rdata = mplus_data",
+      ")",
+      sprintf("fit_%s <- mplusModeler(model_%s, modelout = \"lgm_%s.inp\", run = 1L)", obj, obj, tag),
+      ""
+    )
   })
-  stats::setNames(out, paste0("lgm_", make.names(domains), ".inp"))
+  paste(c(
+    "library(MplusAutomation)",
+    # 原文：# 分數檔：每人一列，每個構面每一波一個能力值
+    "# \u5206\u6578\u6a94\uff1a\u6bcf\u4eba\u4e00\u5217\uff0c\u6bcf\u500b\u69cb\u9762\u6bcf\u4e00\u6ce2\u4e00\u500b\u80fd\u529b\u503c",
+    kitsui_scorefile_read_lines(file, map$score, codes),
+    # 原文：# Mplus 的欄名最多 8 個字：D1T1 是第 1 個構面第 1 波
+    "# Mplus \u7684\u6b04\u540d\u6700\u591a 8 \u500b\u5b57\uff1aD1T1 \u662f\u7b2c 1 \u500b\u69cb\u9762\u7b2c 1 \u6ce2",
+    "mplus_data <- data.frame(",
+    sprintf("  %s = as.numeric(scores[[%s]])%s", short, vapply(map$score, kitsui_r, ""), c(rep(",", length(short) - 1), "")),
+    ")",
+    # 原文：# 潛在成長模式：和 lgm.R 相同（殘差變異數自由估計，不做信度校正）。
+    "# \u6f5b\u5728\u6210\u9577\u6a21\u5f0f\uff1a\u548c lgm.R \u76f8\u540c\uff08\u6b98\u5dee\u8b8a\u7570\u6578\u81ea\u7531\u4f30\u8a08\uff0c\u4e0d\u505a\u4fe1\u5ea6\u6821\u6b63\uff09\u3002",
+    # 原文：# 要先裝好 Mplus；某一波沒來的人用 Mplus 預設的 FIML
+    "# \u8981\u5148\u88dd\u597d Mplus\uff1b\u67d0\u4e00\u6ce2\u6c92\u4f86\u7684\u4eba\u7528 Mplus \u9810\u8a2d\u7684 FIML",
+    "",
+    unlist(blocks)
+  ), collapse = "\n")
 }
 
-# 非 ASCII 的字換成 ?（Mplus 的輸入檔只放英文）
-ascii <- function(x) iconv(x, "UTF-8", "ASCII", sub = "?")
-
-#' 分數檔的方法段落範本：LGM、每一波 SI、信度的來源、FIML、lavaan
+#' 分數檔的方法段落範本：LGM（每一波的分數直接當觀察變項，不做信度校正）、FIML、lavaan
 #' @noRd
-kitsui_scorefile_method <- function(info, times, kind = "wle") {
+kitsui_scorefile_method <- function(times) {
   # 原文：、
   t_zh <- paste(format_time(times), collapse = "\u3001")
   t_en <- paste(format_time(times), collapse = ", ")
-  info <- info[info$source != "none", , drop = FALSE]
-  sep <- info$source == "separation"
-  inp <- info$source == "input"
-  wle <- identical(kind, "wle")
-  # 原文：、
-  cells <- \(x) paste(sprintf("%s %s", info$domain[x], info$wave[x]), collapse = "\u3001")
-  rel_zh <- c(
-    # 原文：%s信度使用 WLE 的重測信度（Bechger et al., 2003）。 | %s信度使用（請填信度的來源）。
-    if (any(inp)) sprintf(if (wle) "%s\u4fe1\u5ea6\u4f7f\u7528 WLE \u7684\u91cd\u6e2c\u4fe1\u5ea6\uff08Bechger et al., 2003\uff09\u3002" else "%s\u4fe1\u5ea6\u4f7f\u7528\uff08\u8acb\u586b\u4fe1\u5ea6\u7684\u4f86\u6e90\uff09\u3002",
-                          # 原文： 的
-                          if (any(sep)) paste0(cells(inp), " \u7684") else ""),
-    # 原文：%s的信度使用分離信度（person separation reliability; Wright & Masters, 1982）。
-    if (any(sep)) sprintf("%s\u7684\u4fe1\u5ea6\u4f7f\u7528\u5206\u96e2\u4fe1\u5ea6\uff08person separation reliability; Wright & Masters, 1982\uff09\u3002",
-                          if (any(inp)) paste0(cells(sep), " ") else "")
-  )
-  rel_en <- c(
-    if (any(inp)) sprintf(if (wle) "The reliability was the retest reliability of the WLE (Bechger et al., 2003)%s." else
-                            "The reliability was (fill in its source)%s.",
-                          # 原文：、
-                          if (any(sep)) paste0(" for ", gsub("\u3001", ", ", cells(inp))) else ""),
-    if (any(sep)) sprintf("The person separation reliability (Wright & Masters, 1982) was used%s.",
-                          # 原文：、
-                          if (any(inp)) paste0(" for ", gsub("\u3001", ", ", cells(sep))) else "")
-  )
-  keys <- c("bollen", "savalei", "enders", "rosseel2012", "bechger"[any(inp) && wle], "wright_masters"[any(sep)])
   list(
     # 原文：各構面的能力值以潛在成長模式（latent growth model, LGM; Bollen & Curran, 2006）分析，
     zh = paste0("\u5404\u69cb\u9762\u7684\u80fd\u529b\u503c\u4ee5\u6f5b\u5728\u6210\u9577\u6a21\u5f0f\uff08latent growth model, LGM; Bollen & Curran, 2006\uff09\u5206\u6790\uff0c",
                 # 原文：時間係數是 %s。
                 sprintf("\u6642\u9593\u4fc2\u6578\u662f %s\u3002", t_zh),
-                # 原文：每一波的能力值以單指標信度校正（single-indicator reliability correction, SI; Savalei, 2019）
-                "\u6bcf\u4e00\u6ce2\u7684\u80fd\u529b\u503c\u4ee5\u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08single-indicator reliability correction, SI; Savalei, 2019\uff09",
-                # 原文：作為潛在變項的唯一指標，負荷固定為 1，誤差變異數固定為（1 − 該波的信度）× 該波能力值的變異數。
-                "\u4f5c\u70ba\u6f5b\u5728\u8b8a\u9805\u7684\u552f\u4e00\u6307\u6a19\uff0c\u8ca0\u8377\u56fa\u5b9a\u70ba 1\uff0c\u8aa4\u5dee\u8b8a\u7570\u6578\u56fa\u5b9a\u70ba\uff081 \u2212 \u8a72\u6ce2\u7684\u4fe1\u5ea6\uff09\u00d7 \u8a72\u6ce2\u80fd\u529b\u503c\u7684\u8b8a\u7570\u6578\u3002",
-                paste(rel_zh, collapse = ""),
+                # 原文：每一波的能力值直接作為觀察變項，殘差變異數自由估計：能力值的測量誤差進入各波的殘差，
+                "\u6bcf\u4e00\u6ce2\u7684\u80fd\u529b\u503c\u76f4\u63a5\u4f5c\u70ba\u89c0\u5bdf\u8b8a\u9805\uff0c\u6b98\u5dee\u8b8a\u7570\u6578\u81ea\u7531\u4f30\u8a08\uff1a\u80fd\u529b\u503c\u7684\u6e2c\u91cf\u8aa4\u5dee\u9032\u5165\u5404\u6ce2\u7684\u6b98\u5dee\uff0c",
+                # 原文：不影響截距與斜率，因此不做信度校正。
+                "\u4e0d\u5f71\u97ff\u622a\u8ddd\u8207\u659c\u7387\uff0c\u56e0\u6b64\u4e0d\u505a\u4fe1\u5ea6\u6821\u6b63\u3002",
                 # 原文：缺席的波次以全訊息最大概似法（full information maximum likelihood, FIML; Enders & Bandalos, 2001）處理，
                 "\u7f3a\u5e2d\u7684\u6ce2\u6b21\u4ee5\u5168\u8a0a\u606f\u6700\u5927\u6982\u4f3c\u6cd5\uff08full information maximum likelihood, FIML; Enders & Bandalos, 2001\uff09\u8655\u7406\uff0c",
                 # 原文：分析使用 R 套件 lavaan（Rosseel, 2012）。
                 "\u5206\u6790\u4f7f\u7528 R \u5957\u4ef6 lavaan\uff08Rosseel, 2012\uff09\u3002"),
     en = paste0("The abilities of each domain were analyzed with a latent growth model (LGM; Bollen & Curran, 2006), ",
                 sprintf("with time coded %s. ", t_en),
-                "Each wave's ability was the only indicator of a latent variable (single-indicator reliability ",
-                "correction, SI; Savalei, 2019), with its loading fixed at 1 and its error variance fixed at ",
-                # 原文：(1 − reliability) times the variance of the abilities in that wave. 
-                "(1 \u2212 reliability) times the variance of the abilities in that wave. ",
-                paste(rel_en, collapse = " "), " ",
+                "Each wave's ability was an observed variable with a freely estimated residual variance: the ",
+                "measurement error of the abilities goes into these residuals and does not bias the intercept and ",
+                "slope, so no reliability correction was applied. ",
                 "Missed waves were handled by full information maximum likelihood (FIML; Enders & Bandalos, 2001), ",
                 "with the R package lavaan (Rosseel, 2012)."),
-    refs = sort(unname(KITSUI_SIMPLE_REFS[keys]))
+    refs = sort(unname(KITSUI_SIMPLE_REFS[c("bollen", "enders", "rosseel2012")]))
   )
 }
