@@ -68,8 +68,21 @@ test_that("信度：只用填的，沒填的不代入分離信度（分離信度
   expect_equal(info$reliability, c(d$rel[1], NA, d$rel[3]))
   expect_equal(info$error_var, (1 - info$reliability) * info$var_score)
   expect_true(is.na(info$error_var[2]))
-  # 填的不在 0 到 1 之間時當沒填
-  expect_equal(kitsui_scorefile_info(d$df, m$map, c(1.5, NA, -1))$source, rep("none", 3))
+  # 填的不在 0 到 1 之間時不用，source 寫 invalid（不是 none：使用者填過）
+  bad <- kitsui_scorefile_info(d$df, m$map, c(1.5, NA, -1))
+  expect_equal(bad$source, c("invalid", "none", "invalid"))
+  expect_true(all(is.na(bad$reliability)))
+})
+
+test_that("時間：空著的補預設值並說出來；重複或沒有由早到晚時不能用", {
+  ok <- kitsui_scorefile_time_check(c(0, NA, 2, 3), paste0("t", 1:4))
+  expect_equal(ok$times, c(0, 1, 2, 3))
+  expect_equal(ok$notes, "t2 沒有填時間，暫時用 1。")
+  expect_length(ok$problems, 0)
+  bad <- kitsui_scorefile_time_check(c(0, NA, 0, 3), paste0("t", 1:4))
+  expect_match(bad$problems, "由早到晚、不能重複")
+  expect_match(bad$problems, "0、1、0、3")
+  expect_length(kitsui_scorefile_time_check(c(3, 1), c("a", "b"))$problems, 1)
 })
 
 test_that("lavaan 的 LGM：每一波的分數直接當觀察變項（不做 SI），不需要信度也能跑", {
@@ -168,5 +181,29 @@ test_that("測驗資訊分頁：上傳分數檔，填信度與時間，表、語
     expect_match(output$sf_table, "separation")
     z <- kit_test_dl_file(output, session, "dl_sf")
     expect_setequal(zip::zip_list(z)$filename, c("test_info.csv", "lgm.R", "lgm_mplus.R"))
+    # 分數檔看不出 0 分與滿分：提醒另外確認；Mplus 要授權；名詞小辭典也在這一頁
+    for (s in c("先確認 0 分與滿分的比例", "要授權的付費軟體", "跑完看 summary()", "名詞小辭典")) {
+      expect_match(html, s, fixed = TRUE)
+    }
+    expect_match(output$rel_inputs$html, 'placeholder="例如 0.62"', fixed = TRUE)
+    expect_match(output$rel_inputs$html, "lan 的信度", fixed = TRUE)
+    expect_false(grepl("kit-callout-warn\">\\s*<strong>【參考】", html))
+    # 信度填 1.5：說出來，source 是 invalid
+    do.call(session$setInputs, stats::setNames(list(1.5), k("rel", "lan", "t1")))
+    expect_match(output$rel_msg$html, "信度要在 0 到 1 之間", fixed = TRUE)
+    expect_match(output$rel_msg$html, "lan t1 填了 1.5", fixed = TRUE)
+    expect_match(output$sf_table, "invalid")
+    # 時間清空：補預設值並說出來
+    do.call(session$setInputs, stats::setNames(list(NA), k("time", "t2")))
+    expect_match(output$rel_msg$html, "t2 沒有填時間，暫時用 1", fixed = TRUE)
+    # 時間重複：擋下，不產生語法與方法段落，zip 只有表
+    do.call(session$setInputs, stats::setNames(list(0), k("time", "t3")))
+    expect_match(output$rel_msg$html, "由早到晚、不能重複", fixed = TRUE)
+    html <- output$body$html
+    expect_match(html, "時間還不能用", fixed = TRUE)
+    expect_false(grepl("lgm.R", html, fixed = TRUE) && grepl("growth(model_", html, fixed = TRUE))
+    expect_false(grepl("方法段落範本", html, fixed = TRUE))
+    z <- kit_test_dl_file(output, session, "dl_sf")
+    expect_equal(zip::zip_list(z)$filename, "test_info.csv")
   })
 })

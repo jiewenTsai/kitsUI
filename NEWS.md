@@ -16,6 +16,26 @@ frozen report); items 1, 2, 3, 5 and 6 of the change list of 2026-12-05.
 * The Bechger reliability is no longer called a retest reliability. The formula note, the glossary,
   the column note and both method paragraphs now say that it is computed from the item parameters
   and the estimated ability distribution of the wave, with no retest data needed.
+* Fixes from a usability test with a student reader (simple mode and 測驗資訊):
+  * Score files: a blank time cell says which default it took; times that repeat or do not
+    increase stop the growth syntax, the method paragraph and the syntax files in the zip until
+    fixed. A reliability outside 0 to 1 is reported next to the table and listed as `invalid`
+    (not `none`). The reliability row reads "<domain> 的信度" with an example value, the hint says
+    where to get the Bechger reliability, and a note asks to check the share of 0 and perfect
+    scores, which a score file cannot show.
+  * Simple mode: the wave-order hint now says the growth model codes time 0, 1, 2…, as the
+    syntax does. growth.R and its method paragraph follow the scored waves (a wave left with no
+    item after an exclusion is named and dropped), and waves above 15% or with fewer than 3
+    items are named in a comment and a note.
+  * 測驗資訊 opens with which waves can go into a growth model. The notes carry 【要處理】,
+    【留意】 or 【參考】, and the text says yellow, the color they have. The Bechger column comes
+    before α, ω and separation, with a line on why separation is low when many children have 0
+    or a perfect score. The glossary is on this page too, with LGM, FIML, error_var, the
+    structural-validity terms and EAP added, and a plainer Bechger entry.
+  * Item stability: a large but not significant difference is now 「無法判斷」, not 「通過」;
+    the plot legend is explained in Chinese.
+  * Growth syntax says what to read in `summary()`, and the Mplus part says Mplus needs a
+    license (lgm.R gives the same model).
 * Score files:
   * A blank reliability cell stays blank (source `none`, no `error_var`): the separation
     reliability is no longer filled in, because it is far too low when many children have 0 or

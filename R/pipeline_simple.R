@@ -915,7 +915,7 @@ kitsui_simple_patterns <- function(X, scores, order = unique(scores$wave)) {
 #'
 #' 標準：|差異| >= 0.43 logit 而且 |z| >= 1.96（ETS 的 A 級界線，Zwick, 2012）標「注意」。
 #' LR 檢定（Andersen, 1973）只顯示，不拿來判斷（樣本大時很小的差異也會顯著）。
-#' 差異大但不顯著的題仍是「通過」，note 欄寫「資料不足以判斷」。
+#' 差異大但不顯著的題標「無法判斷」（資料不足以判斷，不必處理），note 欄寫原因。
 #' @param dif kits::kits_dif() 的結果（group 是波次）；waves 是波次的順序
 #' @return list(steps（每一對波次 × 題 × 步驟）, items（每題一列）, lr, flagged, waves)
 #' @noRd
@@ -931,8 +931,8 @@ kitsui_simple_stability <- function(dif, waves) {
       flagged = paste(unique(paste(.data$group_1, .data$group_2, sep = "\u2013")[.data$flag]),
                       # 原文：、
                       collapse = "\u3001"),
-      # 原文：注意 | 通過
-      status = if (any(.data$flag)) "\u6ce8\u610f" else "\u901a\u904e",
+      # 原文：注意 | 無法判斷 | 通過
+      status = if (any(.data$flag)) "\u6ce8\u610f" else if (max(abs(.data$diff)) >= KITSUI_SIMPLE_DIF_SIZE) "\u7121\u6cd5\u5224\u65b7" else "\u901a\u904e",
       .by = "item_id"
     ) |>
     dplyr::mutate(note = dplyr::case_when(
@@ -992,14 +992,13 @@ kitsui_simple_stability_text <- function(st) {
   # 原文：（參考：整體 LR 檢定 = %.2f，df = %d，p = %s）
   lr <- sprintf("\uff08\u53c3\u8003\uff1a\u6574\u9ad4 LR \u6aa2\u5b9a = %.2f\uff0cdf = %d\uff0cp = %s\uff09", st$lr$LR, st$lr$df,
                 kitsui_simple_p(st$lr$p))
-  # 原文：通過
-  weak <- st$items$item_id[st$items$status == "\u901a\u904e" &
-                             st$items$max_abs_diff >= KITSUI_SIMPLE_DIF_SIZE]
+  # 原文：無法判斷
+  weak <- st$items$item_id[st$items$status == "\u7121\u6cd5\u5224\u65b7"]
   weak_text <- if (length(weak) > 0) sprintf(paste0(
-    # 原文：%s 的差異雖然達 0.43 logit，但不顯著，所以是「通過」：這表示資料不足以判斷，
-    "%s \u7684\u5dee\u7570\u96d6\u7136\u9054 0.43 logit\uff0c\u4f46\u4e0d\u986f\u8457\uff0c\u6240\u4ee5\u662f\u300c\u901a\u904e\u300d\uff1a\u9019\u8868\u793a\u8cc7\u6599\u4e0d\u8db3\u4ee5\u5224\u65b7\uff0c",
-    # 原文：不代表一定穩定。
-    "\u4e0d\u4ee3\u8868\u4e00\u5b9a\u7a69\u5b9a\u3002"
+    # 原文：%s 的差異達 0.43 logit，但不顯著，所以標「無法判斷」：資料不足以判斷，
+    "%s \u7684\u5dee\u7570\u9054 0.43 logit\uff0c\u4f46\u4e0d\u986f\u8457\uff0c\u6240\u4ee5\u6a19\u300c\u7121\u6cd5\u5224\u65b7\u300d\uff1a\u8cc7\u6599\u4e0d\u8db3\u4ee5\u5224\u65b7\uff0c",
+    # 原文：不代表一定穩定，也不必處理。
+    "\u4e0d\u4ee3\u8868\u4e00\u5b9a\u7a69\u5b9a\uff0c\u4e5f\u4e0d\u5fc5\u8655\u7406\u3002"
   # 原文：、
   ), paste(weak, collapse = "\u3001")) else ""
   if (length(st$flagged) == 0) {
@@ -1026,10 +1025,21 @@ kitsui_simple_exclude_text <- function(res) {
   c(sprintf("\u8a08\u7b97\u80fd\u529b\u503c\u6642\u4e0d\u7528 %s\uff08\u984c\u76ee\u53c3\u6578\u4ecd\u7136\u662f\u5168\u90e8\u7684\u984c\u4e00\u6b21\u6821\u6e96\u7684\uff09\u3002",
             # 原文：、
             paste(res$exclude, collapse = "\u3001")),
-    if (res$n_unscored > 0) {
+    if (res$n_unscored > 0 && length(lost <- kitsui_simple_lost_waves(res)) > 0) {
+      # 原文：%s 拿掉這些題之後沒有題目可以算，整波沒有能力值（共 %s 列），成長模式的語法也不放它。
+      sprintf("%s \u62ff\u6389\u9019\u4e9b\u984c\u4e4b\u5f8c\u6c92\u6709\u984c\u76ee\u53ef\u4ee5\u7b97\uff0c\u6574\u6ce2\u6c92\u6709\u80fd\u529b\u503c\uff08\u5171 %s \u5217\uff09\uff0c\u6210\u9577\u6a21\u5f0f\u7684\u8a9e\u6cd5\u4e5f\u4e0d\u653e\u5b83\u3002",
+              # 原文：、
+              paste(lost, collapse = "\u3001"), kitDesign::kit_num(res$n_unscored))
+    } else if (res$n_unscored > 0) {
       # 原文：%s 列拿掉這些題之後沒有題目可以算，沒有能力值。
       sprintf("%s \u5217\u62ff\u6389\u9019\u4e9b\u984c\u4e4b\u5f8c\u6c92\u6709\u984c\u76ee\u53ef\u4ee5\u7b97\uff0c\u6c92\u6709\u80fd\u529b\u503c\u3002", kitDesign::kit_num(res$n_unscored))
     })
+}
+
+# 計分時排除題目後，整波都沒有能力值的波次（有波次欄時）
+kitsui_simple_lost_waves <- function(res) {
+  if (!isTRUE(res$prep$has_wave) || is.null(res$scores)) return(character())
+  setdiff(res$prep$waves, unique(res$scores$wave))
 }
 
 # 分開估計了哪些題（沒有時是空的）
@@ -1158,8 +1168,8 @@ kitsui_simple_basis <- function() {
            "\u6642\u6a19\u300c\u6ce8\u610f\u300d\uff0c\u5426\u5247\u300c\u901a\u904e\u300d\uff0c\u4e5f\u5c31\u662f ETS \u7684 A \u7d1a\u754c\u7dda\u63db\u6210 logit\u3002",
            # 原文：概似比檢定（LR）只當整體參考：樣本大時很小的差異也會顯著，所以判斷以每一題的差異大小為準。
            "\u6982\u4f3c\u6bd4\u6aa2\u5b9a\uff08LR\uff09\u53ea\u7576\u6574\u9ad4\u53c3\u8003\uff1a\u6a23\u672c\u5927\u6642\u5f88\u5c0f\u7684\u5dee\u7570\u4e5f\u6703\u986f\u8457\uff0c\u6240\u4ee5\u5224\u65b7\u4ee5\u6bcf\u4e00\u984c\u7684\u5dee\u7570\u5927\u5c0f\u70ba\u6e96\u3002",
-           # 原文：差異大但不顯著時仍是「通過」，表示資料不足以判斷。
-           "\u5dee\u7570\u5927\u4f46\u4e0d\u986f\u8457\u6642\u4ecd\u662f\u300c\u901a\u904e\u300d\uff0c\u8868\u793a\u8cc7\u6599\u4e0d\u8db3\u4ee5\u5224\u65b7\u3002"),
+           # 原文：差異大但不顯著時標「無法判斷」，表示資料不足以判斷，不必處理。
+           "\u5dee\u7570\u5927\u4f46\u4e0d\u986f\u8457\u6642\u6a19\u300c\u7121\u6cd5\u5224\u65b7\u300d\uff0c\u8868\u793a\u8cc7\u6599\u4e0d\u8db3\u4ee5\u5224\u65b7\uff0c\u4e0d\u5fc5\u8655\u7406\u3002"),
     "zwick,holland,andersen",
     # 原文：不穩定的共同題怎麼處理
     "\u4e0d\u7a69\u5b9a\u7684\u5171\u540c\u984c\u600e\u9ebc\u8655\u7406",
@@ -1263,18 +1273,14 @@ kitsui_simple_glossary <- function() {
     NA,
     # 原文：Bechger 信度（reliability of the WLE; Bechger et al., 2003）
     "Bechger \u4fe1\u5ea6\uff08reliability of the WLE; Bechger et al., 2003\uff09",
-    # 原文：能力為 \\(\\theta\\) 的人在所有可能的作答下，WLE 的平均是他的真分數 \\(T = E[\\hat{\\theta} \\mid \\theta]\\)。
-    paste0("\u80fd\u529b\u70ba \\(\\theta\\) \u7684\u4eba\u5728\u6240\u6709\u53ef\u80fd\u7684\u4f5c\u7b54\u4e0b\uff0cWLE \u7684\u5e73\u5747\u662f\u4ed6\u7684\u771f\u5206\u6578 \\(T = E[\\hat{\\theta} \\mid \\theta]\\)\u3002",
-           # 原文：Bechger 信度是真分數的變異占 WLE 變異的比例。這個值不需要重測資料：
-           "Bechger \u4fe1\u5ea6\u662f\u771f\u5206\u6578\u7684\u8b8a\u7570\u5360 WLE \u8b8a\u7570\u7684\u6bd4\u4f8b\u3002\u9019\u500b\u503c\u4e0d\u9700\u8981\u91cd\u6e2c\u8cc7\u6599\uff1a",
-           # 原文：WLE 只由總分決定，所以用題目參數和這一波估計的能力分布 \\(N(\\mu, \\sigma^2)\\)
-           "WLE \u53ea\u7531\u7e3d\u5206\u6c7a\u5b9a\uff0c\u6240\u4ee5\u7528\u984c\u76ee\u53c3\u6578\u548c\u9019\u4e00\u6ce2\u4f30\u8a08\u7684\u80fd\u529b\u5206\u5e03 \\(N(\\mu, \\sigma^2)\\)",
-           # 原文：（題目參數固定）就能精確算出，不用近似。誤差在每一個 \\(\\theta\\) 下的平均都是 0，
-           "\uff08\u984c\u76ee\u53c3\u6578\u56fa\u5b9a\uff09\u5c31\u80fd\u7cbe\u78ba\u7b97\u51fa\uff0c\u4e0d\u7528\u8fd1\u4f3c\u3002\u8aa4\u5dee\u5728\u6bcf\u4e00\u500b \\(\\theta\\) \u4e0b\u7684\u5e73\u5747\u90fd\u662f 0\uff0c",
-           # 原文：所以和真分數無關，正好是 SI 的假設。滿分或 0 分多時，T 在那一端被壓扁，
-           "\u6240\u4ee5\u548c\u771f\u5206\u6578\u7121\u95dc\uff0c\u6b63\u597d\u662f SI \u7684\u5047\u8a2d\u3002\u6eff\u5206\u6216 0 \u5206\u591a\u6642\uff0cT \u5728\u90a3\u4e00\u7aef\u88ab\u58d3\u6241\uff0c",
-           # 原文：這時它是 T 的信度，不是 \\(\\theta\\) 的信度。測驗資訊分頁的 bechger 欄。
-           "\u9019\u6642\u5b83\u662f T \u7684\u4fe1\u5ea6\uff0c\u4e0d\u662f \\(\\theta\\) \u7684\u4fe1\u5ea6\u3002\u6e2c\u9a57\u8cc7\u8a0a\u5206\u9801\u7684 bechger \u6b04\u3002"),
+    # 原文：信度越接近 1，能力值的誤差越小。估計能力值的信度這樣定義：能力為 \\(\\theta\\) 的人
+    paste0("\u4fe1\u5ea6\u8d8a\u63a5\u8fd1 1\uff0c\u80fd\u529b\u503c\u7684\u8aa4\u5dee\u8d8a\u5c0f\u3002\u4f30\u8a08\u80fd\u529b\u503c\u7684\u4fe1\u5ea6\u9019\u6a23\u5b9a\u7fa9\uff1a\u80fd\u529b\u70ba \\(\\theta\\) \u7684\u4eba",
+           # 原文：在所有可能的作答下，WLE 的平均是他的真分數 \\(T = E[\\hat{\\theta} \\mid \\theta]\\)；
+           "\u5728\u6240\u6709\u53ef\u80fd\u7684\u4f5c\u7b54\u4e0b\uff0cWLE \u7684\u5e73\u5747\u662f\u4ed6\u7684\u771f\u5206\u6578 \\(T = E[\\hat{\\theta} \\mid \\theta]\\)\uff1b",
+           # 原文：Bechger 信度是真分數的變異占 WLE 變異的比例。不需要重測資料：用題目參數和這一波估計的能力分布就能算出。
+           "Bechger \u4fe1\u5ea6\u662f\u771f\u5206\u6578\u7684\u8b8a\u7570\u5360 WLE \u8b8a\u7570\u7684\u6bd4\u4f8b\u3002\u4e0d\u9700\u8981\u91cd\u6e2c\u8cc7\u6599\uff1a\u7528\u984c\u76ee\u53c3\u6578\u548c\u9019\u4e00\u6ce2\u4f30\u8a08\u7684\u80fd\u529b\u5206\u5e03\u5c31\u80fd\u7b97\u51fa\u3002",
+           # 原文：論文報這個（測驗資訊分頁的 bechger 欄）。滿分或 0 分多時，能力值在那一端被壓扁，信度也修不了這一點。
+           "\u8ad6\u6587\u5831\u9019\u500b\uff08\u6e2c\u9a57\u8cc7\u8a0a\u5206\u9801\u7684 bechger \u6b04\uff09\u3002\u6eff\u5206\u6216 0 \u5206\u591a\u6642\uff0c\u80fd\u529b\u503c\u5728\u90a3\u4e00\u7aef\u88ab\u58d3\u6241\uff0c\u4fe1\u5ea6\u4e5f\u4fee\u4e0d\u4e86\u9019\u4e00\u9ede\u3002"),
     paste0("\\rho_B = \\frac{\\mathrm{Var}(E[\\hat{\\theta} \\mid \\theta])}",
            "{\\mathrm{Var}(E[\\hat{\\theta} \\mid \\theta]) + E[\\mathrm{Var}(\\hat{\\theta} \\mid \\theta)]}"),
     # 原文：分離信度（person separation reliability; Wright & Masters, 1982）
@@ -1377,6 +1383,39 @@ kitsui_simple_glossary <- function() {
     paste0("n\uff1a\u7b97\u9069\u914d\u7684\u5217\u6578\uff08\u6eff\u5206\u548c 0 \u5206\u7684\u5217\u4e0d\u7b97\uff09\u3002pvalue\uff1a\u5e73\u5747\u5f97\u5206 \u00f7 \u6eff\u5206\uff08item p-value\uff09\u3002",
            # 原文：rir：這題和其他題總分的相關（item–rest correlation），太低（< .2）值得看一下。
            "rir\uff1a\u9019\u984c\u548c\u5176\u4ed6\u984c\u7e3d\u5206\u7684\u76f8\u95dc\uff08item\u2013rest correlation\uff09\uff0c\u592a\u4f4e\uff08< .2\uff09\u503c\u5f97\u770b\u4e00\u4e0b\u3002"),
+    NA,
+    # 原文：潛在成長模式（latent growth model, LGM; Bollen & Curran, 2006）
+    "\u6f5b\u5728\u6210\u9577\u6a21\u5f0f\uff08latent growth model, LGM; Bollen & Curran, 2006\uff09",
+    # 原文：把每個人各波的分數看成一條線：截距 i 是時間為 0 時的平均，斜率 s 是時間每增加 1 的平均成長；
+    paste0("\u628a\u6bcf\u500b\u4eba\u5404\u6ce2\u7684\u5206\u6578\u770b\u6210\u4e00\u689d\u7dda\uff1a\u622a\u8ddd i \u662f\u6642\u9593\u70ba 0 \u6642\u7684\u5e73\u5747\uff0c\u659c\u7387 s \u662f\u6642\u9593\u6bcf\u589e\u52a0 1 \u7684\u5e73\u5747\u6210\u9577\uff1b",
+           # 原文：i、s 的變異數表示每個人的起點與成長速度差多少。分數當依變項時，測量誤差進到每一波的殘差，不用校正。
+           "i\u3001s \u7684\u8b8a\u7570\u6578\u8868\u793a\u6bcf\u500b\u4eba\u7684\u8d77\u9ede\u8207\u6210\u9577\u901f\u5ea6\u5dee\u591a\u5c11\u3002\u5206\u6578\u7576\u4f9d\u8b8a\u9805\u6642\uff0c\u6e2c\u91cf\u8aa4\u5dee\u9032\u5230\u6bcf\u4e00\u6ce2\u7684\u6b98\u5dee\uff0c\u4e0d\u7528\u6821\u6b63\u3002"),
+    NA,
+    # 原文：全訊息最大概似（full information maximum likelihood, FIML; Enders & Bandalos, 2001）
+    "\u5168\u8a0a\u606f\u6700\u5927\u6982\u4f3c\uff08full information maximum likelihood, FIML; Enders & Bandalos, 2001\uff09",
+    # 原文：某一波沒來的人照樣放進模式，用他有的波次估計，不必刪掉整個人。lavaan 寫 missing = \"fiml\"。
+    "\u67d0\u4e00\u6ce2\u6c92\u4f86\u7684\u4eba\u7167\u6a23\u653e\u9032\u6a21\u5f0f\uff0c\u7528\u4ed6\u6709\u7684\u6ce2\u6b21\u4f30\u8a08\uff0c\u4e0d\u5fc5\u522a\u6389\u6574\u500b\u4eba\u3002lavaan \u5beb missing = \"fiml\"\u3002",
+    NA,
+    # 原文：誤差變異數（error_var）
+    "\u8aa4\u5dee\u8b8a\u7570\u6578\uff08error_var\uff09",
+    # 原文：(1 − 信度) × 這一波能力值的變異數。做單指標信度校正（SI）時，把能力值的誤差變異數固定成這個數字。
+    "(1 \u2212 \u4fe1\u5ea6) \u00d7 \u9019\u4e00\u6ce2\u80fd\u529b\u503c\u7684\u8b8a\u7570\u6578\u3002\u505a\u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08SI\uff09\u6642\uff0c\u628a\u80fd\u529b\u503c\u7684\u8aa4\u5dee\u8b8a\u7570\u6578\u56fa\u5b9a\u6210\u9019\u500b\u6578\u5b57\u3002",
+    NA,
+    # 原文：結構效度（單向度）：CFA、WLSMV、平行分析（Flora & Curran, 2004; Horn, 1965）
+    "\u7d50\u69cb\u6548\u5ea6\uff08\u55ae\u5411\u5ea6\uff09\uff1aCFA\u3001WLSMV\u3001\u5e73\u884c\u5206\u6790\uff08Flora & Curran, 2004; Horn, 1965\uff09",
+    # 原文：看一波的題目是不是在測同一個能力。CFA 是單因素驗證性因素分析，WLSMV 是題目當次序變項時的估計法；
+    paste0("\u770b\u4e00\u6ce2\u7684\u984c\u76ee\u662f\u4e0d\u662f\u5728\u6e2c\u540c\u4e00\u500b\u80fd\u529b\u3002CFA \u662f\u55ae\u56e0\u7d20\u9a57\u8b49\u6027\u56e0\u7d20\u5206\u6790\uff0cWLSMV \u662f\u984c\u76ee\u7576\u6b21\u5e8f\u8b8a\u9805\u6642\u7684\u4f30\u8a08\u6cd5\uff1b",
+           # 原文：eigen_ratio 是第一與第二特徵值的比，越大越像單向度；平行分析建議 1 個成分就是單向度。
+           "eigen_ratio \u662f\u7b2c\u4e00\u8207\u7b2c\u4e8c\u7279\u5fb5\u503c\u7684\u6bd4\uff0c\u8d8a\u5927\u8d8a\u50cf\u55ae\u5411\u5ea6\uff1b\u5e73\u884c\u5206\u6790\u5efa\u8b70 1 \u500b\u6210\u5206\u5c31\u662f\u55ae\u5411\u5ea6\u3002",
+           # 原文：TLI 大於 1 是正常的，表示適配很好。
+           "TLI \u5927\u65bc 1 \u662f\u6b63\u5e38\u7684\uff0c\u8868\u793a\u9069\u914d\u5f88\u597d\u3002"),
+    NA,
+    # 原文：EAP（expected a posteriori）
+    "EAP\uff08expected a posteriori\uff09",
+    # 原文：另一種能力值：往平均縮，縮多少看信度。各波信度不同時，各波的平均被縮的程度不同，
+    paste0("\u53e6\u4e00\u7a2e\u80fd\u529b\u503c\uff1a\u5f80\u5e73\u5747\u7e2e\uff0c\u7e2e\u591a\u5c11\u770b\u4fe1\u5ea6\u3002\u5404\u6ce2\u4fe1\u5ea6\u4e0d\u540c\u6642\uff0c\u5404\u6ce2\u7684\u5e73\u5747\u88ab\u7e2e\u7684\u7a0b\u5ea6\u4e0d\u540c\uff0c",
+           # 原文：成長的平均與斜率會被扭曲，所以縱貫分析建議用 WLE。
+           "\u6210\u9577\u7684\u5e73\u5747\u8207\u659c\u7387\u6703\u88ab\u626d\u66f2\uff0c\u6240\u4ee5\u7e31\u8cab\u5206\u6790\u5efa\u8b70\u7528 WLE\u3002"),
     NA
   )
 }
@@ -1828,9 +1867,10 @@ kitsui_simple_code <- function(res, file = NULL, id, wave = "", encoding = NULL)
 
 #' 成長模式的方法段落範本（中文、英文與文獻）：接在方法描述後面，由使用者自己貼
 #' @noRd
-kitsui_simple_growth_method <- function(n_waves = 4) {
+kitsui_simple_growth_method <- function(n_waves = 4, times = seq_len(n_waves)) {
+  coded <- times - 1
   # 原文：、
-  times <- paste(seq_len(n_waves) - 1, collapse = "\u3001")
+  times <- paste(coded, collapse = "\u3001")
   list(
     # 原文：各波次的能力值以潛在成長模式（latent growth model, LGM; Bollen & Curran, 2006）分析，
     zh = paste0("\u5404\u6ce2\u6b21\u7684\u80fd\u529b\u503c\u4ee5\u6f5b\u5728\u6210\u9577\u6a21\u5f0f\uff08latent growth model, LGM; Bollen & Curran, 2006\uff09\u5206\u6790\uff0c",
@@ -1842,7 +1882,7 @@ kitsui_simple_growth_method <- function(n_waves = 4) {
                 "\u5206\u6790\u4f7f\u7528 R \u5957\u4ef6 lavaan\uff08Rosseel, 2012\uff09\u3002"),
     en = paste0("The abilities across waves were analyzed with a latent growth model (LGM; Bollen & Curran, 2006), ",
                 sprintf("with time coded %s, so the intercept is the mean ability in the first wave and the slope is the mean growth per wave. ",
-                        paste(seq_len(n_waves) - 1, collapse = ", ")),
+                        paste(coded, collapse = ", ")),
                 "Missed waves were handled by full information maximum likelihood (FIML; Enders & Bandalos, 2001), ",
                 "with the R package lavaan (Rosseel, 2012)."),
     refs = sort(unname(KITSUI_SIMPLE_REFS[c("bollen", "enders", "rosseel2012")]))
@@ -1926,11 +1966,34 @@ kitsui_simple_si_code <- function(rl, has_wave = TRUE) {
   ), collapse = "\n")
 }
 
-#' 接成長模式的例子：lavaan 的潛在成長模式（下載的 scores.csv）
-#' @param n_waves 波次的數目（時間的係數是 0、1、2…）
+#' 不建議放進縱貫模式的波次：0 分或滿分超過 15%，或題數少於 3 題（和「測驗資訊」的提醒相同）
+#' @param rl res$reliability（wave、time、n_items、floor、ceiling）
+#' @return 有名字的字串：名字是 scores.csv 的欄（ability_t4），值是原因（G4 滿分 25%）
 #' @noRd
-kitsui_simple_growth_code <- function(n_waves = 4) {
-  t <- paste0("ability_t", seq_len(n_waves))
+kitsui_simple_growth_avoid <- function(rl) {
+  if (is.null(rl) || nrow(rl) == 0) return(character())
+  cut <- KITSUI_SIMPLE_EXTREME_CUT
+  name <- ifelse(nzchar(rl$wave), paste0(rl$wave, " "), "")
+  why <- purrr::map_chr(seq_len(nrow(rl)), \(k) paste(c(
+    # 原文：滿分 %s
+    if (isTRUE(rl$ceiling[k] > cut)) sprintf("\u6eff\u5206 %s", kitsui_pct(rl$ceiling[k])),
+    # 原文：0 分 %s
+    if (isTRUE(rl$floor[k] > cut)) sprintf("0 \u5206 %s", kitsui_pct(rl$floor[k])),
+    # 原文：%d 題
+    if (isTRUE(rl$n_items[k] < 3)) sprintf("%d \u984c", rl$n_items[k])
+  # 原文：、
+  ), collapse = "\u3001"))
+  keep <- nzchar(why)
+  stats::setNames(paste0(name, why)[keep], paste0("ability_t", rl$time)[keep])
+}
+
+#' 接成長模式的例子：lavaan 的潛在成長模式（下載的 scores.csv）
+#' @param n_waves 波次的數目；times 有能力值的波次（scores.csv 的 ability_t1… 的數字），時間的係數是 times − 1
+#' @param avoid kitsui_simple_growth_avoid()：不建議放進縱貫模式的波次，寫在註解裡（模式照樣放，由使用者決定）
+#' @noRd
+kitsui_simple_growth_code <- function(n_waves = 4, times = seq_len(n_waves), avoid = character()) {
+  t <- paste0("ability_t", times)
+  avoid <- avoid[names(avoid) %in% t]
   load <- \(w) kitsui_code_pack(paste0(w, "*", t), indent = "    ", sep = " +")
   paste(c(
     "library(lavaan)",
@@ -1941,9 +2004,17 @@ kitsui_simple_growth_code <- function(n_waves = 4) {
     "# \u6f5b\u5728\u6210\u9577\u6a21\u5f0f\uff1ai \u662f\u7b2c\u4e00\u6ce2\u7684\u5e73\u5747\uff0cs \u662f\u6bcf\u4e00\u6ce2\u7684\u5e73\u5747\u6210\u9577\u3002",
     # 原文：# 各波的殘差已經包含測量誤差，i、s 不必再校正
     "# \u5404\u6ce2\u7684\u6b98\u5dee\u5df2\u7d93\u5305\u542b\u6e2c\u91cf\u8aa4\u5dee\uff0ci\u3001s \u4e0d\u5fc5\u518d\u6821\u6b63",
+    if (length(avoid) > 0) c(
+      # 原文：# 不建議放進縱貫模式的波次（見「測驗資訊」分頁）：
+      "# \u4e0d\u5efa\u8b70\u653e\u9032\u7e31\u8cab\u6a21\u5f0f\u7684\u6ce2\u6b21\uff08\u898b\u300c\u6e2c\u9a57\u8cc7\u8a0a\u300d\u5206\u9801\uff09\uff1a",
+      # 原文：：
+      sprintf("#   %s\uff1a%s", names(avoid), avoid),
+      # 原文：# 要排除時，把它從 i、s 兩行刪掉，並在論文裡說明；保留時也要說明。
+      "# \u8981\u6392\u9664\u6642\uff0c\u628a\u5b83\u5f9e i\u3001s \u5169\u884c\u522a\u6389\uff0c\u4e26\u5728\u8ad6\u6587\u88e1\u8aaa\u660e\uff1b\u4fdd\u7559\u6642\u4e5f\u8981\u8aaa\u660e\u3002"
+    ),
     "model <- \"",
-    "  i =~", load(rep(1, n_waves)),
-    "  s =~", load(seq_len(n_waves) - 1),
+    "  i =~", load(rep(1, length(t))),
+    "  s =~", load(times - 1),
     "\"",
     # 原文：# 有人某一波沒來：全訊息最大概似（FIML）
     "# \u6709\u4eba\u67d0\u4e00\u6ce2\u6c92\u4f86\uff1a\u5168\u8a0a\u606f\u6700\u5927\u6982\u4f3c\uff08FIML\uff09",

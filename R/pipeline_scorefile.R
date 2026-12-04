@@ -2,7 +2,7 @@
 # 單指標信度校正（SI）的誤差變異數，以及每個構面一個潛在成長模式（LGM）的 lavaan、Mplus 語法。
 # 哪一欄是哪個構面哪一波由使用者選（kitsui_scorefile_guess() 先猜：構面_波次_wle 與 構面_波次_se，
 # 或 構面_eap 這樣只有一波的欄）。只有分數與 SE 時算不出 Bechger 信度（要題目參數和逐題作答估的
-# 能力分布），所以信度由使用者填，沒有填的用分離信度（要有 SE；滿分或 0 分多時偏低）。
+# 能力分布），所以信度由使用者填；沒有填的格子沒有信度（分離信度只當參考，不會自動代入）。
 
 # 分數欄與 SE 欄的字尾（猜欄位用）
 KITSUI_SCORE_SUFFIX <- "wle|eap|theta|score"
@@ -130,9 +130,29 @@ kitsui_scorefile_times <- function(waves) {
   if (ok && !identical(as.numeric(num), as.numeric(seq_along(waves)))) num else seq_along(waves) - 1
 }
 
+#' 使用者填的時間：空著的格子用預設值（說出來），而且要由早到晚、不重複
+#' @param raw 每一波填的時間（照 waves 的順序；NA 是空著）
+#' @return list(times（空著的已補上預設值）, notes（補了哪些）, problems（不能用時的句子；能用時 character(0)）)
+#' @noRd
+kitsui_scorefile_time_check <- function(raw, waves) {
+  default <- kitsui_scorefile_times(waves)
+  blank <- is.na(raw)
+  times <- ifelse(blank, default, raw)
+  # 原文：%s 沒有填時間，暫時用 %s。
+  notes <- sprintf("%s \u6c92\u6709\u586b\u6642\u9593\uff0c\u66ab\u6642\u7528 %s\u3002", waves[blank], format_time(default[blank]))
+  problems <- if (length(times) > 1 && any(diff(times) <= 0)) {
+    # 原文：時間要由早到晚、不能重複（例如 0、1、2、3）；現在是 %s。改好之前不產生成長模式的語法。
+    sprintf("\u6642\u9593\u8981\u7531\u65e9\u5230\u665a\u3001\u4e0d\u80fd\u91cd\u8907\uff08\u4f8b\u5982 0\u30011\u30012\u30013\uff09\uff1b\u73fe\u5728\u662f %s\u3002\u6539\u597d\u4e4b\u524d\u4e0d\u7522\u751f\u6210\u9577\u6a21\u5f0f\u7684\u8a9e\u6cd5\u3002",
+            # 原文：、
+            paste(format_time(times), collapse = "\u3001"))
+  } else character()
+  list(times = times, notes = notes, problems = problems)
+}
+
 #' 每個構面每一波一列：人數、分數的變異數、SE 平方的平均、分離信度（參考）、填的信度、誤差變異數
 #' @param rel 使用者填的信度：和 map 同順序的數字向量（NA 是沒填）
-#' @return source 是 input（填的）或 none（沒填：reliability 與 error_var 是 NA）。分離信度只列出來當參考，
+#' @return source 是 input（填的）、none（沒填）或 invalid（填了但不在 0 到 1 之間，不用）；none 與 invalid 的
+#'   reliability 與 error_var 是 NA。分離信度只列出來當參考，
 #'   不會自動代入：滿分或 0 分多時它偏低很多，拿來校正會過頭
 #' @noRd
 kitsui_scorefile_info <- function(df, map, rel = rep(NA_real_, nrow(map))) {
@@ -148,7 +168,7 @@ kitsui_scorefile_info <- function(df, map, rel = rep(NA_real_, nrow(map))) {
   })
   info <- dplyr::bind_rows(rows)
   info$reliability <- ifelse(is.finite(rel) & rel > 0 & rel < 1, rel, NA_real_)
-  info$source <- ifelse(is.na(info$reliability), "none", "input")
+  info$source <- ifelse(!is.na(info$reliability), "input", ifelse(is.finite(rel), "invalid", "none"))
   info$error_var <- (1 - info$reliability) * info$var_score
   info
 }

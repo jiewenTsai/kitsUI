@@ -1,4 +1,4 @@
-# 簡易模式：不用懂心理計量。放上寬格式的作答，選欄位，按「開始計算」，
+# 簡易模式：不用做量尺連結。放上寬格式的作答，選欄位，按「開始計算」，
 # 得到題目參數、適配、共同題跨波穩定性、每一列的能力值與分數對照表，附文獻與方法描述。
 # 計算都在 pipeline_simple.R；這裡只有畫面。
 
@@ -7,8 +7,8 @@ mod_simple_ui <- function(id) {
   ns <- shiny::NS(id)
   shiny::tagList(
     kitDesign::kit_tab_guide(
-      # 原文：不用懂心理計量，也不用量尺連結：放上作答資料，照左邊三步做，
-      goal = paste0("\u4e0d\u7528\u61c2\u5fc3\u7406\u8a08\u91cf\uff0c\u4e5f\u4e0d\u7528\u91cf\u5c3a\u9023\u7d50\uff1a\u653e\u4e0a\u4f5c\u7b54\u8cc7\u6599\uff0c\u7167\u5de6\u908a\u4e09\u6b65\u505a\uff0c",
+      # 原文：不用做量尺連結：放上作答資料，照左邊三步做，
+      goal = paste0("\u4e0d\u7528\u505a\u91cf\u5c3a\u9023\u7d50\uff1a\u653e\u4e0a\u4f5c\u7b54\u8cc7\u6599\uff0c\u7167\u5de6\u908a\u4e09\u6b65\u505a\uff0c",
                     # 原文：就得到題目參數、題目適配、共同題跨波穩定性與每個人的能力值，
                     "\u5c31\u5f97\u5230\u984c\u76ee\u53c3\u6578\u3001\u984c\u76ee\u9069\u914d\u3001\u5171\u540c\u984c\u8de8\u6ce2\u7a69\u5b9a\u6027\u8207\u6bcf\u500b\u4eba\u7684\u80fd\u529b\u503c\uff0c",
                     # 原文：每一個判斷都附文獻，還有可以貼進論文的方法描述。
@@ -186,7 +186,7 @@ mod_simple_server <- function(id) {
                           "\u4e0d\u662f\u984c\u76ee\u7684\u6b04\uff08\u4f8b\u5982\u7e3d\u5206\u3001\u6027\u5225\u3001\u5e74\u9f61\uff09\u8acb\u4e0d\u8981\u52fe\u3002")
       )
     })
-    # 波次的順序：可以拖曳調整；成長模式的時間（time）照這個順序是 1、2、3…
+    # 波次的順序：可以拖曳調整；照這個順序編號 1、2、3…（ability_t1…），成長模式的時間係數是 0、1、2…
     output$order_ui <- shiny::renderUI({
       df <- raw()$data
       w <- input$wave %||% ""
@@ -200,8 +200,10 @@ mod_simple_server <- function(id) {
                               multiple = TRUE,
                               options = list(plugins = list("drag_drop", "remove_button"))),
         shiny::tags$small(class = "kit-hint d-block",
-                          # 原文：成長模式的時間（time）照這個順序編成 1、2、3…。
-                          "\u6210\u9577\u6a21\u5f0f\u7684\u6642\u9593\uff08time\uff09\u7167\u9019\u500b\u9806\u5e8f\u7de8\u6210 1\u30012\u30013\u2026\u3002")
+                          # 原文：波次照這個順序編號 1、2、3…（能力值的欄是 ability_t1、ability_t2…）；
+                          "\u6ce2\u6b21\u7167\u9019\u500b\u9806\u5e8f\u7de8\u865f 1\u30012\u30013\u2026\uff08\u80fd\u529b\u503c\u7684\u6b04\u662f ability_t1\u3001ability_t2\u2026\uff09\uff1b",
+                          # 原文：成長模式的時間係數從 0 開始（0、1、2…），截距是第一波。
+                          "\u6210\u9577\u6a21\u5f0f\u7684\u6642\u9593\u4fc2\u6578\u5f9e 0 \u958b\u59cb\uff080\u30011\u30012\u2026\uff09\uff0c\u622a\u8ddd\u662f\u7b2c\u4e00\u6ce2\u3002")
       )
     })
 
@@ -370,7 +372,9 @@ mod_simple_server <- function(id) {
     output$stability_plot <- plotly::renderPlotly(simple_stability_plot(res()$stability))
     output$wright <- plotly::renderPlotly(simple_wright_plot(scored()))
     output$growth <- plotly::renderPlotly(simple_growth_plot(scored()))
-    output$reliability_note <- shiny::renderUI(simple_reliability_note(scored()$exclude))
+    output$reliability_note <- shiny::renderUI(simple_reliability_note(scored()$exclude, kitsui_simple_lost_waves(scored())))
+    # 成長模式的語法跟著計分（排除題目後整波沒有能力值的波次不放）；不建議放進縱貫模式的波次寫在註解
+    output$growth_code <- shiny::renderUI(simple_growth_ui(scored(), res()$reliability))
     output$basis <- shiny::renderUI(simple_basis_ui())
     output$glossary <- shiny::renderUI(simple_glossary_ui())
     output$method <- shiny::renderUI(simple_method_ui(kitsui_simple_method(full())))
@@ -590,10 +594,8 @@ simple_results_ui <- function(ns, res) {
         # 原文：dplyr::left_join(scores, dplyr::distinct(你的資料, id, 性別), by = \"id\")。
         "dplyr::left_join(scores, dplyr::distinct(\u4f60\u7684\u8cc7\u6599, id, \u6027\u5225), by = \"id\")\u3002"
       )),
-      kitDesign::kit_code(kitsui_simple_growth_code(length(res$prep$waves)), label = "growth.R"),
-      # 原文：方法段落範本（用了 growth.R 才貼）
-      shiny::tags$p(shiny::tags$strong("\u65b9\u6cd5\u6bb5\u843d\u7bc4\u672c\uff08\u7528\u4e86 growth.R \u624d\u8cbc\uff09")),
-      simple_method_ui(kitsui_simple_growth_method(length(res$prep$waves)))
+      lgm_read_hint(),
+      shiny::uiOutput(ns("growth_code"))
     ),
     # 原文：名詞小辭典
     kitDesign::kit_detail("\u540d\u8a5e\u5c0f\u8fad\u5178", shiny::uiOutput(ns("glossary")))
@@ -613,13 +615,16 @@ simple_stability_ui <- function(ns, res) {
     kitDesign::kit_detail("\u6bcf\u4e00\u5c0d\u6ce2\u6b21\u3001\u6bcf\u500b\u6b65\u9a5f\u7684\u5dee\u7570", scroll("stability_steps"))
   )
   if (length(st$flagged) == 0 && length(res$prep$split) == 0) {
-    # 原文：共同題跨波穩定性：全部通過（點開看細節）
-    return(kitDesign::kit_detail("\u5171\u540c\u984c\u8de8\u6ce2\u7a69\u5b9a\u6027\uff1a\u5168\u90e8\u901a\u904e\uff08\u9ede\u958b\u770b\u7d30\u7bc0\uff09", tables))
+    # 原文：共同題跨波穩定性：沒有一題標「注意」（點開看細節）
+    return(kitDesign::kit_detail("\u5171\u540c\u984c\u8de8\u6ce2\u7a69\u5b9a\u6027\uff1a\u6c92\u6709\u4e00\u984c\u6a19\u300c\u6ce8\u610f\u300d\uff08\u9ede\u958b\u770b\u7d30\u7bc0\uff09", tables))
   }
   shiny::tagList(
     # 原文：共同題跨波穩定性
     shiny::h5("\u5171\u540c\u984c\u8de8\u6ce2\u7a69\u5b9a\u6027"),
     plotly::plotlyOutput(ns("stability_plot"), height = simple_plot_height(nrow(st$items))),
+    shiny::tags$small(class = "kit-hint d-block",
+                      # 原文：圖例：pass 是「通過」，check 是「注意」，unclear 是「無法判斷」（差異大但不顯著）。
+                      "\u5716\u4f8b\uff1apass \u662f\u300c\u901a\u904e\u300d\uff0ccheck \u662f\u300c\u6ce8\u610f\u300d\uff0cunclear \u662f\u300c\u7121\u6cd5\u5224\u65b7\u300d\uff08\u5dee\u7570\u5927\u4f46\u4e0d\u986f\u8457\uff09\u3002"),
     simple_split_ui(ns, res),
     # 原文：穩定性的細節：每一題的差異
     kitDesign::kit_detail("\u7a69\u5b9a\u6027\u7684\u7d30\u7bc0\uff1a\u6bcf\u4e00\u984c\u7684\u5dee\u7570", tables, open = length(st$flagged) > 0)
@@ -633,7 +638,7 @@ simple_plot_height <- function(n, extra = 0) {
 
 # The reliability above is the run's (all items). With items left out, say so in one line:
 # the test information tab recomputes it when opened.
-simple_reliability_note <- function(exclude) {
+simple_reliability_note <- function(exclude, lost = character()) {
   if (length(exclude) == 0) return(NULL)
   shiny::tags$p(class = "kit-hint", paste0(
     # 原文：上面的信度是計分時排除題目之前（全部的題）算的。排除 %s 之後的信度在「測驗資訊」分頁，
@@ -641,7 +646,29 @@ simple_reliability_note <- function(exclude) {
             # 原文：、
             paste(exclude, collapse = "\u3001")),
     # 原文：打開那一頁時才重算；資料大時要等幾分鐘。
-    "\u6253\u958b\u90a3\u4e00\u9801\u6642\u624d\u91cd\u7b97\uff1b\u8cc7\u6599\u5927\u6642\u8981\u7b49\u5e7e\u5206\u9418\u3002"))
+    "\u6253\u958b\u90a3\u4e00\u9801\u6642\u624d\u91cd\u7b97\uff1b\u8cc7\u6599\u5927\u6642\u8981\u7b49\u5e7e\u5206\u9418\u3002",
+    # 原文：排除後 %s 沒有能力值，上面關於 %s 的提醒不再適用。
+    if (length(lost) > 0) sprintf("\u6392\u9664\u5f8c %s \u6c92\u6709\u80fd\u529b\u503c\uff0c\u4e0a\u9762\u95dc\u65bc %s \u7684\u63d0\u9192\u4e0d\u518d\u9069\u7528\u3002",
+                                  # 原文：、 | 、
+                                  paste(lost, collapse = "\u3001"), paste(lost, collapse = "\u3001"))))
+}
+
+# 成長模式：growth.R 與方法段落（照有能力值的波次；不建議放進縱貫模式的波次寫在註解與一句提醒）
+simple_growth_ui <- function(res, rl = res$reliability) {
+  times <- sort(unique(res$scores$time))
+  avoid <- kitsui_simple_growth_avoid(rl)
+  avoid <- avoid[names(avoid) %in% paste0("ability_t", times)]
+  shiny::tagList(
+    if (length(avoid) > 0) shiny::tags$p(class = "kit-hint", sprintf(paste0(
+      # 原文：growth.R 照樣放了所有的波次，但 %s 不建議放進縱貫模式（見「測驗資訊」分頁），註解裡寫了怎麼拿掉。
+      "growth.R \u7167\u6a23\u653e\u4e86\u6240\u6709\u7684\u6ce2\u6b21\uff0c\u4f46 %s \u4e0d\u5efa\u8b70\u653e\u9032\u7e31\u8cab\u6a21\u5f0f\uff08\u898b\u300c\u6e2c\u9a57\u8cc7\u8a0a\u300d\u5206\u9801\uff09\uff0c\u8a3b\u89e3\u88e1\u5beb\u4e86\u600e\u9ebc\u62ff\u6389\u3002",
+      # 原文：要不要排除由你決定，論文裡要說明。 | 、
+      "\u8981\u4e0d\u8981\u6392\u9664\u7531\u4f60\u6c7a\u5b9a\uff0c\u8ad6\u6587\u88e1\u8981\u8aaa\u660e\u3002"), paste(avoid, collapse = "\u3001"))),
+    kitDesign::kit_code(kitsui_simple_growth_code(times = times, avoid = avoid), label = "growth.R"),
+    # 原文：方法段落範本（用了 growth.R 才貼）
+    shiny::tags$p(shiny::tags$strong("\u65b9\u6cd5\u6bb5\u843d\u7bc4\u672c\uff08\u7528\u4e86 growth.R \u624d\u8cbc\uff09")),
+    simple_method_ui(kitsui_simple_growth_method(times = times))
+  )
 }
 
 # 信度與地板、天花板在「測驗資訊」分頁：這裡一句話指過去；有波次要注意時用橘色框
@@ -802,12 +829,12 @@ simple_tables <- function(res) {
 simple_stability_plot <- function(st) {
   shiny::req(st)
   d <- st$items |>
-    # 原文：通過
-    dplyr::mutate(status = dplyr::if_else(.data$status == "\u901a\u904e", "ok", "check"),
+    # 原文：通過 | 注意 | 無法判斷
+    dplyr::mutate(status = c("\u901a\u904e" = "pass", "\u6ce8\u610f" = "check", "\u7121\u6cd5\u5224\u65b7" = "unclear")[.data$status],
                   item_id = unname(simple_plot_labels(.data$item_id)[.data$item_id]))
   cols <- kitDesign::kit_chart_colors()
   plotly::plot_ly(d, x = ~max_abs_diff, y = ~item_id, color = ~status, type = "bar",
-                  orientation = "h", colors = c(ok = cols[[1]], check = cols[[2]])) |>
+                  orientation = "h", colors = c(pass = cols[[1]], check = cols[[2]], unclear = cols[[3]])) |>
     plotly::layout(
       xaxis = list(title = "largest |difference| between two waves (logit)"),
       yaxis = list(title = "", autorange = "reversed"),
@@ -903,8 +930,8 @@ SIMPLE_ZIP_FILES <- c(
   items.csv = "\u984c\u76ee\u53c3\u6578\uff1a\u6bcf\u4e00\u984c\u6bcf\u4e00\u500b\u6b65\u9a5f\u7684 difficulty\u3001threshold\uff08logit\uff09",
   # 原文：題目適配：infit、outfit、flag
   fit.csv = "\u984c\u76ee\u9069\u914d\uff1ainfit\u3001outfit\u3001flag",
-  # 原文：共同題跨波穩定性：每題一列（通過或注意）
-  stability.csv = "\u5171\u540c\u984c\u8de8\u6ce2\u7a69\u5b9a\u6027\uff1a\u6bcf\u984c\u4e00\u5217\uff08\u901a\u904e\u6216\u6ce8\u610f\uff09",
+  # 原文：共同題跨波穩定性：每題一列（通過、注意或無法判斷）
+  stability.csv = "\u5171\u540c\u984c\u8de8\u6ce2\u7a69\u5b9a\u6027\uff1a\u6bcf\u984c\u4e00\u5217\uff08\u901a\u904e\u3001\u6ce8\u610f\u6216\u7121\u6cd5\u5224\u65b7\uff09",
   # 原文：共同題跨波穩定性：每一對波次、每個步驟的差異
   stability_steps.csv = "\u5171\u540c\u984c\u8de8\u6ce2\u7a69\u5b9a\u6027\uff1a\u6bcf\u4e00\u5c0d\u6ce2\u6b21\u3001\u6bcf\u500b\u6b65\u9a5f\u7684\u5dee\u7570",
   # 原文：各波次能力值的人數、平均、標準差
@@ -951,7 +978,7 @@ simple_write_zip <- function(r, res, tables, demo, file) {
                # 原文：# 方法描述引用的文獻（貼方法描述時，參考文獻列這些）
                "# \u65b9\u6cd5\u63cf\u8ff0\u5f15\u7528\u7684\u6587\u737b\uff08\u8cbc\u65b9\u6cd5\u63cf\u8ff0\u6642\uff0c\u53c3\u8003\u6587\u737b\u5217\u9019\u4e9b\uff09", "", m$refs, "",
                if (length(res$prep$waves) > 1) {
-                 g <- kitsui_simple_growth_method(length(res$prep$waves))
+                 g <- kitsui_simple_growth_method(times = sort(unique(res$scores$time)))
                  # 原文：# 成長模式的方法段落範本（用了 growth.R 才貼）
                  c("# \u6210\u9577\u6a21\u5f0f\u7684\u65b9\u6cd5\u6bb5\u843d\u7bc4\u672c\uff08\u7528\u4e86 growth.R \u624d\u8cbc\uff09", "",
                    # 原文：文獻：
@@ -971,7 +998,8 @@ simple_write_zip <- function(r, res, tables, demo, file) {
              file.path(dir, "method.txt"), useBytes = TRUE)
   writeLines(kitsui_simple_code(res, r$file, r$id, r$wave, r$encoding), file.path(dir, "code.R"),
              useBytes = TRUE)
-  writeLines(kitsui_simple_growth_code(length(res$prep$waves)), file.path(dir, "growth.R"),
+  writeLines(kitsui_simple_growth_code(times = sort(unique(res$scores$time)),
+                                       avoid = kitsui_simple_growth_avoid(res$reliability)), file.path(dir, "growth.R"),
              useBytes = TRUE)
   if (any(!is.na(res$reliability$error_var))) {
     writeLines(kitsui_simple_si_code(res$reliability, res$prep$has_wave), file.path(dir, "si.R"), useBytes = TRUE)

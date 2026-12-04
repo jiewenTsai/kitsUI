@@ -36,8 +36,15 @@ test_that("一條標準：0.43 logit 而且 |z| >= 1.96；差異大但不顯著�
   expect_equal(kitsui_simple_flag(c(0.43, 0.42, 0.9, -0.5), c(1.96, 3, 1.95, -2)),
                c(TRUE, FALSE, FALSE, TRUE))
   res <- kitsui_simple_run(demo_prep())
-  weak <- res$stability$items |> dplyr::filter(status == "通過", max_abs_diff >= 0.43)
+  items <- res$stability$items
+  # 差異大但不顯著：「無法判斷」，不是「通過」
+  expect_false(any(items$status == "通過" & items$max_abs_diff >= 0.43))
+  weak <- dplyr::filter(items, status == "無法判斷")
+  expect_true(nrow(weak) > 0)
+  expect_true(all(weak$max_abs_diff >= 0.43))
   expect_true(all(grepl("資料不足以判斷", weak$note)))
+  expect_match(kitsui_simple_stability_text(res$stability), "標「無法判斷」")
+  expect_false("無法判斷" %in% res$stability$flagged)
 })
 
 test_that("分開估計：emo3 在 G4 當成另一題，之後沒有題標注意；方法描述與程式跟著換", {
@@ -289,6 +296,21 @@ test_that("作答組合的波次照波次的順序；成長模式的程式照波
   one <- kitsui_simple_wide(head(res$scores, 3), has_wave = FALSE)
   expect_named(one, c("id", "ability", "ability_se"))
   expect_true(all(nchar(strsplit(g, "\n")[[1]], type = "width") <= 70))
+  # 有能力值的波次才放；時間係數照原來的波次（t4 沒有時 0、1、2）
+  g3 <- kitsui_simple_growth_code(times = 1:3)
+  expect_match(g3, "s =~\n    0*ability_t1 + 1*ability_t2 + 2*ability_t3\n", fixed = TRUE)
+  expect_false(grepl("ability_t4", g3))
+  expect_match(kitsui_simple_growth_method(times = 1:3)$zh, "0、1、2")
+  # 不建議放進縱貫模式的波次寫在註解（和測驗資訊的提醒一樣：超過 15%、少於 3 題）
+  rl <- data.frame(wave = paste0("G", 1:4), time = 1:4, n_items = c(5, 2, 5, 5),
+                   floor = 0, ceiling = c(0, 0, 0.06, 0.25))
+  avoid <- kitsui_simple_growth_avoid(rl)
+  expect_equal(unname(avoid), c("G2 2 題", "G4 滿分 25%"))
+  expect_equal(names(avoid), c("ability_t2", "ability_t4"))
+  ga <- kitsui_simple_growth_code(times = 1:4, avoid = avoid)
+  expect_match(ga, "#   ability_t4：G4 滿分 25%", fixed = TRUE)
+  expect_match(ga, "3*ability_t4", fixed = TRUE)
+  expect_true(all(nchar(strsplit(ga, "\n")[[1]], type = "width") <= 70))
 })
 
 test_that("成長模式的程式能跑（lavaan）", {

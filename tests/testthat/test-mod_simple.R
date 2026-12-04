@@ -22,7 +22,7 @@ test_that("示範資料：選好欄位、按開始計算，結果與下載都出
     for (s in c("名詞小辭典", "1 題目", "題目參數（difficulty", "共同題跨波穩定性",
                 "2 每個人的能力值", "分數對照表（手算總分時查表）", "接下來：成長模式（lavaan）",
                 "判斷依據與文獻", "怎麼看", "-wright\"", "-growth\"",
-                "分開估計（建議）", "計分時排除", "growth(model")) {
+                "分開估計（建議）", "計分時排除", "跑完看 summary()")) {
       expect_match(html, s, fixed = TRUE)
     }
     expect_match(output$coef, "difficulty")
@@ -37,6 +37,10 @@ test_that("示範資料：選好欄位、按開始計算，結果與下載都出
     expect_match(output$waves, "ability_mean")
     expect_match(output$basis$html, "Zwick")
     expect_match(output$glossary$html, "logit")
+    # 成長模式的語法跟著計分；G4 滿分 25% 寫在註解與一句提醒
+    expect_match(output$growth_code$html, "growth(model", fixed = TRUE)
+    expect_match(output$growth_code$html, "ability_t4：G4 滿分 25%", fixed = TRUE)
+    expect_match(output$growth_code$html, "不建議放進縱貫模式", fixed = TRUE)
     expect_match(output$method$html, "Masters, 1982")
     expect_match(code_of(output$code), "kits_dif\\(X, group = waves")
     scores <- kit_test_dl_csv(output, session, "dl_scores")
@@ -58,6 +62,12 @@ test_that("示範資料：選好欄位、按開始計算，結果與下載都出
     expect_match(output$status$html, "不用 emo3")
     expect_match(output$method$html, "不使用 emo3")
     expect_match(code_of(output$code), "X_score")
+    # 排除後整波沒有題（G4 只有 emo1、emo2、emo3、emo6）：說是哪一波，語法不放它，舊的提醒說不適用
+    session$setInputs(exclude = c("emo1", "emo2", "emo3", "emo6"))
+    expect_match(output$status$html, "G4 拿掉這些題之後沒有題目可以算", fixed = TRUE)
+    expect_false(grepl("ability_t4", output$growth_code$html, fixed = TRUE))
+    expect_match(output$growth_code$html, "ability_t3", fixed = TRUE)
+    expect_match(output$reliability_note$html, "排除後 G4 沒有能力值", fixed = TRUE)
     session$setInputs(exclude = paste0("emo", 1:6))
     expect_error(output$scores, "至少要留一題")
     session$setInputs(score_mode = "all")
@@ -128,9 +138,14 @@ test_that("測驗資訊分頁：還沒算時是說明；算好後有表、提醒
     html <- output$body$html
     for (s in c("測驗資訊", "地板或天花板超過 15%", "G4 滿分 25%", "單指標信度校正（SI）",
                 "ability_t4 ~~", "f4 ~ f3", "SI 的方法段落範本",
-                "ability_t1 是 G1、ability_t2 是 G2", "什麼時候要用")) {
+                "ability_t1 是 G1、ability_t2 是 G2", "什麼時候要用",
+                "縱貫分析：", "G1、G2、G3 可以放進成長模式；G4 不建議", "【要處理】", "名詞小辭典",
+                "論文裡報這個", "分離信度在滿分或 0 分多的波次會偏低很多")) {
       expect_match(html, s, fixed = TRUE)
     }
+    expect_false(grepl("橘色", html, fixed = TRUE))
+    # bechger 在 alpha 前面
+    expect_lt(regexpr("bechger", output$table), regexpr("alpha", output$table))
     for (s in c("n_items", "floor", "ceiling", "alpha", "omega", "separation", "bechger", "error_var", "25%")) {
       expect_match(output$table, s, fixed = TRUE)
     }

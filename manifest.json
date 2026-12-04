@@ -3144,10 +3144,10 @@
       "checksum": "e8e749a6a113e4b9e24ba7570fa50caa"
     },
     "R/mod_simple.R": {
-      "checksum": "68b5c7491d145f7551e849b070dc4f8a"
+      "checksum": "e0d732159fea11d7deeba732d3c570bc"
     },
     "R/mod_testinfo.R": {
-      "checksum": "a8f17e6e7e772d533667273422d401b8"
+      "checksum": "54ff0d3f8dfab29f984c2b0b73634d21"
     },
     "R/pipeline_bank.R": {
       "checksum": "aeef8a1c3194f8694155f85074d69f60"
@@ -3177,10 +3177,10 @@
       "checksum": "d9eb6b93e4c4cb63088bcea598008e2b"
     },
     "R/pipeline_scorefile.R": {
-      "checksum": "68383d04c7efef63f73a33efed6ff218"
+      "checksum": "f996d9694e3d53127d77d59939017442"
     },
     "R/pipeline_simple.R": {
-      "checksum": "4f1d25298fc0dabad1dd907209132752"
+      "checksum": "91477430dcfbc55f54bcc69e10b0babf"
     },
     "R/pipeline_status.R": {
       "checksum": "9e6056000f61c56fd39a7370fe785747"
