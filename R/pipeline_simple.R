@@ -1616,16 +1616,16 @@ kitsui_simple_si_method <- function() {
   )
 }
 
-#' SI 的 lavaan 語法：從「測驗資訊」表的邊際信度算誤差變異數（(1 − 邊際信度) × 能力值的變異數），
-#' 再組成模式。邊際信度寫進程式（4 位小數），誤差變異數由使用者的 scores.csv 算，看得到怎麼來的
-#' @param rl res$reliability（time、marginal）
+#' SI 的 lavaan 語法：模式寫成一行一行（數字直接寫進去），上面的註解寫每個數字怎麼來的：
+#' 誤差變異數 = (1 − 邊際信度) × 這一波能力值的變異數，並附一行讓使用者自己核對
+#' @param rl res$reliability（time、marginal、var_wle、error_var）
 #' @param has_wave 有波次欄嗎（沒有時 scores.csv 的欄是 ability，不是 ability_t1）
 #' @noRd
 kitsui_simple_si_code <- function(rl, has_wave = TRUE) {
-  rl <- rl[!is.na(rl$marginal), , drop = FALSE]
+  rl <- rl[!is.na(rl$error_var), , drop = FALSE]
   cols <- if (has_wave) paste0("ability_t", rl$time) else "ability"
+  f <- paste0("f", seq_along(cols))
   many <- length(cols) > 1
-  rel <- kitsui_code_pack(sprintf("%s = %.4f", cols, rl$marginal), indent = "  ")
   paste(c(
     "library(lavaan)",
     # 原文：# scores.csv：一個人一列，每個波次一欄（ability_t1、ability_t2…）
@@ -1634,51 +1634,41 @@ kitsui_simple_si_code <- function(rl, has_wave = TRUE) {
       "# scores.csv\uff1a\u4e00\u500b\u4eba\u4e00\u5217\uff08ability \u662f\u80fd\u529b\u503c\uff09",
     "scores <- readr::read_csv(\"scores.csv\")",
     "",
-    # 原文：# 1 邊際信度：「測驗資訊」表的 marginal 欄
-    "# 1 \u908a\u969b\u4fe1\u5ea6\uff1a\u300c\u6e2c\u9a57\u8cc7\u8a0a\u300d\u8868\u7684 marginal \u6b04",
-    "rel <- c(", rel, ")",
+    # 原文：# 每一波的誤差變異數 = (1 - 邊際信度) × 這一波能力值的變異數
+    "# \u6bcf\u4e00\u6ce2\u7684\u8aa4\u5dee\u8b8a\u7570\u6578 = (1 - \u908a\u969b\u4fe1\u5ea6) \u00d7 \u9019\u4e00\u6ce2\u80fd\u529b\u503c\u7684\u8b8a\u7570\u6578",
+    # 原文：# （三個數字是「測驗資訊」表的 marginal、var_wle、error_var）
+    "# \uff08\u4e09\u500b\u6578\u5b57\u662f\u300c\u6e2c\u9a57\u8cc7\u8a0a\u300d\u8868\u7684 marginal\u3001var_wle\u3001error_var\uff09",
+    # 原文：#   %s：(1 - %.4f) × %.4f = %.4f
+    sprintf("#   %s\uff1a(1 - %.4f) \u00d7 %.4f = %.4f", cols, rl$marginal, rl$var_wle, rl$error_var),
+    # 原文：# 自己算第一個看看：
+    "# \u81ea\u5df1\u7b97\u7b2c\u4e00\u500b\u770b\u770b\uff1a",
+    sprintf("(1 - %.4f) * var(scores$%s, na.rm = TRUE)", rl$marginal[1], cols[1]),
     "",
-    # 原文：# 2 SI 的誤差變異數 = (1 - 邊際信度) × 這一波能力值的變異數
-    "# 2 SI \u7684\u8aa4\u5dee\u8b8a\u7570\u6578 = (1 - \u908a\u969b\u4fe1\u5ea6) \u00d7 \u9019\u4e00\u6ce2\u80fd\u529b\u503c\u7684\u8b8a\u7570\u6578",
-    "si_error_var <- function(abilities, rel) {",
-    "  (1 - rel) * sapply(abilities, var, na.rm = TRUE)",
-    "}",
-    "ev <- si_error_var(scores[names(rel)], rel)",
-    # 原文：round(ev, 4)   # 約等於「測驗資訊」表的 error_var 欄
-    "round(ev, 4)   # \u7d04\u7b49\u65bc\u300c\u6e2c\u9a57\u8cc7\u8a0a\u300d\u8868\u7684 error_var \u6b04",
-    "",
-    # 原文：# 3 SI 模式：能力值是潛在變項 f 的唯一指標，負荷固定為 1，
-    "# 3 SI \u6a21\u5f0f\uff1a\u80fd\u529b\u503c\u662f\u6f5b\u5728\u8b8a\u9805 f \u7684\u552f\u4e00\u6307\u6a19\uff0c\u8ca0\u8377\u56fa\u5b9a\u70ba 1\uff0c",
-    # 原文：#   誤差變異數固定為 ev
-    "#   \u8aa4\u5dee\u8b8a\u7570\u6578\u56fa\u5b9a\u70ba ev",
-    "f <- paste0(\"f\", seq_along(rel))",
-    "model_si <- paste(c(",
-    "  paste0(f, \" =~ 1*\", names(rel)),",
-    if (many) c(
-      "  paste0(names(rel), \" ~~ \", ev, \"*\", names(rel)),",
-      # 原文：  # 前一波預測後一波
-      "  # \u524d\u4e00\u6ce2\u9810\u6e2c\u5f8c\u4e00\u6ce2",
-      "  paste0(f[-1], \" ~ \", f[-length(f)])"
-    ) else "  paste0(names(rel), \" ~~ \", ev, \"*\", names(rel))",
-    "), collapse = \"\\n\")",
-    "cat(model_si)",
+    # 原文：# 單指標信度校正（SI）：每一波的能力值是潛在變項 f 的唯一指標，
+    "# \u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08SI\uff09\uff1a\u6bcf\u4e00\u6ce2\u7684\u80fd\u529b\u503c\u662f\u6f5b\u5728\u8b8a\u9805 f \u7684\u552f\u4e00\u6307\u6a19\uff0c",
+    # 原文：# 負荷固定為 1，誤差變異數固定為上面的數字
+    "# \u8ca0\u8377\u56fa\u5b9a\u70ba 1\uff0c\u8aa4\u5dee\u8b8a\u7570\u6578\u56fa\u5b9a\u70ba\u4e0a\u9762\u7684\u6578\u5b57",
+    "model_si <- \"",
+    sprintf("  %s =~ 1*%s", f, cols),
+    sprintf("  %s ~~ %.4f*%s", cols, rl$error_var, cols),
+    if (many) sprintf("  %s ~ %s", f[-1], f[-length(f)]),
+    "\"",
     "fit_si <- sem(model_si, data = scores, missing = \"fiml\")",
     "summary(fit_si, standardized = TRUE)",
     "",
     # 原文：# 用能力值預測其他變項 y 時：先用 id 把 y 併進 scores，
     "# \u7528\u80fd\u529b\u503c\u9810\u6e2c\u5176\u4ed6\u8b8a\u9805 y \u6642\uff1a\u5148\u7528 id \u628a y \u4f75\u9032 scores\uff0c",
-    # 原文：# 再把「前一波預測後一波」那一行換成 paste0(\"y ~ \", f[1])
-    if (many) "# \u518d\u628a\u300c\u524d\u4e00\u6ce2\u9810\u6e2c\u5f8c\u4e00\u6ce2\u300d\u90a3\u4e00\u884c\u63db\u6210 paste0(\"y ~ \", f[1])" else
-      # 原文：# 再在 model_si 後面加上 \"\\ny ~ f1\"
-      "# \u518d\u5728 model_si \u5f8c\u9762\u52a0\u4e0a \"\\ny ~ f1\"",
+    # 原文：# 再把 f2 ~ f1 那幾行換成 y ~ f1 | # 再在模式裡加一行 y ~ f1
+    if (many) "# \u518d\u628a f2 ~ f1 \u90a3\u5e7e\u884c\u63db\u6210 y ~ f1" else "# \u518d\u5728\u6a21\u5f0f\u88e1\u52a0\u4e00\u884c y ~ f1",
     if (many) c(
       "",
       # 原文：# 沒有校正的版本：比較兩個 summary 裡 Regressions 的 Std.all
       "# \u6c92\u6709\u6821\u6b63\u7684\u7248\u672c\uff1a\u6bd4\u8f03\u5169\u500b summary \u88e1 Regressions \u7684 Std.all",
       # 原文：# （f2 ~ f1 對 ability_t2 ~ ability_t1…），校正後通常比較大
       "# \uff08f2 ~ f1 \u5c0d ability_t2 ~ ability_t1\u2026\uff09\uff0c\u6821\u6b63\u5f8c\u901a\u5e38\u6bd4\u8f03\u5927",
-      "model_raw <- paste0(names(rel)[-1], \" ~ \", names(rel)[-length(rel)],",
-      "                    collapse = \"\\n\")",
+      "model_raw <- \"",
+      sprintf("  %s ~ %s", cols[-1], cols[-length(cols)]),
+      "\"",
       "fit_raw <- sem(model_raw, data = scores, missing = \"fiml\")",
       "summary(fit_raw, standardized = TRUE)"
     )

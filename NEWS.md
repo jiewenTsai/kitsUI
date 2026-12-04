@@ -1,9 +1,21 @@
 # kitsUI 0.9.5
 
-* The SI code (`si.R`, tab 測驗資訊) shows where the error variances come from: it lists the
-  marginal reliabilities of the table, defines `si_error_var()` = (1 − marginal reliability) ×
-  the variance of that wave's abilities in `scores.csv`, prints them, and builds the lavaan model
-  from them, instead of fixed numbers.
+* 測驗資訊 has a second source: a score file with one row per person and, for each domain and
+  wave, a WLE and its SE (columns `<domain>_<wave>_wle`, `<domain>_<wave>_se`; CSV or SAV). For
+  each domain and wave it gives n, Var(WLE), the mean squared SE, the separation reliability, the
+  reliability used and the SI error variance (1 − reliability) × Var(WLE). The marginal
+  reliability cannot be computed from WLEs and SEs alone (the true-score variance needs the item
+  responses; with many perfect scores Var(WLE) − mean SE² is far too small), so the user types
+  each reliability (for example from kitsUI or KIT); empty cells use the separation reliability,
+  with a warning. The user also sets the time of each wave (default 0, 1, 2, …). It writes a
+  latent growth model with SI at every wave for each domain with at least three waves, for lavaan
+  (`lgm_si.R`) and Mplus (`lgm_<domain>.inp`, with `scores_mplus.dat` using short names D1T1…, -999
+  for missing, and `id_map.csv`), and a method paragraph. The lavaan code was run on simulated
+  data (growth recovered; with marginal reliabilities the wave residual variances were near the
+  true 0.09); the Mplus files were not run here (no Mplus).
+* The SI code of the simple mode (`si.R`) writes the model line by line with the numbers, and
+  shows above it how each error variance comes from the table: (1 − marginal) × var_wle, with one
+  line to check it on `scores.csv`.
 * The SI code works for data without a wave column (`scores.csv` then has `ability`, not
   `ability_t1`).
 

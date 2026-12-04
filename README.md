@@ -64,7 +64,10 @@ above 15%), Cronbach's α, McDonald's ω, the person separation reliability, and
 reliability (Green et al., 1984) with the estimated ability variance in its place
 (`kits::kits_marginal_rel()`; the one to report). It also gives the lavaan code for the
 single-indicator reliability correction (SI), with each error variance fixed at
-(1 − marginal reliability) × Var(WLE), and a method paragraph.
+(1 − marginal reliability) × Var(WLE), and a method paragraph. With only a score file (one row per
+person, `<domain>_<wave>_wle` and `<domain>_<wave>_se`), the same tab computes the SI error
+variances from reliabilities you type in (the separation reliability when left empty) and writes a
+latent growth model with SI at every wave for each domain, in lavaan and Mplus.
 
 To compute the abilities, set 「計算能力值時用哪些題」 (Items used for the abilities) in part 2 to
 「全部的題都算」 (All items, the default) or 「排除某些題」 (Exclude some items), for example a common

@@ -296,11 +296,10 @@ test_that("成長模式的程式能跑（lavaan）", {
     capture.output(eval(parse(text = kitsui_simple_si_code(res$reliability)), envir = env))
   )))
   expect_true(lavaan::lavInspect(env$fit_si, "converged"))
-  # 程式自己算的誤差變異數 = 測驗資訊表的 error_var（邊際信度只寫到 4 位小數）
-  expect_equal(unname(env$ev), res$reliability$error_var, tolerance = 1e-3)
+  # 模式裡固定的誤差變異數 = 測驗資訊表的 error_var（4 位小數）
   pe <- lavaan::parameterEstimates(env$fit_si)
   ev <- pe$est[pe$op == "~~" & pe$lhs == "ability_t1" & pe$rhs == "ability_t1"]
-  expect_equal(ev, unname(env$ev[1]))
+  expect_equal(ev, round(res$reliability$error_var[1], 4))
   # 沒有波次欄：scores.csv 的欄是 ability
   one <- kitsui_simple_run(kitsui_simple_prepare(dplyr::filter(kitsui_simple_demo(), wave == "G1"), "id", "", paste0("emo", 1:5)))
   readr::write_csv(kitsui_simple_wide(one$scores, FALSE), file.path(dir, "scores.csv"))
@@ -309,7 +308,6 @@ test_that("成長模式的程式能跑（lavaan）", {
     capture.output(eval(parse(text = kitsui_simple_si_code(one$reliability, FALSE)), envir = env1))
   )))
   expect_true(lavaan::lavInspect(env1$fit_si, "converged"))
-  expect_equal(unname(env1$ev), one$reliability$error_var, tolerance = 1e-3)
 })
 
 test_that("Wright map 的圖例照圖上的高低：Person-waves 最上面，Step 2 在 Step 1 上面", {
@@ -352,8 +350,10 @@ test_that("測驗資訊：題數、人數、地板、天花板、α、ω、分�
   expect_true(any(grepl("^Green", m$refs)))
   # SI 的語法：誤差變異數是 error_var
   si <- kitsui_simple_si_code(rl)
-  expect_match(si, sprintf("ability_t4 = %.4f", rl$marginal[4]), fixed = TRUE)
-  expect_match(si, "si_error_var <- function(abilities, rel)", fixed = TRUE)
+  expect_match(si, sprintf("ability_t4 ~~ %.4f*ability_t4", rl$error_var[4]), fixed = TRUE)
+  expect_match(si, sprintf("ability_t4：(1 - %.4f) × %.4f = %.4f", rl$marginal[4], rl$var_wle[4], rl$error_var[4]),
+               fixed = TRUE)
+  expect_match(si, "f4 ~ f3", fixed = TRUE)
   expect_true(all(nchar(strsplit(si, "\n")[[1]], type = "width") <= 70))
   expect_false(any(grepl("Tsai", m$refs)))
 })
