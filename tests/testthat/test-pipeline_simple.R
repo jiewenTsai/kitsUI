@@ -497,3 +497,40 @@ test_that("分數對照表：所有作答組合一次算，和每個組合各算
                      old[c("pattern_id", "items", "n_items", "raw", "raw_original")])
   }
 })
+
+test_that("真實資料的檢查：多數波次超過 15%、像遺漏碼的 95、某一波量尺不同、SPSS 標成遺漏的代碼、欄很多、兩波", {
+  rl <- data.frame(wave = paste0("W", 1:5), time = 1:5, n_items = 5, floor = c(.17, .21, .24, .29, .23),
+                   ceiling = 0, bechger = .85, var_wle = 1, error_var = .4)
+  # 多數波次超過 15%：是量表的特性，沒有不建議的波次，si.R 每一波都做 SI
+  expect_true(kitsui_extreme_scale_wide(rl))
+  expect_length(kitsui_simple_growth_avoid(rl), 0)
+  expect_no_match(kitsui_simple_si_code(rl, TRUE, kitsui_simple_growth_avoid(rl)), "ability_t1 ~~ ability_t1", fixed = TRUE)
+  # 少數波次超過時照舊列為不建議
+  rl1 <- transform(rl, floor = c(0, 0, 0, 0, .2))
+  expect_false(kitsui_extreme_scale_wide(rl1))
+  expect_named(kitsui_simple_growth_avoid(rl1), "ability_t5")
+  # 一半以上的波次不建議時不改成自由估計（整個檔就沒有校正了）
+  expect_length(kitsui_si_free(5, 1:3), 0)
+  expect_equal(kitsui_si_free(5, 5), 5)
+  # 1–7 分的題出現 95：可能是遺漏碼
+  expect_equal(kitsui_simple_suspect(c(1:7, 95))$code, 95)
+  expect_null(kitsui_simple_suspect(c(0:4, 6)))
+  # 某一波的最高分比其他波次高 2 分以上
+  X <- matrix(c(0:4, 0:4, 0:6), ncol = 1, dimnames = list(NULL, "q1"))
+  w <- rep(c("W1", "W2", "W3"), c(5, 5, 7))
+  expect_match(kitsui_simple_range_warnings(X, w, 1), "W3 的最高分是 7，其他波次最高 5", fixed = TRUE)
+  expect_length(kitsui_simple_range_warnings(X[1:10, , drop = FALSE], w[1:10], 1), 0)
+  # SPSS 標成遺漏的代碼：只算 90 以上或負的
+  df <- data.frame(id = 1:3, q1 = haven::labelled(c(1, 2, 99), c("有" = 1, "不知道" = 2, "遺漏值" = 99)))
+  expect_equal(kitsui_sav_missing_codes(df), 99)
+  # 欄很多時不先勾
+  wide <- as.data.frame(matrix(sample(1:4, 3 * 70, TRUE), 3, 70))
+  expect_true(kitsui_simple_guess(cbind(id = 1:3, wide))$many)
+  expect_length(kitsui_simple_guess(cbind(id = 1:3, wide))$items, 0)
+  # 月、日這類分數種類很多的欄不先勾
+  expect_false("day" %in% kitsui_simple_guess(data.frame(id = 1:31, day = 1:31, q1 = rep(0:2, length.out = 31)))$items)
+  # 兩波：配對 t 檢定，不是成長模式；SI 方法段落不寫 ALT
+  expect_match(kitsui_simple_growth_code(times = 1:2), "t.test(scores$ability_t2, scores$ability_t1, paired = TRUE)", fixed = TRUE)
+  expect_match(kitsui_simple_growth_method(times = 1:2)$zh, "配對 t 檢定", fixed = TRUE)
+  expect_no_match(kitsui_simple_si_method(rl[1:2, ])$zh, "Bollen", fixed = TRUE)
+})

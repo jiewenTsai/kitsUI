@@ -30,6 +30,33 @@
   autoregression is usually larger than the raw one: removing the trait makes it smaller. The
   Mplus files name each column's wave from the data (T2 was always called wave 2).
 
+* Eighth student pass, on real panel data (TDCYP, five waves, BSRS-5, 6,851 persons):
+  * When more than half the waves have over 15% at the minimum or maximum score, this is taken
+    as a property of the scale (a symptom scale, say), not of one wave: no wave is marked as not
+    recommended, growth.R and si.R keep every wave, and si.R applies SI to every wave. 測驗資訊
+    says so and asks to report the proportions. Before, all five waves were marked not
+    recommended and si.R freed every error variance, so it applied no correction at all.
+  * si.R no longer frees the error variance of waves not recommended when they are half the waves
+    or more. Its comment no longer says a fixed residual is usually negative.
+  * A value far above the other scores (95 on a 1–7 item) is now flagged as a likely missing
+    code, as 9 or 99 already were.
+  * A wave whose highest score is 2 or more above the other waves' (a 1–5 item that reaches 7 in
+    W5) gets a warning: the item or the scale may have changed in that wave.
+  * An item with a negative item–rest correlation gets a note: most likely a reversed item not
+    reverse-scored.
+  * When many items are flagged in the same wave, the page says that wave may differ as a whole
+    (mode, age, form). Each item that cannot be split now says why (no single changed wave, or
+    fewer than 2 common items left); the old sentence said every pair differed, which was often
+    untrue.
+  * Uploading a whole SPSS questionnaire no longer preselects hundreds of columns: only integer
+    columns with 2–11 scores are preselected, and none when more than 60 qualify. The item list
+    shows the SPSS variable labels, and the page lists codes 90 and above that the SPSS value
+    labels mark as missing but that were read as numbers.
+  * growth_mplus.R and si_mplus.R set COVERAGE = 0, so Mplus gives fit indices when few persons
+    have both of some pair of waves (before, the fit was missing without an error).
+  * With two waves, growth.R is a paired t test (the growth model is not identified), and the
+    SI method paragraph and the glossary no longer cite the ALT model.
+
 * Fourth student pass:
   * The SI growth syntax said to delete three lines to drop a wave; lavaan then fails. Each
     syntax file (growth.R, growth_mplus.R, si.R, si_mplus.R; on the page and in the

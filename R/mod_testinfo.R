@@ -112,7 +112,15 @@ testinfo_body_ui <- function(ns, res) {
 testinfo_warning_ui <- function(rl) {
   issues <- kitsui_testinfo_issues(rl)
   shiny::tagList(
-    if (length(issues$extreme) > 0) kitDesign::kit_callout(
+    if (length(issues$extreme) > 0 && kitsui_extreme_scale_wide(rl)) kitDesign::kit_callout(
+      # 原文：【留意】多數波次的地板或天花板超過 15%： | 、 | 。
+      shiny::tags$strong("\u3010\u7559\u610f\u3011\u591a\u6578\u6ce2\u6b21\u7684\u5730\u677f\u6216\u5929\u82b1\u677f\u8d85\u904e 15%\uff1a"), paste(issues$extreme, collapse = "\u3001"), "\u3002",
+      # 原文：這是量表本身的特性（例如症狀量表多數人沒有症狀），不是哪一波出了問題，所以每一波照樣放進縱貫模式（growth.R、si.R）。
+      "\u9019\u662f\u91cf\u8868\u672c\u8eab\u7684\u7279\u6027\uff08\u4f8b\u5982\u75c7\u72c0\u91cf\u8868\u591a\u6578\u4eba\u6c92\u6709\u75c7\u72c0\uff09\uff0c\u4e0d\u662f\u54ea\u4e00\u6ce2\u51fa\u4e86\u554f\u984c\uff0c\u6240\u4ee5\u6bcf\u4e00\u6ce2\u7167\u6a23\u653e\u9032\u7e31\u8cab\u6a21\u5f0f\uff08growth.R\u3001si.R\uff09\u3002",
+      # 原文：能力值在那一端被壓扁，斜率變異和相關會偏低，信度也修不了；論文裡報各波的比例（方法描述已經寫好）。
+      "\u80fd\u529b\u503c\u5728\u90a3\u4e00\u7aef\u88ab\u58d3\u6241\uff0c\u659c\u7387\u8b8a\u7570\u548c\u76f8\u95dc\u6703\u504f\u4f4e\uff0c\u4fe1\u5ea6\u4e5f\u4fee\u4e0d\u4e86\uff1b\u8ad6\u6587\u88e1\u5831\u5404\u6ce2\u7684\u6bd4\u4f8b\uff08\u65b9\u6cd5\u63cf\u8ff0\u5df2\u7d93\u5beb\u597d\uff09\u3002",
+      warn = TRUE
+    ) else if (length(issues$extreme) > 0) kitDesign::kit_callout(
       # 原文：地板或天花板超過 15%： | 、 | 。
       # 原文：【要處理】地板或天花板超過 15%：
       shiny::tags$strong("\u3010\u8981\u8655\u7406\u3011\u5730\u677f\u6216\u5929\u82b1\u677f\u8d85\u904e 15%\uff1a"), paste(issues$extreme, collapse = "\u3001"), "\u3002",

@@ -76,8 +76,30 @@ kitsui_simple_guess <- function(df) {
   not_item <- grepl("\u7e3d\u5206|\u5408\u8a08|\u5e73\u5747|total|sum|mean|\u6027\u5225|sex|gender|\u5e74\u9f61|age|\u6708\u9f61", cols,
                     ignore.case = TRUE)
   rest <- setdiff(cols[!not_item], c(id, wave))
-  items <- rest[purrr::map_lgl(df[rest], kitsui_simple_is_score)]
-  list(id = id, wave = wave, items = items)
+  # 題目：整數、不是負數，而且（扣掉 SPSS 標成遺漏的代碼）只有 2–11 種分數；月、日、時間、編碼過的開放題不算
+  miss <- kitsui_sav_missing_codes(df)
+  items <- rest[purrr::map_lgl(df[rest], \(x) kitsui_simple_is_score(x) && {
+    v <- unique(suppressWarnings(as.numeric(unclass(x))))
+    length(setdiff(v[!is.na(v)], miss)) %in% 2:11
+  })]
+  # 欄太多（例如整份問卷的 SPSS 檔）時不先勾，請使用者自己勾量表的題
+  many <- length(items) > 60
+  list(id = id, wave = wave, items = if (many) character() else items, many = many)
+}
+
+#' SPSS 檔的值標籤裡標成遺漏（遺漏值、拒答、不知道、不適用、跳答…）的數字（90 以上或負的）
+#' @noRd
+kitsui_sav_missing_codes <- function(df) {
+  # 原文：遺漏|拒答|拒絕|不知道|不清楚|不適用|跳答|未填|無效|missing|refus|don.?t know|not applicable
+  pat <- "\u907a\u6f0f|\u62d2\u7b54|\u62d2\u7d55|\u4e0d\u77e5\u9053|\u4e0d\u6e05\u695a|\u4e0d\u9069\u7528|\u8df3\u7b54|\u672a\u586b|\u7121\u6548|missing|refus|don.?t know|not applicable"
+  codes <- unlist(purrr::map(df, \(x) {
+    lab <- attr(x, "labels", exact = TRUE)
+    if (is.null(lab) || !is.numeric(lab)) return(NULL)
+    unname(lab[grepl(pat, names(lab), ignore.case = TRUE)])
+  }), use.names = FALSE)
+  # 只算 90 以上或負的代碼：「不知道」這類標籤在有的題是正常的選項（例如 1 = 不知道）
+  codes <- codes[codes >= 90 | codes < 0]
+  sort(unique(codes))
 }
 
 # 一欄可以當題目：數字、整數、不是負數（全部空白的欄也不算）
@@ -96,14 +118,16 @@ kitsui_simple_codes <- function(text) {
   if (anyNA(num)) NULL else num
 }
 
-# 看起來像遺漏碼的分數：最大的值是 7、8、9、77、88、99… 而且比其他分數大 3 以上
+# 看起來像遺漏碼的分數：最大的值是 7、8、9、77、88、99… 而且比其他分數大 3 以上，
+# 或比其他分數大很多（大 10 以上、是其他最大分數的 3 倍以上，例如 1–7 分的題出現 95）
 KITSUI_SIMPLE_SUSPECT <- c(7, 8, 9, 77, 88, 97, 98, 99, 777, 888, 999)
 kitsui_simple_suspect <- function(v) {
   u <- sort(unique(v[!is.na(v)]))
   if (length(u) < 2) return(NULL)
   top <- u[length(u)]
   rest <- u[-length(u)]
-  if (!top %in% KITSUI_SIMPLE_SUSPECT || top - max(rest) < 3) return(NULL)
+  far <- top - max(rest) >= 10 && top >= 3 * max(rest)
+  if (!(top %in% KITSUI_SIMPLE_SUSPECT || far) || top - max(rest) < 3) return(NULL)
   list(code = top, n = sum(v == top, na.rm = TRUE), min = min(rest), max = max(rest))
 }
 
@@ -228,6 +252,8 @@ kitsui_simple_prepare <- function(df, id, wave = "", items, missing = "", wave_o
     ))
     X <- X[, !colnames(X) %in% dropped$item_id, drop = FALSE]
   }
+  # 某一波的最高分比其他波次高很多（例如 1–5 分的題在 W5 出現 7 分）：可能那一波換了題目或量尺
+  if (has_wave) warnings <- c(warnings, kitsui_simple_range_warnings(X, waves, shift))
   empty <- rowSums(!is.na(X)) == 0
   if (any(empty)) {
     # 原文：%s 列一題都沒有作答，不放進計算。
@@ -307,6 +333,22 @@ kitsui_simple_value_problems <- function(df, codes) {
   }) |>
     purrr::compact() |>
     unlist(use.names = FALSE)
+}
+
+# 每一題各波次的最高分：某一波比其他波次的最高分高 2 分以上時提醒（說明用原始分數）
+kitsui_simple_range_warnings <- function(X, waves, shift) {
+  out <- purrr::map(colnames(X), \(item) {
+    top <- tapply(X[, item], waves, \(v) if (all(is.na(v))) NA_real_ else max(v, na.rm = TRUE))
+    top <- top[!is.na(top)]
+    if (length(top) < 2) return(NULL)
+    hi <- names(top)[which.max(top)]
+    other <- max(top[names(top) != hi])
+    if (top[[hi]] - other < 2) return(NULL)
+    # 原文：「%s」在 %s 的最高分是 %s，其他波次最高 %s：可能這一波換了題目或量尺。確認是同一題再算；不是同一題時，把這一波的欄改成另一個題名。
+    sprintf("\u300c%s\u300d\u5728 %s \u7684\u6700\u9ad8\u5206\u662f %s\uff0c\u5176\u4ed6\u6ce2\u6b21\u6700\u9ad8 %s\uff1a\u53ef\u80fd\u9019\u4e00\u6ce2\u63db\u4e86\u984c\u76ee\u6216\u91cf\u5c3a\u3002\u78ba\u8a8d\u662f\u540c\u4e00\u984c\u518d\u7b97\uff1b\u4e0d\u662f\u540c\u4e00\u984c\u6642\uff0c\u628a\u9019\u4e00\u6ce2\u7684\u6b04\u6539\u6210\u53e6\u4e00\u500b\u984c\u540d\u3002",
+            item, hi, top[[hi]] + shift, other + shift)
+  })
+  unlist(purrr::compact(out), use.names = FALSE)
 }
 
 # 分數類別有問題的題（只有一種分數、分數不連續、沒有人得最低分），原因用原始分數說
@@ -1399,8 +1441,9 @@ kitsui_simple_glossary <- function() {
     NA,
     # 原文：自我迴歸潛在軌跡模式（autoregressive latent trajectory, ALT; Bollen & Curran, 2004）
     "\u81ea\u6211\u8ff4\u6b78\u6f5b\u5728\u8ecc\u8de1\u6a21\u5f0f\uff08autoregressive latent trajectory, ALT; Bollen & Curran, 2004\uff09",
-    # 原文：si.R 用只留截距的版本：trait 是孩子穩定的個別差異，扣掉 trait 之後，前一波預測後一波（f2 ~ r*f1…）。
-    paste0("si.R \u7528\u53ea\u7559\u622a\u8ddd\u7684\u7248\u672c\uff1atrait \u662f\u5b69\u5b50\u7a69\u5b9a\u7684\u500b\u5225\u5dee\u7570\uff0c\u6263\u6389 trait \u4e4b\u5f8c\uff0c\u524d\u4e00\u6ce2\u9810\u6e2c\u5f8c\u4e00\u6ce2\uff08f2 ~ r*f1\u2026\uff09\u3002",
+    # 原文：三波以上時，si.R 用只留截距的版本：trait 是孩子穩定的個別差異，扣掉 trait 之後，前一波預測後一波（f2 ~ r*f1…）。
+    # 原文：三波以上時，si.R \u7528\u53ea\u7559\u622a\u8ddd\u7684\u7248\u672c\uff1atrait \u662f\u5b69\u5b50\u7a69\u5b9a\u7684\u500b\u5225\u5dee\u7570\uff0c\u6263\u6389 trait \u4e4b\u5f8c\uff0c\u524d\u4e00\u6ce2\u9810\u6e2c\u5f8c\u4e00\u6ce2\uff08f2 ~ r*f1\u2026\uff09\u3002
+    paste0("\u4e09\u6ce2\u4ee5\u4e0a\u6642\uff0csi.R \u7528\u53ea\u7559\u622a\u8ddd\u7684\u7248\u672c\uff1atrait \u662f\u5b69\u5b50\u7a69\u5b9a\u7684\u500b\u5225\u5dee\u7570\uff0c\u6263\u6389 trait \u4e4b\u5f8c\uff0c\u524d\u4e00\u6ce2\u9810\u6e2c\u5f8c\u4e00\u6ce2\uff08f2 ~ r*f1\u2026\uff09\u3002",
            # 原文：不用 SI 校正時，這個係數會被測量誤差低估。
            "\u4e0d\u7528 SI \u6821\u6b63\u6642\uff0c\u9019\u500b\u4fc2\u6578\u6703\u88ab\u6e2c\u91cf\u8aa4\u5dee\u4f4e\u4f30\u3002"),
     NA,
@@ -1871,6 +1914,13 @@ kitsui_simple_code <- function(res, file = NULL, id, wave = "", encoding = NULL)
 #' 成長模式的方法段落範本（中文、英文與文獻）：接在方法描述後面，由使用者自己貼
 #' @noRd
 kitsui_simple_growth_method <- function(n_waves = 4, times = seq_len(n_waves)) {
+  # 兩波：成長模式無法辨識，用配對 t 檢定（和 growth.R 一樣）
+  if (length(times) == 2) return(list(
+    # 原文：兩波的能力值以配對 t 檢定比較（只有兩波，潛在成長模式無法辨識），只用兩波都有能力值的人。
+    zh = "\u5169\u6ce2\u7684\u80fd\u529b\u503c\u4ee5\u914d\u5c0d t \u6aa2\u5b9a\u6bd4\u8f03\uff08\u53ea\u6709\u5169\u6ce2\uff0c\u6f5b\u5728\u6210\u9577\u6a21\u5f0f\u7121\u6cd5\u8fa8\u8b58\uff09\uff0c\u53ea\u7528\u5169\u6ce2\u90fd\u6709\u80fd\u529b\u503c\u7684\u4eba\u3002",
+    en = "The abilities in the two waves were compared with a paired t test (a latent growth model is not identified with two waves), using the persons with an ability in both waves.",
+    refs = character()
+  ))
   coded <- times - 1
   # 原文：、
   times <- paste(coded, collapse = "\u3001")
@@ -1913,22 +1963,28 @@ kitsui_simple_si_method <- function(rl = NULL) {
                      ", the correction was not applied, and the measurement error variance was estimated by the model",
                      if (last) " (for the last wave, the residual and the measurement error cannot be separated, so they were estimated together)", "."))
   }
+  # 三波以上時 si.R 是 ALT，例子和文獻寫 ALT；兩波時是前一波預測後一波
+  alt <- is.null(rl) || sum(!is.na(rl$error_var)) >= 3
   list(
     # 原文：為避免能力值的測量誤差使路徑係數產生偏誤（Cole & Preacher, 2014），以能力值當預測變項時
     zh = paste0("\u70ba\u907f\u514d\u80fd\u529b\u503c\u7684\u6e2c\u91cf\u8aa4\u5dee\u4f7f\u8def\u5f91\u4fc2\u6578\u7522\u751f\u504f\u8aa4\uff08Cole & Preacher, 2014\uff09\uff0c\u4ee5\u80fd\u529b\u503c\u7576\u9810\u6e2c\u8b8a\u9805\u6642",
                 # 原文：（例如只留截距的自我迴歸潛在軌跡模式中以前一波預測後一波；Bollen & Curran, 2004），
-                "\uff08\u4f8b\u5982\u53ea\u7559\u622a\u8ddd\u7684\u81ea\u6211\u8ff4\u6b78\u6f5b\u5728\u8ecc\u8de1\u6a21\u5f0f\u4e2d\u4ee5\u524d\u4e00\u6ce2\u9810\u6e2c\u5f8c\u4e00\u6ce2\uff1bBollen & Curran, 2004\uff09\uff0c",
+                if (alt) "\uff08\u4f8b\u5982\u53ea\u7559\u622a\u8ddd\u7684\u81ea\u6211\u8ff4\u6b78\u6f5b\u5728\u8ecc\u8de1\u6a21\u5f0f\u4e2d\u4ee5\u524d\u4e00\u6ce2\u9810\u6e2c\u5f8c\u4e00\u6ce2\uff1bBollen & Curran, 2004\uff09\uff0c" else
+                  # 原文：（例如以前一波預測後一波），
+                  "\uff08\u4f8b\u5982\u4ee5\u524d\u4e00\u6ce2\u9810\u6e2c\u5f8c\u4e00\u6ce2\uff09\uff0c",
                 # 原文：採用單指標信度校正（Savalei, 2019），
                 "\u63a1\u7528\u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08Savalei, 2019\uff09\uff0c",
                 # 原文：信度為估計能力值的信度（Bechger et al., 2003），由題目參數與該波的能力分布算出。
                 "\u4fe1\u5ea6\u70ba\u4f30\u8a08\u80fd\u529b\u503c\u7684\u4fe1\u5ea6\uff08Bechger et al., 2003\uff09\uff0c\u7531\u984c\u76ee\u53c3\u6578\u8207\u8a72\u6ce2\u7684\u80fd\u529b\u5206\u5e03\u7b97\u51fa\u3002", note$zh),
     en = paste0("To keep the measurement error of the abilities from biasing the path coefficients (Cole & Preacher, ",
                 "2014), the single-indicator reliability correction (Savalei, 2019) was used when an ability was a ",
-                "predictor (for example, one wave predicting the next in an autoregressive latent trajectory model ",
-                "with a random intercept only; Bollen & Curran, 2004). The reliability was that of the estimated ",
+                if (alt) paste0("predictor (for example, one wave predicting the next in an autoregressive latent trajectory model ",
+                                "with a random intercept only; Bollen & Curran, 2004). ") else
+                  "predictor (for example, one wave predicting the next). ",
+                "The reliability was that of the estimated ",
                 "abilities (Bechger et al., 2003), computed from the item parameters and the ability distribution of ",
                 "each wave.", note$en),
-    refs = sort(unname(KITSUI_SIMPLE_REFS[c("cole", "savalei", "bechger", "bollen_curran")]))
+    refs = sort(unname(KITSUI_SIMPLE_REFS[c("cole", "savalei", "bechger", if (alt) "bollen_curran")]))
   )
 }
 
@@ -1960,7 +2016,12 @@ kitsui_simple_si_code <- function(rl, has_wave = TRUE, avoid = character()) {
   free <- if (alt) kitsui_si_free(n, k) else integer()
   # 不做 SI 的波次：寫成註解說明；波數太少、不能另外估計時，照舊寫排除的做法
   # ALT 走到這裡只會是三波：改成自由估計會無法辨識，排除後不到三波，不能刪行了事
-  how <- if (length(k) > 0 && length(free) == 0 && alt) c(
+  how <- if (length(k) > 0 && length(free) == 0 && alt && length(k) >= n / 2) c(
+    # 原文：# 一半以上的波次都不建議：照樣做 SI（這些波次都改成自由估計，
+    "# \u4e00\u534a\u4ee5\u4e0a\u7684\u6ce2\u6b21\u90fd\u4e0d\u5efa\u8b70\uff1a\u7167\u6a23\u505a SI\uff08\u9019\u4e9b\u6ce2\u6b21\u90fd\u6539\u6210\u81ea\u7531\u4f30\u8a08\uff0c",
+    # 原文：# 就等於沒有校正了）。論文裡說明這些波次的問題。
+    "# \u5c31\u7b49\u65bc\u6c92\u6709\u6821\u6b63\u4e86\uff09\u3002\u8ad6\u6587\u88e1\u8aaa\u660e\u9019\u4e9b\u6ce2\u6b21\u7684\u554f\u984c\u3002"
+  ) else if (length(k) > 0 && length(free) == 0 && alt) c(
     # 原文：# 只有三波，這一波不能改成自由估計（模式會無法辨識）；
     "# \u53ea\u6709\u4e09\u6ce2\uff0c\u9019\u4e00\u6ce2\u4e0d\u80fd\u6539\u6210\u81ea\u7531\u4f30\u8a08\uff08\u6a21\u5f0f\u6703\u7121\u6cd5\u8fa8\u8b58\uff09\uff1b",
     # 原文：# 排除它就只剩兩波，要改用兩波的模式（f2 ~ f1，沒有 trait）。
@@ -2012,8 +2073,8 @@ kitsui_simple_si_code <- function(rl, has_wave = TRUE, avoid = character()) {
       sprintf("# \u4e0d\u5efa\u8b70\u653e\u9032\u7e31\u8cab\u6a21\u5f0f\uff08\u539f\u56e0\u898b\u300c\u6e2c\u9a57\u8cc7\u8a0a\u300d\u5206\u9801\uff09\uff1a%s", paste(cols[free], collapse = "\u3001")),
       # 原文：# 這裡不做 SI：誤差變異數由模式估計（%s ~~ %s），
       sprintf("# \u9019\u88e1\u4e0d\u505a SI\uff1a\u8aa4\u5dee\u8b8a\u7570\u6578\u7531\u6a21\u5f0f\u4f30\u8a08\uff08%s ~~ %s\uff09\uff0c", cols[free[1]], cols[free[1]]),
-      # 原文：# 因為依信度固定時，這一波的殘差變異數常是負的。
-      "# \u56e0\u70ba\u4f9d\u4fe1\u5ea6\u56fa\u5b9a\u6642\uff0c\u9019\u4e00\u6ce2\u7684\u6b98\u5dee\u8b8a\u7570\u6578\u5e38\u662f\u8ca0\u7684\u3002",
+            # 原文：# 因為這一波的分數被壓扁，依信度固定時殘差變異數可能是負的。
+            "# \u56e0\u70ba\u9019\u4e00\u6ce2\u7684\u5206\u6578\u88ab\u58d3\u6241\uff0c\u4f9d\u4fe1\u5ea6\u56fa\u5b9a\u6642\u6b98\u5dee\u8b8a\u7570\u6578\u53ef\u80fd\u662f\u8ca0\u7684\u3002",
       if (n %in% free) c(
         # 原文：# 最後一波的殘差和誤差分不開，所以 %s ~~ 0*%s；
         sprintf("# \u6700\u5f8c\u4e00\u6ce2\u7684\u6b98\u5dee\u548c\u8aa4\u5dee\u5206\u4e0d\u958b\uff0c\u6240\u4ee5 %s ~~ 0*%s\uff1b", f[n], f[n]),
@@ -2125,13 +2186,15 @@ kitsui_simple_si_code <- function(rl, has_wave = TRUE, avoid = character()) {
 #' si.R 裡不做 SI 的波次：不建議放進縱貫模式的波次，誤差變異數改成自由估計
 #'
 #' 最後一波的殘差和誤差分不開，所以那一波的殘差固定為 0（df 不變）；其他波次各少 1 個 df。
-#' 少到 df 小於 1 時不改（回傳空的），照舊寫排除的做法
+#' 少到 df 小於 1 時，或一半以上的波次不建議時，不改（回傳空的）
 #' @param n 波數（三波以上，ALT）
 #' @param k 不建議的波次（位置）
 #' @noRd
 kitsui_si_free <- function(n, k) {
   if (length(k) == 0) return(integer())
   k <- sort(unique(k))
+  # 一半以上的波次都不做 SI 時，整個檔就沒有校正了：照樣做 SI（不建議的波次寫在註解裡）
+  if (length(k) >= n / 2) return(integer())
   df <- n * (n + 3) / 2 - (6 + (n - 1)) - length(k) + (n %in% k)
   if (df < 1) integer() else k
 }
@@ -2152,13 +2215,23 @@ kitsui_wrap_terms <- function(head, terms, sep, indent, end = "", width = 70) {
   c(lines, paste0(cur, end))
 }
 
-#' 不建議放進縱貫模式的波次：0 分或滿分超過 15%，或題數少於 3 題（和「測驗資訊」的提醒相同）
+#' 0 分或滿分超過 15% 的波次多於一半（兩波以上）：是量表本身的特性（例如症狀量表多數人沒有症狀），
+#' 不是哪一波出問題，所以不列為不建議放進縱貫模式；畫面改成提醒報告各波的比例
+#' @noRd
+kitsui_extreme_scale_wide <- function(rl) {
+  if (is.null(rl) || nrow(rl) < 2) return(FALSE)
+  ext <- (rl$floor > KITSUI_SIMPLE_EXTREME_CUT) | (rl$ceiling > KITSUI_SIMPLE_EXTREME_CUT)
+  sum(ext %in% TRUE) > nrow(rl) / 2
+}
+
+#' 不建議放進縱貫模式的波次：0 分或滿分超過 15%（只有少數波次時），或題數少於 3 題（和「測驗資訊」的提醒相同）
 #' @param rl res$reliability（wave、time、n_items、floor、ceiling）
 #' @return 有名字的字串：名字是 scores.csv 的欄（ability_t4），值是原因（G4 滿分 25%）
 #' @noRd
 kitsui_simple_growth_avoid <- function(rl) {
   if (is.null(rl) || nrow(rl) == 0) return(character())
-  cut <- KITSUI_SIMPLE_EXTREME_CUT
+  # 多數波次都超過 15% 時，是量表本身的特性，不算哪一波不建議（見 kitsui_extreme_scale_wide()）
+  cut <- if (kitsui_extreme_scale_wide(rl)) Inf else KITSUI_SIMPLE_EXTREME_CUT
   name <- ifelse(nzchar(rl$wave), paste0(rl$wave, " "), "")
   why <- purrr::map_chr(seq_len(nrow(rl)), \(k) paste(c(
     # 原文：滿分 %s
@@ -2179,6 +2252,19 @@ kitsui_simple_growth_avoid <- function(rl) {
 #' @noRd
 kitsui_simple_growth_code <- function(n_waves = 4, times = seq_len(n_waves), avoid = character()) {
   t <- paste0("ability_t", times)
+  # 兩波：線性成長模式要估的參數比資料多（無法辨識），改用配對 t 檢定比較兩波的平均
+  if (length(t) == 2) return(paste(c(
+    # 原文：# scores.csv：一個人一列，每個波次一欄（ability_t1、ability_t2）
+    "# scores.csv\uff1a\u4e00\u500b\u4eba\u4e00\u5217\uff0c\u6bcf\u500b\u6ce2\u6b21\u4e00\u6b04\uff08ability_t1\u3001ability_t2\uff09",
+    "scores <- readr::read_csv(\"scores.csv\")",
+    "",
+    # 原文：# 只有兩波：潛在成長模式無法辨識（要估的參數比資料多），
+    "# \u53ea\u6709\u5169\u6ce2\uff1a\u6f5b\u5728\u6210\u9577\u6a21\u5f0f\u7121\u6cd5\u8fa8\u8b58\uff08\u8981\u4f30\u7684\u53c3\u6578\u6bd4\u8cc7\u6599\u591a\uff09\uff0c",
+    # 原文：# 改用配對 t 檢定比較兩波的平均（只用兩波都有能力值的人）。
+    "# \u6539\u7528\u914d\u5c0d t \u6aa2\u5b9a\u6bd4\u8f03\u5169\u6ce2\u7684\u5e73\u5747\uff08\u53ea\u7528\u5169\u6ce2\u90fd\u6709\u80fd\u529b\u503c\u7684\u4eba\uff09\u3002",
+    kitsui_avoid_comment(names(avoid), character()),
+    sprintf("t.test(scores$%s, scores$%s, paired = TRUE)", t[2], t[1])
+  ), collapse = "\n"))
   avoid <- avoid[names(avoid) %in% t]
   load <- \(w) kitsui_code_pack(paste0(w, "*", t), indent = "    ", sep = " +")
   paste(c(

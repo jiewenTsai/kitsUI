@@ -122,6 +122,15 @@ simple_choices_ui <- function(ns) {
   )
 }
 
+# 題目欄的選項：欄名，SPSS 檔有變項標籤時在後面括號加前 20 個字
+simple_col_labels <- function(df) {
+  purrr::imap_chr(df, \(x, nm) {
+    lab <- attr(x, "label", exact = TRUE)
+    # 原文：%s（%s）
+    if (is.character(lab) && length(lab) == 1 && nzchar(lab)) sprintf("%s\uff08%s\uff09", nm, substr(lab, 1, 20)) else nm
+  }) |> unname()
+}
+
 # 上傳格式的小例子
 simple_format_example <- function() {
   data.frame(id = c("c001", "c001", "c002"), wave = c("G1", "G4", "G1"),
@@ -155,11 +164,19 @@ mod_simple_server <- function(id) {
       r <- raw()
       if (!identical(input$source, "upload") || is.null(input$file)) return(NULL)
       if (!is.null(r$error)) return(kitDesign::kit_status_ui(kitDesign::kit_status("error", r$error)))
-      kitDesign::kit_status_ui(kitDesign::kit_status(
-        # 原文：讀進 %s 列、%s 欄。
-        "success", sprintf("\u8b80\u9032 %s \u5217\u3001%s \u6b04\u3002", kitDesign::kit_num(nrow(r$data)),
-                           kitDesign::kit_num(ncol(r$data)))
-      ))
+      miss <- kitsui_sav_missing_codes(r$data)
+      shiny::tagList(
+        kitDesign::kit_status_ui(kitDesign::kit_status(
+          # 原文：讀進 %s 列、%s 欄。
+          "success", sprintf("\u8b80\u9032 %s \u5217\u3001%s \u6b04\u3002", kitDesign::kit_num(nrow(r$data)),
+                             kitDesign::kit_num(ncol(r$data)))
+        )),
+        if (length(miss) > 0) shiny::tags$small(class = "kit-hint d-block", sprintf(
+          # 原文：SPSS 檔的值標籤把 %s 標成遺漏（例如「遺漏值」「拒答」），但讀進來仍然是數字。題目欄有這些數字時，填在下面的「遺漏值代碼」。
+          "SPSS \u6a94\u7684\u503c\u6a19\u7c64\u628a %s \u6a19\u6210\u907a\u6f0f\uff08\u4f8b\u5982\u300c\u907a\u6f0f\u503c\u300d\u300c\u62d2\u7b54\u300d\uff09\uff0c\u4f46\u8b80\u9032\u4f86\u4ecd\u7136\u662f\u6578\u5b57\u3002\u984c\u76ee\u6b04\u6709\u9019\u4e9b\u6578\u5b57\u6642\uff0c\u586b\u5728\u4e0b\u9762\u7684\u300c\u907a\u6f0f\u503c\u4ee3\u78bc\u300d\u3002",
+          # 原文：、
+          paste(utils::head(miss, 8), collapse = "\u3001")))
+      )
     })
 
     # 欄位：預設照猜的；換資料時重來
@@ -178,8 +195,12 @@ mod_simple_server <- function(id) {
                            c("\uff08\u6c92\u6709\uff1a\u53ea\u65bd\u6e2c\u4e00\u6b21\uff09" = "", cols), g$wave),
         shiny::uiOutput(ns("order_ui")),
         # 原文：哪些欄是題目
-        shiny::checkboxGroupInput(ns("items"), "\u54ea\u4e9b\u6b04\u662f\u984c\u76ee", cols, g$items),
-        shiny::tags$small(class = "kit-hint d-block",
+        shiny::checkboxGroupInput(ns("items"), "\u54ea\u4e9b\u6b04\u662f\u984c\u76ee", choiceNames = simple_col_labels(df),
+                                  choiceValues = cols, selected = g$items),
+        if (isTRUE(g$many)) shiny::tags$small(class = "kit-hint d-block",
+          # 原文：這個檔的欄很多（像是整份問卷），所以沒有先勾。請只勾要分析的量表的題目（欄名後面括號裡是 SPSS 的變項標籤）。
+          "\u9019\u500b\u6a94\u7684\u6b04\u5f88\u591a\uff08\u50cf\u662f\u6574\u4efd\u554f\u5377\uff09\uff0c\u6240\u4ee5\u6c92\u6709\u5148\u52fe\u3002\u8acb\u53ea\u52fe\u8981\u5206\u6790\u7684\u91cf\u8868\u7684\u984c\u76ee\uff08\u6b04\u540d\u5f8c\u9762\u62ec\u865f\u88e1\u662f SPSS \u7684\u8b8a\u9805\u6a19\u7c64\uff09\u3002"),
+        if (!isTRUE(g$many)) shiny::tags$small(class = "kit-hint d-block",
                           # 原文：已經先勾了看起來像分數的欄（整數）。
                           "\u5df2\u7d93\u5148\u52fe\u4e86\u770b\u8d77\u4f86\u50cf\u5206\u6578\u7684\u6b04\uff08\u6574\u6578\uff09\u3002",
                           # 原文：不是題目的欄（例如總分、性別、年齡）請不要勾。
@@ -490,6 +511,7 @@ simple_results_ui <- function(ns, res) {
              # 原文：flag 不是 ok 的題，看看題意是否不清楚或和其他題測的不一樣。
              "flag \u4e0d\u662f ok \u7684\u984c\uff0c\u770b\u770b\u984c\u610f\u662f\u5426\u4e0d\u6e05\u695a\u6216\u548c\u5176\u4ed6\u984c\u6e2c\u7684\u4e0d\u4e00\u6a23\u3002"),
       plotly::plotlyOutput(ns("wright"), height = "380px"),
+      simple_reverse_hint(res),
       scroll("fit"),
       shiny::tags$small(class = "kit-hint d-block",
                         # 原文：n 是用來算適配的列數（滿分和零分的列不算）；pvalue 是平均得分 ÷ 滿分；
@@ -689,7 +711,8 @@ simple_reliability_ui <- function(res) {
     # 原文：（各波次的 | 信度 | 到 | ）
     sprintf("\uff08\u5404\u6ce2\u6b21\u7684 Bechger \u4fe1\u5ea6 %s \u5230 %s%s\uff09", r2(min(m)), r2(max(m)), low)
   # 5% 一級只在測驗資訊分頁提醒（很常見；這裡只列要小心的）
-  issues <- unlist(kitsui_testinfo_issues(rl)[c("extreme", "few", "low")])
+  # 多數波次都超過 15% 時是量表的特性，只在測驗資訊分頁說明（見 kitsui_extreme_scale_wide()）
+  issues <- unlist(kitsui_testinfo_issues(rl)[c(if (!kitsui_extreme_scale_wide(rl)) "extreme", "few", "low")])
   if (length(issues) == 0) {
     return(shiny::tags$p(class = "kit-hint",
                          # 原文：信度、0 分與滿分的比例（地板、天花板）見「測驗資訊」分頁 | 。
@@ -700,6 +723,21 @@ simple_reliability_ui <- function(res) {
     shiny::tags$strong("\u6709\u6ce2\u6b21\u8981\u6ce8\u610f\uff1a"), paste(issues, collapse = "\u3001"),
     # 原文：。這些波次的能力值誤差大，個人分數要小心解釋。細節見「測驗資訊」分頁 | 。
     "\u3002\u9019\u4e9b\u6ce2\u6b21\u7684\u80fd\u529b\u503c\u8aa4\u5dee\u5927\uff0c\u500b\u4eba\u5206\u6578\u8981\u5c0f\u5fc3\u89e3\u91cb\u3002\u7d30\u7bc0\u898b\u300c\u6e2c\u9a57\u8cc7\u8a0a\u300d\u5206\u9801", rng, "\u3002",
+    warn = TRUE
+  )
+}
+
+# 和其他題總分負相關的題：多半是反向題沒有反向計分
+simple_reverse_hint <- function(res) {
+  f <- res$fit
+  if (is.null(f$rir)) return(NULL)
+  neg <- f$item_id[!is.na(f$rir) & f$rir < 0]
+  if (length(neg) == 0) return(NULL)
+  kitDesign::kit_callout(
+    # 原文：%s 和其他題的總分是負相關（rir 小於 0）： | 、
+    shiny::tags$strong(sprintf("%s \u548c\u5176\u4ed6\u984c\u7684\u7e3d\u5206\u662f\u8ca0\u76f8\u95dc\uff08rir \u5c0f\u65bc 0\uff09\uff1a", paste(neg, collapse = "\u3001"))),
+    # 原文：多半是反向題沒有反向計分。反向計分後重新上傳（例如 1–5 分的題，新分數 = 6 − 原分數）；不是反向題的話，看看題意。
+    "\u591a\u534a\u662f\u53cd\u5411\u984c\u6c92\u6709\u53cd\u5411\u8a08\u5206\u3002\u53cd\u5411\u8a08\u5206\u5f8c\u91cd\u65b0\u4e0a\u50b3\uff08\u4f8b\u5982 1\u20135 \u5206\u7684\u984c\uff0c\u65b0\u5206\u6578 = 6 \u2212 \u539f\u5206\u6578\uff09\uff1b\u4e0d\u662f\u53cd\u5411\u984c\u7684\u8a71\uff0c\u770b\u770b\u984c\u610f\u3002",
     warn = TRUE
   )
 }
@@ -728,6 +766,21 @@ simple_split_ui <- function(ns, res) {
   left <- purrr::imap(suggest, \(w, it) kitsui_simple_split_common(res$prep, it, w))
   ok <- lengths(suggest) > 0 & lengths(left) >= 2
   blocked <- items[!ok]
+  # 不能分開的原因：每題各自說（找不到單獨變了的一波，或分開後共同題太少）
+  why_blocked <- purrr::map_chr(blocked, \(it) if (length(suggest[[it]]) == 0)
+    # 原文：%s（標「注意」的幾對波次沒有共同的一波，找不到是哪一波變了）
+    sprintf("%s\uff08\u6a19\u300c\u6ce8\u610f\u300d\u7684\u5e7e\u5c0d\u6ce2\u6b21\u6c92\u6709\u5171\u540c\u7684\u4e00\u6ce2\uff0c\u627e\u4e0d\u5230\u662f\u54ea\u4e00\u6ce2\u8b8a\u4e86\uff09", it) else
+    # 原文：%s（分開之後共同題少於 2 題，各波次接不穩）
+    sprintf("%s\uff08\u5206\u958b\u4e4b\u5f8c\u5171\u540c\u984c\u5c11\u65bc 2 \u984c\uff0c\u5404\u6ce2\u6b21\u63a5\u4e0d\u7a69\uff09", it))
+  # 很多題都在同一波標「注意」：可能是這一波整體不同，不是個別題目的問題
+  pairs <- st$steps[st$steps$flag & st$steps$item_id %in% items, c("item_id", "group_1", "group_2")]
+  # 每題標「注意」的那幾對裡最常出現的波次（同樣多時都算），再數每一波是幾題的「最常出現」
+  top <- purrr::map(unique(pairs$item_id), \(it) {
+    n <- table(unlist(pairs[pairs$item_id == it, c("group_1", "group_2")]))
+    names(n)[n == max(n)]
+  })
+  per_wave <- purrr::map_int(st$waves, \(w) sum(purrr::map_lgl(top, \(x) w %in% x)))
+  wide <- st$waves[per_wave >= max(3, length(res$prep$items) / 2)]
   # 預設只勾差異最大、而且分開後還有 2 題以上共同題的那一題
   size <- st$items$max_abs_diff[match(items, st$items$item_id)]
   first <- if (any(ok)) items[ok][which.max(size[ok])] else character()
@@ -753,13 +806,16 @@ simple_split_ui <- function(ns, res) {
       # 原文：保留： | 不改，在報告說明這題跨波不穩定。
       shiny::tags$li(shiny::tags$strong("\u4fdd\u7559\uff1a"), "\u4e0d\u6539\uff0c\u5728\u5831\u544a\u8aaa\u660e\u9019\u984c\u8de8\u6ce2\u4e0d\u7a69\u5b9a\u3002")
     ),
-    if (length(blocked) > 0) shiny::tags$p(shiny::tags$strong(sprintf(paste0(
-      # 原文：%s 不建議分開估計：每一對波次都不一樣（找不到單獨變了的那一波），或分開之後共同題少於 2 題，各波次接不穩。
-      "%s \u4e0d\u5efa\u8b70\u5206\u958b\u4f30\u8a08\uff1a\u6bcf\u4e00\u5c0d\u6ce2\u6b21\u90fd\u4e0d\u4e00\u6a23\uff08\u627e\u4e0d\u5230\u55ae\u7368\u8b8a\u4e86\u7684\u90a3\u4e00\u6ce2\uff09\uff0c\u6216\u5206\u958b\u4e4b\u5f8c\u5171\u540c\u984c\u5c11\u65bc 2 \u984c\uff0c\u5404\u6ce2\u6b21\u63a5\u4e0d\u7a69\u3002",
-      # 原文：建議選「保留」，並在報告說明這題跨波不穩定。
-      "\u5efa\u8b70\u9078\u300c\u4fdd\u7559\u300d\uff0c\u4e26\u5728\u5831\u544a\u8aaa\u660e\u9019\u984c\u8de8\u6ce2\u4e0d\u7a69\u5b9a\u3002"
-    # 原文：、
-    ), paste(blocked, collapse = "\u3001")))),
+    if (length(wide) > 0) shiny::tags$p(shiny::tags$strong(sprintf(
+      # 原文：%s 有很多題都標「注意」：可能是這一波整體不同（例如施測方式、年齡、題本版本），不是個別題目的問題。先確認這一波怎麼施測的，再決定要不要分開估計；把每一題都分開，這一波就接不上其他波次了。
+      "%s \u6709\u5f88\u591a\u984c\u90fd\u6a19\u300c\u6ce8\u610f\u300d\uff1a\u53ef\u80fd\u662f\u9019\u4e00\u6ce2\u6574\u9ad4\u4e0d\u540c\uff08\u4f8b\u5982\u65bd\u6e2c\u65b9\u5f0f\u3001\u5e74\u9f61\u3001\u984c\u672c\u7248\u672c\uff09\uff0c\u4e0d\u662f\u500b\u5225\u984c\u76ee\u7684\u554f\u984c\u3002\u5148\u78ba\u8a8d\u9019\u4e00\u6ce2\u600e\u9ebc\u65bd\u6e2c\u7684\uff0c\u518d\u6c7a\u5b9a\u8981\u4e0d\u8981\u5206\u958b\u4f30\u8a08\uff1b\u628a\u6bcf\u4e00\u984c\u90fd\u5206\u958b\uff0c\u9019\u4e00\u6ce2\u5c31\u63a5\u4e0d\u4e0a\u5176\u4ed6\u6ce2\u6b21\u4e86\u3002",
+      # 原文：、
+      paste(wide, collapse = "\u3001")))),
+    if (length(blocked) > 0) shiny::tags$p(shiny::tags$strong(paste0(
+      # 原文：不建議分開估計： | ；
+      "\u4e0d\u5efa\u8b70\u5206\u958b\u4f30\u8a08\uff1a", paste(why_blocked, collapse = "\uff1b"),
+      # 原文：。建議選「保留」，並在報告說明這題跨波不穩定。
+      "\u3002\u5efa\u8b70\u9078\u300c\u4fdd\u7559\u300d\uff0c\u4e26\u5728\u5831\u544a\u8aaa\u660e\u9019\u984c\u8de8\u6ce2\u4e0d\u7a69\u5b9a\u3002"))),
     # 原文：要分開估計的題
     shiny::checkboxGroupInput(ns("split_items"), "\u8981\u5206\u958b\u4f30\u8a08\u7684\u984c", items, first, inline = TRUE),
     purrr::imap(unname(items), \(it, i) shiny::selectizeInput(
@@ -771,8 +827,8 @@ simple_split_ui <- function(ns, res) {
                       # 原文：已經先勾了 | ：可以分開估計的題裡，差異最大的一題（ | ）。
                       if (length(first) > 0) sprintf("\u5df2\u7d93\u5148\u52fe\u4e86 %s\uff1a\u53ef\u4ee5\u5206\u958b\u4f30\u8a08\u7684\u984c\u88e1\uff0c\u5dee\u7570\u6700\u5927\u7684\u4e00\u984c\uff08%s logit\uff09\u3002", first,
                                                        sprintf("%.2f", size[ok][which.max(size[ok])])),
-                      # 原文：波次是每一對標「注意」的波次都有的那一波。
-                      "\u6ce2\u6b21\u662f\u6bcf\u4e00\u5c0d\u6a19\u300c\u6ce8\u610f\u300d\u7684\u6ce2\u6b21\u90fd\u6709\u7684\u90a3\u4e00\u6ce2\u3002",
+                      # 原文：預設的波次：這題標「注意」的每一對波次都包含的那一波（例如 G1–G4、G3–G4 都標了，就是 G4）。
+                      "\u9810\u8a2d\u7684\u6ce2\u6b21\uff1a\u9019\u984c\u6a19\u300c\u6ce8\u610f\u300d\u7684\u6bcf\u4e00\u5c0d\u6ce2\u6b21\u90fd\u5305\u542b\u7684\u90a3\u4e00\u6ce2\uff08\u4f8b\u5982 G1\u2013G4\u3001G3\u2013G4 \u90fd\u6a19\u4e86\uff0c\u5c31\u662f G4\uff09\u3002",
                       # 原文：一次分開一題：按下面的「分開估計，重新計算」後再看其他題，方法描述也會跟著改（原因見判斷依據的「限制」）。
                       "\u4e00\u6b21\u5206\u958b\u4e00\u984c\uff1a\u6309\u4e0b\u9762\u7684\u300c\u5206\u958b\u4f30\u8a08\uff0c\u91cd\u65b0\u8a08\u7b97\u300d\u5f8c\u518d\u770b\u5176\u4ed6\u984c\uff0c\u65b9\u6cd5\u63cf\u8ff0\u4e5f\u6703\u8ddf\u8457\u6539\uff08\u539f\u56e0\u898b\u5224\u65b7\u4f9d\u64da\u7684\u300c\u9650\u5236\u300d\uff09\u3002"),
     # 原文：分開估計，重新計算

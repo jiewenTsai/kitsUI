@@ -45,9 +45,16 @@ kitsui_simple_growth_mplus <- function(times, avoid = character()) {
     sprintf("# \u53ea\u6709 %d \u6ce2\uff0c\u7dda\u6027\u6210\u9577\u6a21\u5f0f\u81f3\u5c11\u8981 3 \u6ce2\uff0c\u9019\u88e1\u4e0d\u8dd1", length(times))
   } else c(
     kitsui_avoid_comment(cols[k], how),
+        # 原文：# COVERAGE = 0：很少人同時有某兩波時（例如輪流施測），
+        "# COVERAGE = 0\uff1a\u5f88\u5c11\u4eba\u540c\u6642\u6709\u67d0\u5169\u6ce2\u6642\uff08\u4f8b\u5982\u8f2a\u6d41\u65bd\u6e2c\uff09\uff0c",
+    # 原文：# Mplus 預設會停下來、不給適配；這樣設和 lavaan 一樣照樣估計，
+    "# Mplus \u9810\u8a2d\u6703\u505c\u4e0b\u4f86\u3001\u4e0d\u7d66\u9069\u914d\uff1b\u9019\u6a23\u8a2d\u548c lavaan \u4e00\u6a23\u7167\u6a23\u4f30\u8a08\uff0c",
+    # 原文：# 但那兩波之間的關係不穩。
+    "# \u4f46\u90a3\u5169\u6ce2\u4e4b\u9593\u7684\u95dc\u4fc2\u4e0d\u7a69\u3002",
     "model_ability <- mplusObject(",
     "  TITLE = \"LGM;\",",
     sprintf("  MODEL = \"i s | %s;\",", paste0(short, "@", format_time(times - 1), collapse = " ")),
+    "  ANALYSIS = \"COVERAGE = 0;\",",
     "  OUTPUT = \"STANDARDIZED;\",",
     sprintf("  usevariables = %s,", kitsui_r(short)),
     "  rdata = mplus_data",
@@ -104,7 +111,12 @@ kitsui_simple_si_mplus <- function(rl, avoid = character()) {
   k <- k[!is.na(k)]
   alt <- n >= 3
   free <- if (alt) kitsui_si_free(n, k) else integer()
-  how <- if (length(k) > 0 && length(free) == 0 && alt) c(
+  how <- if (length(k) > 0 && length(free) == 0 && alt && length(k) >= n / 2) c(
+    # 原文：# 一半以上的波次都不建議：照樣做 SI（這些波次都改成自由估計，
+    "# \u4e00\u534a\u4ee5\u4e0a\u7684\u6ce2\u6b21\u90fd\u4e0d\u5efa\u8b70\uff1a\u7167\u6a23\u505a SI\uff08\u9019\u4e9b\u6ce2\u6b21\u90fd\u6539\u6210\u81ea\u7531\u4f30\u8a08\uff0c",
+    # 原文：# 就等於沒有校正了）。論文裡說明這些波次的問題。
+    "# \u5c31\u7b49\u65bc\u6c92\u6709\u6821\u6b63\u4e86\uff09\u3002\u8ad6\u6587\u88e1\u8aaa\u660e\u9019\u4e9b\u6ce2\u6b21\u7684\u554f\u984c\u3002"
+  ) else if (length(k) > 0 && length(free) == 0 && alt) c(
     # 原文：# 只有三波，這一波不能改成自由估計（模式會無法辨識）；
     "# \u53ea\u6709\u4e09\u6ce2\uff0c\u9019\u4e00\u6ce2\u4e0d\u80fd\u6539\u6210\u81ea\u7531\u4f30\u8a08\uff08\u6a21\u5f0f\u6703\u7121\u6cd5\u8fa8\u8b58\uff09\uff1b",
     # 原文：# 排除它就只剩兩波，要改用兩波的模式（f2 ON f1，沒有 trait）。
@@ -154,8 +166,15 @@ kitsui_simple_si_mplus <- function(rl, avoid = character()) {
               if (n %in% free) sprintf(" \u548c %s@0;", f[n]) else ""),
       ""
     ) else kitsui_avoid_comment(cols[k], how),
+        # 原文：# COVERAGE = 0：很少人同時有某兩波時（例如輪流施測），
+        "# COVERAGE = 0\uff1a\u5f88\u5c11\u4eba\u540c\u6642\u6709\u67d0\u5169\u6ce2\u6642\uff08\u4f8b\u5982\u8f2a\u6d41\u65bd\u6e2c\uff09\uff0c",
+    # 原文：# Mplus 預設會停下來、不給適配；這樣設和 lavaan 一樣照樣估計，
+    "# Mplus \u9810\u8a2d\u6703\u505c\u4e0b\u4f86\u3001\u4e0d\u7d66\u9069\u914d\uff1b\u9019\u6a23\u8a2d\u548c lavaan \u4e00\u6a23\u7167\u6a23\u4f30\u8a08\uff0c",
+    # 原文：# 但那兩波之間的關係不穩。
+    "# \u4f46\u90a3\u5169\u6ce2\u4e4b\u9593\u7684\u95dc\u4fc2\u4e0d\u7a69\u3002",
     "model_si <- mplusObject(",
     sprintf("  TITLE = \"%s\",", if (alt) "Intercept-only ALT with SI;" else "Quasi-simplex with SI;"),
+    "  ANALYSIS = \"COVERAGE = 0;\",",
     "  MODEL = \"",
     model,
     "  OUTPUT = \"STANDARDIZED;\",",
