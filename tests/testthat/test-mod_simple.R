@@ -148,7 +148,7 @@ test_that("測驗資訊分頁：還沒算時是說明；算好後有表、提醒
     for (s in c("測驗資訊", "地板或天花板超過 15%", "G4 滿分 25%", "單指標信度校正（SI）",
                 "ability_t4 ~~ ability_t4", "f4 ~ r*f3", "SI 的方法段落範本",
                 "ability_t1 是 G1、ability_t2 是 G2", "照你要做的分析選語法檔", "y ~ trait", "自我迴歸潛在軌跡模式（ALT; Bollen",
-                "G4 不建議放進縱貫模式，si.R 裡這一波不做 SI", "G4 滿分 25%，這一波不做校正",
+                "G4 不做 SI，原因見 si.R", "G4 滿分 25%，這一波不做校正",
                 "縱貫分析：", "G1、G2、G3 可以放進成長模式；G4 不建議（原因見下面的【要處理】）", "【要處理】", "名詞小辭典",
                 "論文要報的信度", "這不代表測驗壞掉", "TLI 大於 1 是正常的")) {
       expect_match(html, s, fixed = TRUE)
@@ -261,7 +261,7 @@ test_that("si.R 是只留截距的 ALT 加 SI：不建議的波次不做 SI；�
   avoid <- kitsui_simple_growth_avoid(rl)
   code <- kitsui_simple_si_code(rl, TRUE, avoid)
   for (s in c("ability_t2 ~~ 0.4500*ability_t2", "f4 ~~ 0*f4", "trait =~ 1*f2 + 1*f3 + 1*f4", "f4 ~ r*f3",
-              "trait ~~ f1", "Bollen & Curran, 2004", "這裡 ability_t4 不做 SI", "論文裡要說明這一波沒有做信度校正")) {
+              "trait ~~ f1", "Bollen & Curran, 2004", "這裡不做 SI：誤差變異數由模式估計（ability_t4 ~~ ability_t4）", "論文裡要說明這一波沒有做信度校正")) {
     expect_match(code, s, fixed = TRUE)
   }
   expect_match(code, "ability_t4 ~~ ability_t4\n", fixed = TRUE)
@@ -300,14 +300,14 @@ test_that("si.R 是只留截距的 ALT 加 SI：不建議的波次不做 SI；�
   expect_no_match(two, "trait")
   m <- kitsui_simple_si_mplus(rl, avoid)
   for (s in c("trait BY f2@1 f3@1 f4@1;", "f2 ON f1 (r);", "    T4;", "f4@0;", "T3@0.4500;", "[trait];",
-              "trait WITH f1;", "T4（ability_t4）不建議放進縱貫模式，這裡不做 SI")) {
+              "trait WITH f1;", "T4 不做 SI（只寫 T4; 和 f4@0;），原因見 si.R")) {
     expect_match(m, s, fixed = TRUE)
   }
   expect_true(all(nchar(strsplit(m, "\n")[[1]], type = "width") <= 70))
   expect_match(kitsui_simple_si_mplus(rl[1:2, ]), "f2 ON f1;", fixed = TRUE)
   expect_null(kitsui_simple_si_mplus(rl[1, ]))
   html <- as.character(si_model_ui(rl))
-  expect_match(html, "G4 不建議放進縱貫模式，si.R 裡這一波不做 SI", fixed = TRUE)
+  expect_match(html, "G4 不做 SI，原因見 si.R", fixed = TRUE)
   expect_match(html, "si_mplus.R", fixed = TRUE)
   expect_match(html, "和 si.R 相同的模式", fixed = TRUE)
   expect_match(as.character(si_model_ui(rl[1:2, ])), "si.R 是潛在自我迴歸模式", fixed = TRUE)
@@ -323,10 +323,14 @@ test_that("第四輪：si.R 有不建議的波次、CSV 到小數第四位、信
                    error_var = c(.6, .5, .5, .45), n_items = 5, floor = 0, ceiling = c(.02, .03, .05, .25))
   si <- kitsui_simple_si_code(rl, TRUE, kitsui_simple_growth_avoid(rl))
   expect_match(si, "（原因見「測驗資訊」分頁）：ability_t4", fixed = TRUE)
-  expect_match(si, "這裡 ability_t4 不做 SI", fixed = TRUE)
+  expect_match(si, "這裡不做 SI：誤差變異數由模式估計（ability_t4 ~~ ability_t4）", fixed = TRUE)
   expect_no_match(si, "排除中間的波次")
   expect_match(si, "some estimated lv variances are negative", fixed = TRUE)
-  expect_match(si, "是最後一波時，再加一行 f4 ~~ 0*f4", fixed = TRUE)
+  expect_no_match(si, "是最後一波時，再加一行")
+  expect_match(si, "r 和適配都和固定時相同", fixed = TRUE)
+  expect_match(si, "接近 0 但不是負的，不用改", fixed = TRUE)
+  expect_match(si, "適配看 CFI、RMSEA", fixed = TRUE)
+  expect_match(kitsui_simple_si_code(rl), "是最後一波時，再加一行 f4 ~~ 0*f4", fixed = TRUE)
   expect_match(simple_basis_ui_text <- paste(kitsui_simple_basis()$rule, collapse = " "), "時在測驗資訊分頁提醒", fixed = TRUE)
   expect_true(all(nchar(strsplit(si, "\n")[[1]], type = "width") <= 70))
   expect_equal(testinfo_csv(data.frame(ceiling = 0.027512345, n = 4L))$ceiling, 0.0275)

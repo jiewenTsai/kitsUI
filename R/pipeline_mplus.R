@@ -143,14 +143,10 @@ kitsui_simple_si_mplus <- function(rl, avoid = character()) {
     "# \u8981\u5148\u88dd\u597d Mplus\uff1b\u67d0\u4e00\u6ce2\u6c92\u4f86\u7684\u4eba\u7528 Mplus \u9810\u8a2d\u7684 FIML",
     "",
     if (length(free) > 0) c(
-      # 原文：# %s（%s）不建議放進縱貫模式，這裡不做 SI： | 、
-      sprintf("# %s\uff08%s\uff09\u4e0d\u5efa\u8b70\u653e\u9032\u7e31\u8cab\u6a21\u5f0f\uff0c\u9019\u88e1\u4e0d\u505a SI\uff1a", paste(short[free], collapse = "\u3001"),
-              # 原文：、
-              paste(cols[free], collapse = "\u3001")),
-      # 原文：# 只寫 %s; 表示誤差變異數由模式估計（見 si.R 的說明）。
-      sprintf("# \u53ea\u5beb %s; \u8868\u793a\u8aa4\u5dee\u8b8a\u7570\u6578\u7531\u6a21\u5f0f\u4f30\u8a08\uff08\u898b si.R \u7684\u8aaa\u660e\uff09\u3002", short[free[1]]),
-      # 原文：# 最後一波的殘差固定為 0（%s@0;）。
-      if (n %in% free) sprintf("# \u6700\u5f8c\u4e00\u6ce2\u7684\u6b98\u5dee\u56fa\u5b9a\u70ba 0\uff08%s@0;\uff09\u3002", f[n]),
+      # 原文：# %s 不做 SI（只寫 %s;%s），原因見 si.R。 | 、
+      sprintf("# %s \u4e0d\u505a SI\uff08\u53ea\u5beb %s;%s\uff09\uff0c\u539f\u56e0\u898b si.R\u3002", paste(short[free], collapse = "\u3001"), short[free[1]],
+              # 原文： 和 %s@0;
+              if (n %in% free) sprintf(" \u548c %s@0;", f[n]) else ""),
       ""
     ) else kitsui_avoid_comment(cols[k], how),
     "model_si <- mplusObject(",
@@ -166,8 +162,8 @@ kitsui_simple_si_mplus <- function(rl, avoid = character()) {
     "# \u5148\u770b\u6709\u6c92\u6709\u932f\u8aa4\u6216\u8b66\u544a\uff08\u4f8b\u5982 NO CONVERGENCE\u3001\u8ca0\u7684\u8b8a\u7570\u6578\uff09\uff1b",
     # 原文：# 沒有時是空的。
     "# \u6c92\u6709\u6642\u662f\u7a7a\u7684\u3002",
-    # 原文：# 有負的變異數時，照 si.R 的說明把那一波改成不做 SI。
-    if (alt) "# \u6709\u8ca0\u7684\u8b8a\u7570\u6578\u6642\uff0c\u7167 si.R \u7684\u8aaa\u660e\u628a\u90a3\u4e00\u6ce2\u6539\u6210\u4e0d\u505a SI\u3002" else
+    # 原文：# 有負的變異數時，照 si.R 的說明改。
+    if (alt) "# \u6709\u8ca0\u7684\u8b8a\u7570\u6578\u6642\uff0c\u7167 si.R \u7684\u8aaa\u660e\u6539\u3002" else
       # 原文：# 有負的變異數或沒有收斂時，先排除不建議放進縱貫模式的波次再跑。
       "# \u6709\u8ca0\u7684\u8b8a\u7570\u6578\u6216\u6c92\u6709\u6536\u6582\u6642\uff0c\u5148\u6392\u9664\u4e0d\u5efa\u8b70\u653e\u9032\u7e31\u8cab\u6a21\u5f0f\u7684\u6ce2\u6b21\u518d\u8dd1\u3002",
     "fit_si$results$errors",

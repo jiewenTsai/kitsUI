@@ -1399,12 +1399,10 @@ kitsui_simple_glossary <- function() {
     NA,
     # 原文：自我迴歸潛在軌跡模式（autoregressive latent trajectory, ALT; Bollen & Curran, 2004）
     "\u81ea\u6211\u8ff4\u6b78\u6f5b\u5728\u8ecc\u8de1\u6a21\u5f0f\uff08autoregressive latent trajectory, ALT; Bollen & Curran, 2004\uff09",
-    # 原文：si.R 用只留截距的版本：trait 是孩子穩定的個別差異，扣掉 trait 之後，前一波預測後一波（f2 ~ r*f1…，各波設成相同）。
-    paste0("si.R \u7528\u53ea\u7559\u622a\u8ddd\u7684\u7248\u672c\uff1atrait \u662f\u5b69\u5b50\u7a69\u5b9a\u7684\u500b\u5225\u5dee\u7570\uff0c\u6263\u6389 trait \u4e4b\u5f8c\uff0c\u524d\u4e00\u6ce2\u9810\u6e2c\u5f8c\u4e00\u6ce2\uff08f2 ~ r*f1\u2026\uff0c\u5404\u6ce2\u8a2d\u6210\u76f8\u540c\uff09\u3002",
-           # 原文：每一波的能力值是潛在變項的唯一指標，測量誤差的變異數用 SI 固定為 error_var。不校正、直接用能力值時，
-           "\u6bcf\u4e00\u6ce2\u7684\u80fd\u529b\u503c\u662f\u6f5b\u5728\u8b8a\u9805\u7684\u552f\u4e00\u6307\u6a19\uff0c\u6e2c\u91cf\u8aa4\u5dee\u7684\u8b8a\u7570\u6578\u7528 SI \u56fa\u5b9a\u70ba error_var\u3002\u4e0d\u6821\u6b63\u3001\u76f4\u63a5\u7528\u80fd\u529b\u503c\u6642\uff0c",
-           # 原文：前一波預測後一波的係數會被測量誤差低估。不建議放進縱貫模式的波次不做 SI，測量誤差變異數由模式估計。
-           "\u524d\u4e00\u6ce2\u9810\u6e2c\u5f8c\u4e00\u6ce2\u7684\u4fc2\u6578\u6703\u88ab\u6e2c\u91cf\u8aa4\u5dee\u4f4e\u4f30\u3002\u4e0d\u5efa\u8b70\u653e\u9032\u7e31\u8cab\u6a21\u5f0f\u7684\u6ce2\u6b21\u4e0d\u505a SI\uff0c\u6e2c\u91cf\u8aa4\u5dee\u8b8a\u7570\u6578\u7531\u6a21\u5f0f\u4f30\u8a08\u3002"),
+    # 原文：si.R 用只留截距的版本：trait 是孩子穩定的個別差異，扣掉 trait 之後，前一波預測後一波（f2 ~ r*f1…）。
+    paste0("si.R \u7528\u53ea\u7559\u622a\u8ddd\u7684\u7248\u672c\uff1atrait \u662f\u5b69\u5b50\u7a69\u5b9a\u7684\u500b\u5225\u5dee\u7570\uff0c\u6263\u6389 trait \u4e4b\u5f8c\uff0c\u524d\u4e00\u6ce2\u9810\u6e2c\u5f8c\u4e00\u6ce2\uff08f2 ~ r*f1\u2026\uff09\u3002",
+           # 原文：不用 SI 校正時，這個係數會被測量誤差低估。
+           "\u4e0d\u7528 SI \u6821\u6b63\u6642\uff0c\u9019\u500b\u4fc2\u6578\u6703\u88ab\u6e2c\u91cf\u8aa4\u5dee\u4f4e\u4f30\u3002"),
     NA,
     # 原文：全訊息最大概似（full information maximum likelihood, FIML; Enders & Bandalos, 2001）
     "\u5168\u8a0a\u606f\u6700\u5927\u6982\u4f3c\uff08full information maximum likelihood, FIML; Enders & Bandalos, 2001\uff09",
@@ -2006,17 +2004,15 @@ kitsui_simple_si_code <- function(rl, has_wave = TRUE, avoid = character()) {
     if (length(free) > 0) c(
       # 原文：# 不建議放進縱貫模式（原因見「測驗資訊」分頁）：%s | 、
       sprintf("# \u4e0d\u5efa\u8b70\u653e\u9032\u7e31\u8cab\u6a21\u5f0f\uff08\u539f\u56e0\u898b\u300c\u6e2c\u9a57\u8cc7\u8a0a\u300d\u5206\u9801\uff09\uff1a%s", paste(cols[free], collapse = "\u3001")),
-      # 原文：# 這裡 %s 不做 SI：誤差變異數由模式估計 | 、
-      sprintf("# \u9019\u88e1 %s \u4e0d\u505a SI\uff1a\u8aa4\u5dee\u8b8a\u7570\u6578\u7531\u6a21\u5f0f\u4f30\u8a08", paste(cols[free], collapse = "\u3001")),
-      # 原文：# （%s ~~ %s，沒有固定的數字），
-      sprintf("# \uff08%s ~~ %s\uff0c\u6c92\u6709\u56fa\u5b9a\u7684\u6578\u5b57\uff09\uff0c", cols[free[1]], cols[free[1]]),
+      # 原文：# 這裡不做 SI：誤差變異數由模式估計（%s ~~ %s），
+      sprintf("# \u9019\u88e1\u4e0d\u505a SI\uff1a\u8aa4\u5dee\u8b8a\u7570\u6578\u7531\u6a21\u5f0f\u4f30\u8a08\uff08%s ~~ %s\uff09\uff0c", cols[free[1]], cols[free[1]]),
       # 原文：# 因為依信度固定時，這一波的殘差變異數常是負的。
       "# \u56e0\u70ba\u4f9d\u4fe1\u5ea6\u56fa\u5b9a\u6642\uff0c\u9019\u4e00\u6ce2\u7684\u6b98\u5dee\u8b8a\u7570\u6578\u5e38\u662f\u8ca0\u7684\u3002",
       if (n %in% free) c(
-        # 原文：# 最後一波的殘差和測量誤差分不開，所以合在一起估計：
-        "# \u6700\u5f8c\u4e00\u6ce2\u7684\u6b98\u5dee\u548c\u6e2c\u91cf\u8aa4\u5dee\u5206\u4e0d\u958b\uff0c\u6240\u4ee5\u5408\u5728\u4e00\u8d77\u4f30\u8a08\uff1a",
-        # 原文：# %s 的殘差固定為 0（%s ~~ 0*%s）。
-        sprintf("# %s \u7684\u6b98\u5dee\u56fa\u5b9a\u70ba 0\uff08%s ~~ 0*%s\uff09\u3002", f[n], f[n], f[n])
+        # 原文：# 最後一波的殘差和誤差分不開，所以 %s ~~ 0*%s；
+        sprintf("# \u6700\u5f8c\u4e00\u6ce2\u7684\u6b98\u5dee\u548c\u8aa4\u5dee\u5206\u4e0d\u958b\uff0c\u6240\u4ee5 %s ~~ 0*%s\uff1b", f[n], f[n]),
+        # 原文：# r 和適配都和固定時相同。
+        "# r \u548c\u9069\u914d\u90fd\u548c\u56fa\u5b9a\u6642\u76f8\u540c\u3002"
       ),
       # 原文：# 論文裡要說明這一波沒有做信度校正。
       "# \u8ad6\u6587\u88e1\u8981\u8aaa\u660e\u9019\u4e00\u6ce2\u6c92\u6709\u505a\u4fe1\u5ea6\u6821\u6b63\u3002",
@@ -2058,12 +2054,14 @@ kitsui_simple_si_code <- function(rl, has_wave = TRUE, avoid = character()) {
     if (alt) c(
       # 原文：# 若 lavaan 警告 some estimated lv variances are negative：
       "# \u82e5 lavaan \u8b66\u544a some estimated lv variances are negative\uff1a",
-      # 原文：# 看是哪一波的殘差（例如 f3 ~~ f3）是負的，把那一波的誤差變異數
-      "# \u770b\u662f\u54ea\u4e00\u6ce2\u7684\u6b98\u5dee\uff08\u4f8b\u5982 f3 ~~ f3\uff09\u662f\u8ca0\u7684\uff0c\u628a\u90a3\u4e00\u6ce2\u7684\u8aa4\u5dee\u8b8a\u7570\u6578",
-      # 原文：# 改成自由估計（刪掉數字和 *，例如 ability_t3 ~~ ability_t3）；
-      "# \u6539\u6210\u81ea\u7531\u4f30\u8a08\uff08\u522a\u6389\u6578\u5b57\u548c *\uff0c\u4f8b\u5982 ability_t3 ~~ ability_t3\uff09\uff1b",
-      # 原文：# 是最後一波時，再加一行 %s ~~ 0*%s。論文裡說明。
-      sprintf("# \u662f\u6700\u5f8c\u4e00\u6ce2\u6642\uff0c\u518d\u52a0\u4e00\u884c %s ~~ 0*%s\u3002\u8ad6\u6587\u88e1\u8aaa\u660e\u3002", f[n], f[n])
+      # 原文：# 把殘差（例如 f3 ~~ f3）是負的那一波，誤差變異數改成自由估計
+      "# \u628a\u6b98\u5dee\uff08\u4f8b\u5982 f3 ~~ f3\uff09\u662f\u8ca0\u7684\u90a3\u4e00\u6ce2\uff0c\u8aa4\u5dee\u8b8a\u7570\u6578\u6539\u6210\u81ea\u7531\u4f30\u8a08",
+      # 原文：# （例如 ability_t3 ~~ ability_t3），方法段落也寫進這一波。
+      "# \uff08\u4f8b\u5982 ability_t3 ~~ ability_t3\uff09\uff0c\u65b9\u6cd5\u6bb5\u843d\u4e5f\u5beb\u9032\u9019\u4e00\u6ce2\u3002",
+      # 原文：# 是最後一波時，再加一行 %s ~~ 0*%s。
+      if (!(n %in% free)) sprintf("# \u662f\u6700\u5f8c\u4e00\u6ce2\u6642\uff0c\u518d\u52a0\u4e00\u884c %s ~~ 0*%s\u3002", f[n], f[n]),
+      # 原文：# 接近 0 但不是負的，不用改。
+      "# \u63a5\u8fd1 0 \u4f46\u4e0d\u662f\u8ca0\u7684\uff0c\u4e0d\u7528\u6539\u3002"
     ) else if (n > 1) c(
       # 原文：# 若 lavaan 警告 some estimated lv variances are negative，或沒有收斂：
       "# \u82e5 lavaan \u8b66\u544a some estimated lv variances are negative\uff0c\u6216\u6c92\u6709\u6536\u6582\uff1a",
@@ -2071,7 +2069,9 @@ kitsui_simple_si_code <- function(rl, has_wave = TRUE, avoid = character()) {
       "# \u5148\u6392\u9664\u4e0d\u5efa\u8b70\u653e\u9032\u7e31\u8cab\u6a21\u5f0f\u7684\u6ce2\u6b21\uff08\u898b\u300c\u6e2c\u9a57\u8cc7\u8a0a\u300d\u5206\u9801\u7684\u63d0\u9192\uff09\u518d\u8dd1\u3002"
     ),
     "fit_si <- sem(model_si, data = scores, missing = \"fiml\")",
-    if (alt) "summary(fit_si, standardized = TRUE, fit.measures = TRUE)" else
+    if (alt) c("summary(fit_si, standardized = TRUE, fit.measures = TRUE)",
+               # 原文：# 適配看 CFI、RMSEA；略高於常用的界線時照實報。
+               "# \u9069\u914d\u770b CFI\u3001RMSEA\uff1b\u7565\u9ad8\u65bc\u5e38\u7528\u7684\u754c\u7dda\u6642\u7167\u5be6\u5831\u3002") else
       "summary(fit_si, standardized = TRUE)",
     "",
     # 原文：# 用能力值預測其他變項 y 時：先用 id 把 y 併進 scores，

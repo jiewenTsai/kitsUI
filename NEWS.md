@@ -18,6 +18,10 @@
   drop the wave. With two waves si.R is one wave predicting the next. si_mplus.R is the same
   model in Mplus via MplusAutomation; on the demo data Mplus and lavaan gave the same estimates
   (chi-square 13.17, df 5, autoregression .78, trait variance .064). The glossary has an ALT entry.
+  Seventh student pass: si.R says how to report fit and that a residual near 0 but not negative
+  needs no change, no longer asks to add a line already in the model, and says the method
+  paragraph must name any other wave left uncorrected. The page and the glossary keep one short
+  sentence each and point to si.R, since this is only an example.
 
 * Fourth student pass:
   * The SI growth syntax said to delete three lines to drop a wave; lavaan then fails. Each
