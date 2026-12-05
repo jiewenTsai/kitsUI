@@ -415,7 +415,7 @@ test_that("提醒的分級：超過 15% 是 extreme，超過 5% 到 15% 是 mild
   # 「不建議放進縱貫模式」只寫在最上面「縱貫分析：」那一行，框裡不再重複
   expect_no_match(html, "不建議放進縱貫模式", fixed = TRUE)
   expect_match(html, "題數少於 3 題：</strong>\\s*G3 2 題")
-  expect_match(html, "個別兒童的分數要小心解釋", fixed = TRUE)
+  expect_match(html, "個人的分數要小心解釋", fixed = TRUE)
   expect_false(grepl("SI 的結果也可能不可靠", html, fixed = TRUE))
   # 5% 一級不是橘色；15%、題數、Bechger 是橘色
   expect_equal(lengths(regmatches(html, gregexpr("kit-callout-warn", html))), 3)
@@ -533,4 +533,11 @@ test_that("真實資料的檢查：多數波次超過 15%、像遺漏碼的 95�
   expect_match(kitsui_simple_growth_code(times = 1:2), "t.test(scores$ability_t2, scores$ability_t1, paired = TRUE)", fixed = TRUE)
   expect_match(kitsui_simple_growth_method(times = 1:2)$zh, "配對 t 檢定", fixed = TRUE)
   expect_no_match(kitsui_simple_si_method(rl[1:2, ])$zh, "Bollen", fixed = TRUE)
+})
+
+test_that("結構效度的提醒：四捨五入後等於界線時寫三位小數", {
+  v <- data.frame(wave = c("W1", "W2"), cfi = c(.96, .97), tli = c(.96, .97), rmsea = c(.061, .09), srmr = .03, n_parallel = 1)
+  iss <- kitsui_validity_issues(v)
+  expect_true("W1 RMSEA .061" %in% iss)
+  expect_true("W2 RMSEA .09" %in% iss)
 })

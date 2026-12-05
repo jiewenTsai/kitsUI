@@ -325,8 +325,8 @@ kitsui_simple_value_problems <- function(df, codes) {
       return(sprintf(paste0("\u300c%s\u300d\u6709 %s \u683c\u662f %s\uff0c\u6bd4\u5176\u4ed6\u5206\u6578\uff08%s\u2013%s \u5206\uff09\u5927\u5f88\u591a\uff0c\u53ef\u80fd\u662f\u4ee3\u8868\u907a\u6f0f\u7684",
                             # 原文：代碼。請在「遺漏值代碼」填 %s（會當成空白）；如果它真的是分數，
                             "\u4ee3\u78bc\u3002\u8acb\u5728\u300c\u907a\u6f0f\u503c\u4ee3\u78bc\u300d\u586b %s\uff08\u6703\u7576\u6210\u7a7a\u767d\uff09\uff1b\u5982\u679c\u5b83\u771f\u7684\u662f\u5206\u6578\uff0c",
-                            # 原文：請確認分數是連續的。
-                            "\u8acb\u78ba\u8a8d\u5206\u6578\u662f\u9023\u7e8c\u7684\u3002"), item, kitDesign::kit_num(s$n), s$code,
+                            # 原文：它和其他分數之間的分數都沒有人得，這一題沒辦法計算，請先檢查這一題的計分。
+                            "\u5b83\u548c\u5176\u4ed6\u5206\u6578\u4e4b\u9593\u7684\u5206\u6578\u90fd\u6c92\u6709\u4eba\u5f97\uff0c\u9019\u4e00\u984c\u6c92\u8fa6\u6cd5\u8a08\u7b97\uff0c\u8acb\u5148\u6aa2\u67e5\u9019\u4e00\u984c\u7684\u8a08\u5206\u3002"), item, kitDesign::kit_num(s$n), s$code,
                      s$min, s$max, s$code))
     }
     NULL
@@ -697,12 +697,13 @@ KITSUI_FIT_CUT <- list(cfi = 0.95, tli = 0.95, rmsea = 0.06, srmr = 0.08)
 #' @noRd
 kitsui_validity_issues <- function(v) {
   name <- ifelse(nzchar(v$wave), paste0(v$wave, " "), "")
-  r2 <- \(x) sub("^(-?)0\\.", "\\1.", sprintf("%.2f", x))
   cut <- KITSUI_FIT_CUT
-  c(sprintf("%sCFI %s", name, r2(v$cfi))[!is.na(v$cfi) & v$cfi < cut$cfi],
-    sprintf("%sTLI %s", name, r2(v$tli))[!is.na(v$tli) & v$tli < cut$tli],
-    sprintf("%sRMSEA %s", name, r2(v$rmsea))[!is.na(v$rmsea) & v$rmsea > cut$rmsea],
-    sprintf("%sSRMR %s", name, r2(v$srmr))[!is.na(v$srmr) & v$srmr > cut$srmr],
+  # 兩位小數；四捨五入後剛好等於界線時寫三位（例如 RMSEA .061 寫成 .061，不寫成 .06）
+  r2 <- \(x, at) sub("^(-?)0\\.", "\\1.", ifelse(round(x, 2) == at, sprintf("%.3f", x), sprintf("%.2f", x)))
+  c(sprintf("%sCFI %s", name, r2(v$cfi, cut$cfi))[!is.na(v$cfi) & v$cfi < cut$cfi],
+    sprintf("%sTLI %s", name, r2(v$tli, cut$tli))[!is.na(v$tli) & v$tli < cut$tli],
+    sprintf("%sRMSEA %s", name, r2(v$rmsea, cut$rmsea))[!is.na(v$rmsea) & v$rmsea > cut$rmsea],
+    sprintf("%sSRMR %s", name, r2(v$srmr, cut$srmr))[!is.na(v$srmr) & v$srmr > cut$srmr],
     # 原文：%s平行分析建議 %d 個成分
     sprintf("%s\u5e73\u884c\u5206\u6790\u5efa\u8b70 %d \u500b\u6210\u5206", name, v$n_parallel)[!is.na(v$n_parallel) & v$n_parallel > 1])
 }
@@ -710,7 +711,9 @@ kitsui_validity_issues <- function(v) {
 #' 結構效度的方法段落範本
 #' @noRd
 kitsui_simple_validity_method <- function(v) {
-  r2 <- \(x) sub("^(-?)0\\.", "\\1.", sprintf("%.2f", x))
+  # 兩位小數；四捨五入後剛好等於界線（.95、.06、.08）時寫三位，免得 .061 看起來像達到 .06
+  at_cut <- \(x) any(abs(round(x, 2) - unlist(KITSUI_FIT_CUT)) < 1e-9) && abs(x - round(x, 2)) > 1e-9
+  r2 <- \(x) sub("^(-?)0\\.", "\\1.", sprintf(if (at_cut(x)) "%.3f" else "%.2f", x))
   rng <- \(x, zh = TRUE) {
     x <- x[!is.na(x)]
     # 原文：—
@@ -1441,9 +1444,9 @@ kitsui_simple_glossary <- function() {
     NA,
     # 原文：自我迴歸潛在軌跡模式（autoregressive latent trajectory, ALT; Bollen & Curran, 2004）
     "\u81ea\u6211\u8ff4\u6b78\u6f5b\u5728\u8ecc\u8de1\u6a21\u5f0f\uff08autoregressive latent trajectory, ALT; Bollen & Curran, 2004\uff09",
-    # 原文：三波以上時，si.R 用只留截距的版本：trait 是孩子穩定的個別差異，扣掉 trait 之後，前一波預測後一波（f2 ~ r*f1…）。
-    # 原文：三波以上時，si.R \u7528\u53ea\u7559\u622a\u8ddd\u7684\u7248\u672c\uff1atrait \u662f\u5b69\u5b50\u7a69\u5b9a\u7684\u500b\u5225\u5dee\u7570\uff0c\u6263\u6389 trait \u4e4b\u5f8c\uff0c\u524d\u4e00\u6ce2\u9810\u6e2c\u5f8c\u4e00\u6ce2\uff08f2 ~ r*f1\u2026\uff09\u3002
-    paste0("\u4e09\u6ce2\u4ee5\u4e0a\u6642\uff0csi.R \u7528\u53ea\u7559\u622a\u8ddd\u7684\u7248\u672c\uff1atrait \u662f\u5b69\u5b50\u7a69\u5b9a\u7684\u500b\u5225\u5dee\u7570\uff0c\u6263\u6389 trait \u4e4b\u5f8c\uff0c\u524d\u4e00\u6ce2\u9810\u6e2c\u5f8c\u4e00\u6ce2\uff08f2 ~ r*f1\u2026\uff09\u3002",
+    # 原文：三波以上時，si.R 用只留截距的版本：trait 是每個人穩定的個別差異，扣掉 trait 之後，前一波預測後一波（f2 ~ r*f1…）。
+    # 原文：三波以上時，si.R \u7528\u53ea\u7559\u622a\u8ddd\u7684\u7248\u672c\uff1atrait \u662f\u6bcf\u500b\u4eba\u7a69\u5b9a\u7684\u500b\u5225\u5dee\u7570\uff0c\u6263\u6389 trait \u4e4b\u5f8c\uff0c\u524d\u4e00\u6ce2\u9810\u6e2c\u5f8c\u4e00\u6ce2\uff08f2 ~ r*f1\u2026\uff09\u3002
+    paste0("\u4e09\u6ce2\u4ee5\u4e0a\u6642\uff0csi.R \u7528\u53ea\u7559\u622a\u8ddd\u7684\u7248\u672c\uff1atrait \u662f\u6bcf\u500b\u4eba\u7a69\u5b9a\u7684\u500b\u5225\u5dee\u7570\uff0c\u6263\u6389 trait \u4e4b\u5f8c\uff0c\u524d\u4e00\u6ce2\u9810\u6e2c\u5f8c\u4e00\u6ce2\uff08f2 ~ r*f1\u2026\uff09\u3002",
            # 原文：不用 SI 校正時，這個係數會被測量誤差低估。
            "\u4e0d\u7528 SI \u6821\u6b63\u6642\uff0c\u9019\u500b\u4fc2\u6578\u6703\u88ab\u6e2c\u91cf\u8aa4\u5dee\u4f4e\u4f30\u3002"),
     NA,
@@ -2092,8 +2095,8 @@ kitsui_simple_si_code <- function(rl, has_wave = TRUE, avoid = character()) {
       "# \u52a0\u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08SI\uff09\u3002\u6bcf\u4e00\u6ce2\u7684\u80fd\u529b\u503c\u662f\u6f5b\u5728\u8b8a\u9805 f \u7684\u552f\u4e00\u6307\u6a19\uff0c",
       # 原文：# 負荷固定為 1，誤差變異數固定為上面的數字。
       "# \u8ca0\u8377\u56fa\u5b9a\u70ba 1\uff0c\u8aa4\u5dee\u8b8a\u7570\u6578\u56fa\u5b9a\u70ba\u4e0a\u9762\u7684\u6578\u5b57\u3002",
-      # 原文：# trait 是孩子穩定的個別差異（從第 2 波起每一波負荷都是 1）；
-      "# trait \u662f\u5b69\u5b50\u7a69\u5b9a\u7684\u500b\u5225\u5dee\u7570\uff08\u5f9e\u7b2c 2 \u6ce2\u8d77\u6bcf\u4e00\u6ce2\u8ca0\u8377\u90fd\u662f 1\uff09\uff1b",
+      # 原文：# trait 是每個人穩定的個別差異（從第 2 波起每一波負荷都是 1）；
+      "# trait \u662f\u6bcf\u500b\u4eba\u7a69\u5b9a\u7684\u500b\u5225\u5dee\u7570\uff08\u5f9e\u7b2c 2 \u6ce2\u8d77\u6bcf\u4e00\u6ce2\u8ca0\u8377\u90fd\u662f 1\uff09\uff1b",
       # 原文：# f2 ~ r*f1… 是扣掉 trait 之後，前一波預測後一波
       "# f2 ~ r*f1\u2026 \u662f\u6263\u6389 trait \u4e4b\u5f8c\uff0c\u524d\u4e00\u6ce2\u9810\u6e2c\u5f8c\u4e00\u6ce2",
       # 原文：# （r 表示各波設成相同）。

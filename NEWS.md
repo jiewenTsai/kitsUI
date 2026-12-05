@@ -56,6 +56,14 @@
     have both of some pair of waves (before, the fit was missing without an error).
   * With two waves, growth.R is a paired t test (the growth model is not identified), and the
     SI method paragraph and the glossary no longer cite the ALT model.
+  * A fit index that rounds to its cutoff is shown with three decimals (RMSEA .061, not .06,
+    which read as meeting "at most .06"), in the warning and in the method paragraph.
+  * Simple mode says once that 能力值 is the IRT name for the level of whatever the scale
+    measures (for a symptom scale, how many symptoms). The two pages and si.R say 每個人 instead
+    of 孩子 outside the demo.
+  * Lists in the warnings end with their full stop on the same line.
+  * The likely-missing-code message no longer says "check the scores are continuous": it says
+    nobody has the scores in between, so the item cannot be scored, and to check its scoring.
 
 * Fourth student pass:
   * The SI growth syntax said to delete three lines to drop a wave; lavaan then fails. Each

@@ -538,7 +538,9 @@ simple_results_ui <- function(ns, res) {
       # 原文：2 每個人的能力值
       "2 \u6bcf\u500b\u4eba\u7684\u80fd\u529b\u503c",
       # 原文：圖是各波次能力值的中位數，線段是 P25 到 P75。
-      paste0(if (multi) "\u5716\u662f\u5404\u6ce2\u6b21\u80fd\u529b\u503c\u7684\u4e2d\u4f4d\u6578\uff0c\u7dda\u6bb5\u662f P25 \u5230 P75\u3002" else "",
+      # 原文：「能力值」是 IRT 的叫法，指量表測的那個特質的高低；症狀量表就是症狀的多寡（越高症狀越多）。
+      paste0("\u300c\u80fd\u529b\u503c\u300d\u662f IRT \u7684\u53eb\u6cd5\uff0c\u6307\u91cf\u8868\u6e2c\u7684\u90a3\u500b\u7279\u8cea\u7684\u9ad8\u4f4e\uff1b\u75c7\u72c0\u91cf\u8868\u5c31\u662f\u75c7\u72c0\u7684\u591a\u5be1\uff08\u8d8a\u9ad8\u75c7\u72c0\u8d8a\u591a\uff09\u3002",
+             if (multi) "\u5716\u662f\u5404\u6ce2\u6b21\u80fd\u529b\u503c\u7684\u4e2d\u4f4d\u6578\uff0c\u7dda\u6bb5\u662f P25 \u5230 P75\u3002" else "",
              # 原文：表是每個人一列：ability_t1、ability_t2… 是每一波的能力值（WLE，Warm, 1989），
              "\u8868\u662f\u6bcf\u500b\u4eba\u4e00\u5217\uff1aability_t1\u3001ability_t2\u2026 \u662f\u6bcf\u4e00\u6ce2\u7684\u80fd\u529b\u503c\uff08WLE\uff0cWarm, 1989\uff09\uff0c",
              # 原文：單位是 logit，t1、t2… 照波次的順序；ability_se_t1… 是標準誤，題目少時比較大，
@@ -720,9 +722,9 @@ simple_reliability_ui <- function(res) {
   }
   kitDesign::kit_callout(
     # 原文：有波次要注意： | 、
-    shiny::tags$strong("\u6709\u6ce2\u6b21\u8981\u6ce8\u610f\uff1a"), paste(issues, collapse = "\u3001"),
-    # 原文：。這些波次的能力值誤差大，個人分數要小心解釋。細節見「測驗資訊」分頁 | 。
-    "\u3002\u9019\u4e9b\u6ce2\u6b21\u7684\u80fd\u529b\u503c\u8aa4\u5dee\u5927\uff0c\u500b\u4eba\u5206\u6578\u8981\u5c0f\u5fc3\u89e3\u91cb\u3002\u7d30\u7bc0\u898b\u300c\u6e2c\u9a57\u8cc7\u8a0a\u300d\u5206\u9801", rng, "\u3002",
+    shiny::tags$strong("\u6709\u6ce2\u6b21\u8981\u6ce8\u610f\uff1a"),
+    # 原文：、 | 。這些波次的個人分數要小心解釋。細節見「測驗資訊」分頁 | 。
+    paste0(paste(issues, collapse = "\u3001"), "\u3002\u9019\u4e9b\u6ce2\u6b21\u7684\u500b\u4eba\u5206\u6578\u8981\u5c0f\u5fc3\u89e3\u91cb\u3002\u7d30\u7bc0\u898b\u300c\u6e2c\u9a57\u8cc7\u8a0a\u300d\u5206\u9801", rng, "\u3002"),
     warn = TRUE
   )
 }
@@ -793,8 +795,8 @@ simple_split_ui <- function(ns, res) {
       shiny::tags$li(shiny::tags$strong("\u5206\u958b\u4f30\u8a08\uff08\u5efa\u8b70\uff09\uff1a"),
                      # 原文：把這題在變了的波次當成另一題。它不再用來把那些波次接在一起，
                      "\u628a\u9019\u984c\u5728\u8b8a\u4e86\u7684\u6ce2\u6b21\u7576\u6210\u53e6\u4e00\u984c\u3002\u5b83\u4e0d\u518d\u7528\u4f86\u628a\u90a3\u4e9b\u6ce2\u6b21\u63a5\u5728\u4e00\u8d77\uff0c",
-                     # 原文：但孩子在這題的作答仍然算進能力值。代價是共同題變少。
-                     "\u4f46\u5b69\u5b50\u5728\u9019\u984c\u7684\u4f5c\u7b54\u4ecd\u7136\u7b97\u9032\u80fd\u529b\u503c\u3002\u4ee3\u50f9\u662f\u5171\u540c\u984c\u8b8a\u5c11\u3002",
+                     # 原文：但這個人在這題的作答仍然算進能力值。代價是共同題變少。
+                     "\u4f46\u9019\u500b\u4eba\u5728\u9019\u984c\u7684\u4f5c\u7b54\u4ecd\u7136\u7b97\u9032\u80fd\u529b\u503c\u3002\u4ee3\u50f9\u662f\u5171\u540c\u984c\u8b8a\u5c11\u3002",
                      # 原文：依據：把不穩定的共同題移出共同題組（Kolen & Brennan, 2014）。
                      "\u4f9d\u64da\uff1a\u628a\u4e0d\u7a69\u5b9a\u7684\u5171\u540c\u984c\u79fb\u51fa\u5171\u540c\u984c\u7d44\uff08Kolen & Brennan, 2014\uff09\u3002"),
       # 原文：計分時排除：

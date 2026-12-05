@@ -58,8 +58,8 @@ lgm_read_hint <- function() {
     "\u8dd1\u5b8c\u770b summary() \u7684\u5169\u8655\u3002Intercepts \u4e0b\u7684 i \u662f\u6642\u9593\u70ba 0 \u6642\u7684\u5e73\u5747\u80fd\u529b\u503c\uff0cs \u662f\u6642\u9593\u6bcf\u589e\u52a0 1 \u5e73\u5747\u6210\u9577\u591a\u5c11",
     # 原文：（單位和分數一樣，WLE 是 logit）；s 的 P(>|z|) 小於 .05 表示平均有成長（正）或下降（負）。
     "\uff08\u55ae\u4f4d\u548c\u5206\u6578\u4e00\u6a23\uff0cWLE \u662f logit\uff09\uff1bs \u7684 P(>|z|) \u5c0f\u65bc .05 \u8868\u793a\u5e73\u5747\u6709\u6210\u9577\uff08\u6b63\uff09\u6216\u4e0b\u964d\uff08\u8ca0\uff09\u3002",
-    # 原文：Variances 下的 s 是每個人成長速度的差異，顯著表示孩子成長得不一樣快。
-    "Variances \u4e0b\u7684 s \u662f\u6bcf\u500b\u4eba\u6210\u9577\u901f\u5ea6\u7684\u5dee\u7570\uff0c\u986f\u8457\u8868\u793a\u5b69\u5b50\u6210\u9577\u5f97\u4e0d\u4e00\u6a23\u5feb\u3002"))
+    # 原文：Variances 下的 s 是每個人成長速度的差異，顯著表示每個人改變的速度不一樣。
+    "Variances \u4e0b\u7684 s \u662f\u6bcf\u500b\u4eba\u6210\u9577\u901f\u5ea6\u7684\u5dee\u7570\uff0c\u986f\u8457\u8868\u793a\u6bcf\u500b\u4eba\u6539\u8b8a\u7684\u901f\u5ea6\u4e0d\u4e00\u6a23\u3002"))
 }
 
 # 畫面：提醒、表、說明，再來是 SI
@@ -114,7 +114,7 @@ testinfo_warning_ui <- function(rl) {
   shiny::tagList(
     if (length(issues$extreme) > 0 && kitsui_extreme_scale_wide(rl)) kitDesign::kit_callout(
       # 原文：【留意】多數波次的地板或天花板超過 15%： | 、 | 。
-      shiny::tags$strong("\u3010\u7559\u610f\u3011\u591a\u6578\u6ce2\u6b21\u7684\u5730\u677f\u6216\u5929\u82b1\u677f\u8d85\u904e 15%\uff1a"), paste(issues$extreme, collapse = "\u3001"), "\u3002",
+      shiny::tags$strong("\u3010\u7559\u610f\u3011\u591a\u6578\u6ce2\u6b21\u7684\u5730\u677f\u6216\u5929\u82b1\u677f\u8d85\u904e 15%\uff1a"), paste0(paste(issues$extreme, collapse = "\u3001"), "\u3002"),
       # 原文：這是量表本身的特性（例如症狀量表多數人沒有症狀），不是哪一波出了問題，所以每一波照樣放進縱貫模式（growth.R、si.R）。
       "\u9019\u662f\u91cf\u8868\u672c\u8eab\u7684\u7279\u6027\uff08\u4f8b\u5982\u75c7\u72c0\u91cf\u8868\u591a\u6578\u4eba\u6c92\u6709\u75c7\u72c0\uff09\uff0c\u4e0d\u662f\u54ea\u4e00\u6ce2\u51fa\u4e86\u554f\u984c\uff0c\u6240\u4ee5\u6bcf\u4e00\u6ce2\u7167\u6a23\u653e\u9032\u7e31\u8cab\u6a21\u5f0f\uff08growth.R\u3001si.R\uff09\u3002",
       # 原文：能力值在那一端被壓扁，斜率變異和相關會偏低，信度也修不了；論文裡報各波的比例（方法描述已經寫好）。
@@ -123,7 +123,7 @@ testinfo_warning_ui <- function(rl) {
     ) else if (length(issues$extreme) > 0) kitDesign::kit_callout(
       # 原文：地板或天花板超過 15%： | 、 | 。
       # 原文：【要處理】地板或天花板超過 15%：
-      shiny::tags$strong("\u3010\u8981\u8655\u7406\u3011\u5730\u677f\u6216\u5929\u82b1\u677f\u8d85\u904e 15%\uff1a"), paste(issues$extreme, collapse = "\u3001"), "\u3002",
+      shiny::tags$strong("\u3010\u8981\u8655\u7406\u3011\u5730\u677f\u6216\u5929\u82b1\u677f\u8d85\u904e 15%\uff1a"), paste0(paste(issues$extreme, collapse = "\u3001"), "\u3002"),
       # 原文：題目對這些波次太容易（或太難），能力值在那一端被壓扁（見名詞小辭典的地板與天花板）。
       "\u984c\u76ee\u5c0d\u9019\u4e9b\u6ce2\u6b21\u592a\u5bb9\u6613\uff08\u6216\u592a\u96e3\uff09\uff0c\u80fd\u529b\u503c\u5728\u90a3\u4e00\u7aef\u88ab\u58d3\u6241\uff08\u898b\u540d\u8a5e\u5c0f\u8fad\u5178\u7684\u5730\u677f\u8207\u5929\u82b1\u677f\uff09\u3002",
       # 原文：信度處理的是誤差，修不了壓扁：論文裡照樣報這些波次的信度並寫出滿分或 0 分的比例（方法描述已經寫好）。
@@ -133,14 +133,14 @@ testinfo_warning_ui <- function(rl) {
     if (length(issues$mild) > 0) kitDesign::kit_callout(
       # 原文：滿分或 0 分超過 5%： | 、 | 。
       # 原文：【留意】滿分或 0 分超過 5%：
-      shiny::tags$strong("\u3010\u7559\u610f\u3011\u6eff\u5206\u6216 0 \u5206\u8d85\u904e 5%\uff1a"), paste(issues$mild, collapse = "\u3001"), "\u3002",
+      shiny::tags$strong("\u3010\u7559\u610f\u3011\u6eff\u5206\u6216 0 \u5206\u8d85\u904e 5%\uff1a"), paste0(paste(issues$mild, collapse = "\u3001"), "\u3002"),
       # 原文：成長模式的斜率變異與截距–斜率相關會偏低，信度校正修不了。斜率平均受影響較小。
       "\u6210\u9577\u6a21\u5f0f\u7684\u659c\u7387\u8b8a\u7570\u8207\u622a\u8ddd\u2013\u659c\u7387\u76f8\u95dc\u6703\u504f\u4f4e\uff0c\u4fe1\u5ea6\u6821\u6b63\u4fee\u4e0d\u4e86\u3002\u659c\u7387\u5e73\u5747\u53d7\u5f71\u97ff\u8f03\u5c0f\u3002"
     ),
     if (length(issues$few) > 0) kitDesign::kit_callout(
       # 原文：題數少於 3 題： | 、 | 。
       # 原文：【要處理】題數少於 3 題：
-      shiny::tags$strong("\u3010\u8981\u8655\u7406\u3011\u984c\u6578\u5c11\u65bc 3 \u984c\uff1a"), paste(issues$few, collapse = "\u3001"), "\u3002",
+      shiny::tags$strong("\u3010\u8981\u8655\u7406\u3011\u984c\u6578\u5c11\u65bc 3 \u984c\uff1a"), paste0(paste(issues$few, collapse = "\u3001"), "\u3002"),
       # 原文：分數只有很少幾種可能值。
       "\u5206\u6578\u53ea\u6709\u5f88\u5c11\u5e7e\u7a2e\u53ef\u80fd\u503c\u3002",
       warn = TRUE
@@ -148,9 +148,9 @@ testinfo_warning_ui <- function(rl) {
     if (length(issues$low) > 0) kitDesign::kit_callout(
       # 原文：Bechger 信度低於 .5： | 、 | 。
       # 原文：【要小心】Bechger 信度低於 .5：
-      shiny::tags$strong("\u3010\u8981\u5c0f\u5fc3\u3011Bechger \u4fe1\u5ea6\u4f4e\u65bc .5\uff1a"), paste(issues$low, collapse = "\u3001"), "\u3002",
-      # 原文：這些波次的個人分數誤差大，個別兒童的分數要小心解釋。
-      "\u9019\u4e9b\u6ce2\u6b21\u7684\u500b\u4eba\u5206\u6578\u8aa4\u5dee\u5927\uff0c\u500b\u5225\u5152\u7ae5\u7684\u5206\u6578\u8981\u5c0f\u5fc3\u89e3\u91cb\u3002",
+      shiny::tags$strong("\u3010\u8981\u5c0f\u5fc3\u3011Bechger \u4fe1\u5ea6\u4f4e\u65bc .5\uff1a"), paste0(paste(issues$low, collapse = "\u3001"), "\u3002"),
+      # 原文：這些波次的分數誤差大，個人的分數要小心解釋。
+      "\u9019\u4e9b\u6ce2\u6b21\u7684\u5206\u6578\u8aa4\u5dee\u5927\uff0c\u500b\u4eba\u7684\u5206\u6578\u8981\u5c0f\u5fc3\u89e3\u91cb\u3002",
       warn = TRUE
     )
   )
@@ -200,7 +200,7 @@ validity_ui <- function(ns, v) {
     shiny::h4("\u7d50\u69cb\u6548\u5ea6\uff08\u55ae\u5411\u5ea6\uff09"),
     if (length(issues) > 0) kitDesign::kit_callout(
       # 原文：沒有達到良好適配的波次： | 、 | 。
-      shiny::tags$strong("\u6c92\u6709\u9054\u5230\u826f\u597d\u9069\u914d\u7684\u6ce2\u6b21\uff1a"), paste(issues, collapse = "\u3001"), "\u3002",
+      shiny::tags$strong("\u6c92\u6709\u9054\u5230\u826f\u597d\u9069\u914d\u7684\u6ce2\u6b21\uff1a"), paste0(paste(issues, collapse = "\u3001"), "\u3002"),
       # 原文：這些波次的題目可能不只測一個能力（或有幾題彼此特別相關）。看一下這一波的題目內容；
       "\u9019\u4e9b\u6ce2\u6b21\u7684\u984c\u76ee\u53ef\u80fd\u4e0d\u53ea\u6e2c\u4e00\u500b\u80fd\u529b\uff08\u6216\u6709\u5e7e\u984c\u5f7c\u6b64\u7279\u5225\u76f8\u95dc\uff09\u3002\u770b\u4e00\u4e0b\u9019\u4e00\u6ce2\u7684\u984c\u76ee\u5167\u5bb9\uff1b",
       # 原文：論文裡照實報告這些數字。
