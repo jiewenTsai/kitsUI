@@ -53,7 +53,7 @@ test_that("示範資料：選好欄位、按開始計算，結果與下載都出
     expect_setequal(zip::zip_list(zipfile)$filename,
                     c("items.csv", "fit.csv", "stability.csv", "stability_steps.csv",
                       "waves.csv", "test_info.csv", "scores.csv", "scores_long.csv", "patterns.csv", "table.csv", "method.txt",
-                      "code.R", "growth.R", "si.R", "emo_demo.csv", "README.txt"))
+                      "code.R", "growth.R", "growth_mplus.R", "si.R", "emo_demo.csv", "README.txt"))
     # 計分時排除 emo3：能力值換了，題目參數不變
     before <- kit_test_dl_csv(output, session, "dl_scores")$ability_t4
     session$setInputs(score_mode = "exclude", exclude = "emo3")
@@ -140,7 +140,7 @@ test_that("測驗資訊分頁：還沒算時是說明；算好後有表、提醒
                 "ability_t4 ~~", "f4 ~ f3", "SI 的方法段落範本",
                 "ability_t1 是 G1、ability_t2 是 G2", "什麼時候要用",
                 "縱貫分析：", "G1、G2、G3 可以放進成長模式；G4 不建議", "【要處理】", "名詞小辭典",
-                "論文裡報這個", "分離信度在滿分或 0 分多的波次會偏低很多")) {
+                "論文要報的信度", "這不代表測驗壞掉", "TLI 大於 1 是正常的")) {
       expect_match(html, s, fixed = TRUE)
     }
     expect_false(grepl("橘色", html, fixed = TRUE))
@@ -197,4 +197,32 @@ test_that("結果頁不再計分一次；排除題目時信度等到要看才算
     # 3 = 上面直接呼叫的那一次 kitsui_simple_score()
     expect_equal(c(n$kitsui_simple_score_quick, n$kitsui_simple_score_slow), c(3, 3))
   })
+})
+
+test_that("名詞小辭典每個名詞只在一頁；簡易模式有 Mplus 語法；bechger、error_var 到小數第四位", {
+  g <- kitsui_simple_glossary()
+  expect_setequal(unique(g$page), c("simple", "testinfo"))
+  expect_false(any(duplicated(g$term)))
+  expect_false(any(grepl("^誤差變異數（error_var）$", g$term)))
+  expect_true(all(grepl("reliability of the WLE|single-indicator|latent growth", g$term[g$page == "testinfo"]) |
+                    g$page[g$page == "testinfo"] == "testinfo"))
+  s <- as.character(simple_glossary_ui("simple"))
+  ti <- as.character(simple_glossary_ui("testinfo"))
+  expect_match(s, "partial credit model")
+  expect_no_match(s, "reliability of the WLE")
+  expect_match(ti, "reliability of the WLE")
+  expect_no_match(ti, "partial credit model")
+  # 判斷依據只留跨波穩定性的規則與限制
+  b <- as.character(simple_basis_ui())
+  expect_match(b, "限制")
+  expect_no_match(b, "信度、地板與天花板")
+  m <- kitsui_simple_growth_mplus(1:4)
+  expect_match(m, "i s | D1T1@0 D1T2@1 D1T3@2 D1T4@3;", fixed = TRUE)
+  expect_match(m, "和 growth.R 相同", fixed = TRUE)
+  expect_match(m, "scores[[\"ability_t4\"]]", fixed = TRUE)
+  d <- testinfo_display(data.frame(wave = "G1", n_items = 5, n = 4, floor = 0, ceiling = .1, bechger = .61953,
+                                   error_var = NA_real_, alpha = .6, omega = .6, separation = .5, time = 1))
+  expect_equal(d$bechger, structure("0.6195", kit_right = TRUE))
+  expect_true(is.na(d$error_var))
+  expect_equal(kit_table_align(d), "lrrllrrrrr")
 })

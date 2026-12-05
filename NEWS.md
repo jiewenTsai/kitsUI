@@ -36,6 +36,20 @@ frozen report); items 1, 2, 3, 5 and 6 of the change list of 2026-12-05.
     the plot legend is explained in Chinese.
   * Growth syntax says what to read in `summary()`, and the Mplus part says Mplus needs a
     license (lgm.R gives the same model).
+* One explanation per thing (a second usability pass):
+  * The glossary is split: reliability, floor and ceiling, SI (with `error_var`), growth model,
+    FIML, structural validity and EAP are only on 測驗資訊; model, ability, item fit and item
+    stability terms are only in simple mode. Each glossary ends with a line pointing to the other.
+    The separate `error_var` entry is folded into the SI entry.
+    The structural-validity entry is gone; its one new point (TLI above 1 is normal) moved
+    into the note under the validity table.
+  * 測驗資訊 drops the formula box (the Bechger formula is in the glossary), the long column note
+    (now three short lines that point to the glossary) and the SI definition above si.R.
+  * Simple mode's 「判斷依據與文獻」 lists only the item-stability rule and the limits; the other
+    items repeated the 「怎麼看」 hints and the glossary. method.txt keeps the full list.
+  * `bechger` and `error_var` in the 測驗資訊 table show four decimals.
+* Simple mode has Mplus syntax for the growth model (growth_mplus.R, MplusAutomation), the same
+  model as growth.R; it is in the page and in the zip. The Mplus note is one helper for both pages.
 * Score files:
   * A blank reliability cell stays blank (source `none`, no `error_var`): the separation
     reliability is no longer filled in, because it is far too low when many children have 0 or

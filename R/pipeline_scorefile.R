@@ -248,8 +248,11 @@ kitsui_scorefile_short <- function(map) {
 #' 分數欄換成 Mplus 能用的短名 D1T1…（構面 d、波次 t），對照寫在建資料的那幾行；
 #' 輸入檔與資料檔由 mplusModeler() 寫出（lgm_D1.inp），所以不用另外的 .dat 與列號對照
 #' @return 一段 R 腳本（lgm_mplus.R）
+#' @param same 腳本註解裡說「和哪個檔相同」；header 是第二行的註解（簡易模式用另一句）
 #' @noRd
-kitsui_scorefile_mplus <- function(map, times, file = "scores.csv", codes = numeric()) {
+kitsui_scorefile_mplus <- function(map, times, file = "scores.csv", codes = numeric(), same = "lgm.R",
+                                   # 原文：# 分數檔：每人一列，每個構面每一波一個能力值
+                                   header = "# \u5206\u6578\u6a94\uff1a\u6bcf\u4eba\u4e00\u5217\uff0c\u6bcf\u500b\u69cb\u9762\u6bcf\u4e00\u6ce2\u4e00\u500b\u80fd\u529b\u503c") {
   short <- kitsui_scorefile_short(map)
   waves <- unique(map$wave)
   domains <- unique(map$domain)
@@ -273,16 +276,15 @@ kitsui_scorefile_mplus <- function(map, times, file = "scores.csv", codes = nume
   })
   paste(c(
     "library(MplusAutomation)",
-    # 原文：# 分數檔：每人一列，每個構面每一波一個能力值
-    "# \u5206\u6578\u6a94\uff1a\u6bcf\u4eba\u4e00\u5217\uff0c\u6bcf\u500b\u69cb\u9762\u6bcf\u4e00\u6ce2\u4e00\u500b\u80fd\u529b\u503c",
+    header,
     kitsui_scorefile_read_lines(file, map$score, codes),
     # 原文：# Mplus 的欄名最多 8 個字：D1T1 是第 1 個構面第 1 波
     "# Mplus \u7684\u6b04\u540d\u6700\u591a 8 \u500b\u5b57\uff1aD1T1 \u662f\u7b2c 1 \u500b\u69cb\u9762\u7b2c 1 \u6ce2",
     "mplus_data <- data.frame(",
     sprintf("  %s = as.numeric(scores[[%s]])%s", short, vapply(map$score, kitsui_r, ""), c(rep(",", length(short) - 1), "")),
     ")",
-    # 原文：# 潛在成長模式：和 lgm.R 相同（殘差變異數自由估計，不做信度校正）。
-    "# \u6f5b\u5728\u6210\u9577\u6a21\u5f0f\uff1a\u548c lgm.R \u76f8\u540c\uff08\u6b98\u5dee\u8b8a\u7570\u6578\u81ea\u7531\u4f30\u8a08\uff0c\u4e0d\u505a\u4fe1\u5ea6\u6821\u6b63\uff09\u3002",
+    # 原文：# 潛在成長模式：和 %s 相同（殘差變異數自由估計，不做信度校正）。
+    sprintf("# \u6f5b\u5728\u6210\u9577\u6a21\u5f0f\uff1a\u548c %s \u76f8\u540c\uff08\u6b98\u5dee\u8b8a\u7570\u6578\u81ea\u7531\u4f30\u8a08\uff0c\u4e0d\u505a\u4fe1\u5ea6\u6821\u6b63\uff09\u3002", same),
     # 原文：# 要先裝好 Mplus；某一波沒來的人用 Mplus 預設的 FIML
     "# \u8981\u5148\u88dd\u597d Mplus\uff1b\u67d0\u4e00\u6ce2\u6c92\u4f86\u7684\u4eba\u7528 Mplus \u9810\u8a2d\u7684 FIML",
     "",

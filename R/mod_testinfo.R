@@ -411,25 +411,12 @@ scorefile_body_ui <- function(ns, s) {
         "\u6240\u4ee5\u4e0d\u9700\u8981\u6821\u6b63\uff08Bollen & Curran, 2006\uff09\u3002")),
       lgm_read_hint(),
       kitDesign::kit_code(kitsui_scorefile_lavaan(s$map, s$times, file, codes), label = "lgm.R"),
-      kitDesign::kit_detail(
-        # 原文：Mplus 語法（MplusAutomation）
-        "Mplus \u8a9e\u6cd5\uff08MplusAutomation\uff09",
-        shiny::tags$p(class = "kit-hint", paste0(
-          # 原文：Mplus 是要授權的付費軟體；沒有的話用上面的 lgm.R 就好，模式相同。
-          "Mplus \u662f\u8981\u6388\u6b0a\u7684\u4ed8\u8cbb\u8edf\u9ad4\uff1b\u6c92\u6709\u7684\u8a71\u7528\u4e0a\u9762\u7684 lgm.R \u5c31\u597d\uff0c\u6a21\u5f0f\u76f8\u540c\u3002",
-          # 原文：有 Mplus 時用 R 套件 MplusAutomation 執行。Mplus 的欄名最多 8 個字，
-          "\u6709 Mplus \u6642\u7528 R \u5957\u4ef6 MplusAutomation \u57f7\u884c\u3002Mplus \u7684\u6b04\u540d\u6700\u591a 8 \u500b\u5b57\uff0c",
-          # 原文：所以腳本把分數欄換成 D1T1（第 1 個構面第 1 波）這樣的短名，再由 mplusModeler() 寫出輸入檔、
-          "\u6240\u4ee5\u8173\u672c\u628a\u5206\u6578\u6b04\u63db\u6210 D1T1\uff08\u7b2c 1 \u500b\u69cb\u9762\u7b2c 1 \u6ce2\uff09\u9019\u6a23\u7684\u77ed\u540d\uff0c\u518d\u7531 mplusModeler() \u5beb\u51fa\u8f38\u5165\u6a94\u3001",
-          # 原文：資料檔並執行 Mplus。
-          "\u8cc7\u6599\u6a94\u4e26\u57f7\u884c Mplus\u3002")),
-        kitDesign::kit_code(kitsui_scorefile_mplus(s$map, s$times, file, codes), label = "lgm_mplus.R")
-      ),
+      mplus_detail_ui(kitsui_scorefile_mplus(s$map, s$times, file, codes), "lgm.R", "lgm_mplus.R"),
       # 原文：方法段落範本
       kitDesign::kit_detail("\u65b9\u6cd5\u6bb5\u843d\u7bc4\u672c", simple_method_ui(kitsui_scorefile_method(s$times)))
     ),
     # 原文：名詞小辭典
-    kitDesign::kit_detail("\u540d\u8a5e\u5c0f\u8fad\u5178", simple_glossary_ui())
+    kitDesign::kit_detail("\u540d\u8a5e\u5c0f\u8fad\u5178", simple_glossary_ui("testinfo"))
   )
 }
 
@@ -460,40 +447,13 @@ testinfo_body_ui <- function(ns, res) {
     shiny::tags$div(class = "kit-table-scroll", shiny::tableOutput(ns("table"))),
     shiny::tags$div(class = "kit-downloads", ui_download(ns("dl_testinfo"))),
     shiny::tags$p(class = "kit-hint", paste0(
-      # 原文：n_items 是這一波有人作答的題數，n 是人數。floor、ceiling 是 0 分與滿分（有作答的題都拿最高分）的比例，
-      "n_items \u662f\u9019\u4e00\u6ce2\u6709\u4eba\u4f5c\u7b54\u7684\u984c\u6578\uff0cn \u662f\u4eba\u6578\u3002floor\u3001ceiling \u662f 0 \u5206\u8207\u6eff\u5206\uff08\u6709\u4f5c\u7b54\u7684\u984c\u90fd\u62ff\u6700\u9ad8\u5206\uff09\u7684\u6bd4\u4f8b\uff0c",
-      # 原文：超過 5% 時有藍色的【留意】，超過 15% 時有黃色的【要處理】。
-      "\u8d85\u904e 5% \u6642\u6709\u85cd\u8272\u7684\u3010\u7559\u610f\u3011\uff0c\u8d85\u904e 15% \u6642\u6709\u9ec3\u8272\u7684\u3010\u8981\u8655\u7406\u3011\u3002",
-      # 原文：bechger 是 Bechger 信度（估計能力值的信度，由模式算出，不需要重測）：論文裡報這個（方法描述已經寫好）。
-      "bechger \u662f Bechger \u4fe1\u5ea6\uff08\u4f30\u8a08\u80fd\u529b\u503c\u7684\u4fe1\u5ea6\uff0c\u7531\u6a21\u5f0f\u7b97\u51fa\uff0c\u4e0d\u9700\u8981\u91cd\u6e2c\uff09\uff1a\u8ad6\u6587\u88e1\u5831\u9019\u500b\uff08\u65b9\u6cd5\u63cf\u8ff0\u5df2\u7d93\u5beb\u597d\uff09\u3002",
-      # 原文：error_var 是 SI 用的誤差變異數（見下面）。
-      "error_var \u662f SI \u7528\u7684\u8aa4\u5dee\u8b8a\u7570\u6578\uff08\u898b\u4e0b\u9762\uff09\u3002",
-      # 原文：alpha、omega、separation（分離信度）只當參考：α、ω 用原始分數、只用每一題都有作答的人；
-      "alpha\u3001omega\u3001separation\uff08\u5206\u96e2\u4fe1\u5ea6\uff09\u53ea\u7576\u53c3\u8003\uff1a\u03b1\u3001\u03c9 \u7528\u539f\u59cb\u5206\u6578\u3001\u53ea\u7528\u6bcf\u4e00\u984c\u90fd\u6709\u4f5c\u7b54\u7684\u4eba\uff1b",
-      # 原文：分離信度在滿分或 0 分多的波次會偏低很多（例如只有 .1 多），這不代表測驗壞掉，是它的算法在那一端不準。
-      "\u5206\u96e2\u4fe1\u5ea6\u5728\u6eff\u5206\u6216 0 \u5206\u591a\u7684\u6ce2\u6b21\u6703\u504f\u4f4e\u5f88\u591a\uff08\u4f8b\u5982\u53ea\u6709 .1 \u591a\uff09\uff0c\u9019\u4e0d\u4ee3\u8868\u6e2c\u9a57\u58de\u6389\uff0c\u662f\u5b83\u7684\u7b97\u6cd5\u5728\u90a3\u4e00\u7aef\u4e0d\u6e96\u3002",
-      # 原文：下載的 CSV 另外有 n_complete（α、ω 用的人數）、ability_mean、ability_sd（估計的能力分布）
-      "\u4e0b\u8f09\u7684 CSV \u53e6\u5916\u6709 n_complete\uff08\u03b1\u3001\u03c9 \u7528\u7684\u4eba\u6578\uff09\u3001ability_mean\u3001ability_sd\uff08\u4f30\u8a08\u7684\u80fd\u529b\u5206\u5e03\uff09",
-      # 原文：與 var_wle（能力值的變異數）。名詞的定義見這一頁最下面的名詞小辭典。
-      "\u8207 var_wle\uff08\u80fd\u529b\u503c\u7684\u8b8a\u7570\u6578\uff09\u3002\u540d\u8a5e\u7684\u5b9a\u7fa9\u898b\u9019\u4e00\u9801\u6700\u4e0b\u9762\u7684\u540d\u8a5e\u5c0f\u8fad\u5178\u3002"
+      # 原文：n_items 是這一波有人作答的題數，n 是人數，floor、ceiling 是 0 分與滿分的比例。
+      "n_items \u662f\u9019\u4e00\u6ce2\u6709\u4eba\u4f5c\u7b54\u7684\u984c\u6578\uff0cn \u662f\u4eba\u6578\uff0cfloor\u3001ceiling \u662f 0 \u5206\u8207\u6eff\u5206\u7684\u6bd4\u4f8b\u3002",
+      # 原文：bechger 是論文要報的信度，error_var 是 SI 用的誤差變異數（見下面）；alpha、omega、separation 只當參考。
+      "bechger \u662f\u8ad6\u6587\u8981\u5831\u7684\u4fe1\u5ea6\uff0cerror_var \u662f SI \u7528\u7684\u8aa4\u5dee\u8b8a\u7570\u6578\uff08\u898b\u4e0b\u9762\uff09\uff1balpha\u3001omega\u3001separation \u53ea\u7576\u53c3\u8003\u3002",
+      # 原文：下載的 CSV 另外有 n_complete、ability_mean、ability_sd 與 var_wle。每一欄的定義與公式在這一頁最下面的名詞小辭典。
+      "\u4e0b\u8f09\u7684 CSV \u53e6\u5916\u6709 n_complete\u3001ability_mean\u3001ability_sd \u8207 var_wle\u3002\u6bcf\u4e00\u6b04\u7684\u5b9a\u7fa9\u8207\u516c\u5f0f\u5728\u9019\u4e00\u9801\u6700\u4e0b\u9762\u7684\u540d\u8a5e\u5c0f\u8fad\u5178\u3002"
     )),
-    kitDesign::kit_detail(
-      # 原文：公式
-      "\u516c\u5f0f",
-      shiny::withMathJax(
-        # 原文：估計能力值的信度（Bechger et al., 2003）：真分數 \\(T = E[\\mathrm{WLE} \\mid \\theta]\\)，
-        shiny::tags$p("\u4f30\u8a08\u80fd\u529b\u503c\u7684\u4fe1\u5ea6\uff08Bechger et al., 2003\uff09\uff1a\u771f\u5206\u6578 \\(T = E[\\mathrm{WLE} \\mid \\theta]\\)\uff0c",
-                      # 原文：是能力為 \\(\\theta\\) 的兒童在所有可能的作答下 WLE 的平均。信度是 T 的變異占 WLE 變異的比例。
-                      "\u662f\u80fd\u529b\u70ba \\(\\theta\\) \u7684\u5152\u7ae5\u5728\u6240\u6709\u53ef\u80fd\u7684\u4f5c\u7b54\u4e0b WLE \u7684\u5e73\u5747\u3002\u4fe1\u5ea6\u662f T \u7684\u8b8a\u7570\u5360 WLE \u8b8a\u7570\u7684\u6bd4\u4f8b\u3002",
-                      # 原文：這個值不需要重測資料：用題目參數算出每個 \\(\\theta\\) 的 WLE 平均與變異數，
-                      "\u9019\u500b\u503c\u4e0d\u9700\u8981\u91cd\u6e2c\u8cc7\u6599\uff1a\u7528\u984c\u76ee\u53c3\u6578\u7b97\u51fa\u6bcf\u500b \\(\\theta\\) \u7684 WLE \u5e73\u5747\u8207\u8b8a\u7570\u6578\uff0c",
-                      # 原文：再在該波估計的能力分布 \\(N(\\mu, \\sigma^2)\\) 上取平均：
-                      "\u518d\u5728\u8a72\u6ce2\u4f30\u8a08\u7684\u80fd\u529b\u5206\u5e03 \\(N(\\mu, \\sigma^2)\\) \u4e0a\u53d6\u5e73\u5747\uff1a"),
-        shiny::tags$div("$$\\rho = \\frac{\\mathrm{Var}(T)}{\\mathrm{Var}(T) + E[\\mathrm{Var}(\\mathrm{WLE} \\mid \\theta)]}$$"),
-        # 原文：SI 的誤差變異數 = (1 − ρ) × 樣本 Var(WLE)
-        shiny::tags$p("SI \u7684\u8aa4\u5dee\u8b8a\u7570\u6578 = (1 \u2212 \u03c1) \u00d7 \u6a23\u672c Var(WLE)")
-      )
-    ),
     validity_ui(ns, res$validity),
     # 原文：單指標信度校正（SI）
     shiny::h4("\u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08SI\uff09"),
@@ -503,9 +463,7 @@ testinfo_body_ui <- function(ns, res) {
       # 原文：用前一波的能力值預測後一波，或用能力值預測其他變項。能力值有測量誤差，不校正時係數會被低估。
       "\u7528\u524d\u4e00\u6ce2\u7684\u80fd\u529b\u503c\u9810\u6e2c\u5f8c\u4e00\u6ce2\uff0c\u6216\u7528\u80fd\u529b\u503c\u9810\u6e2c\u5176\u4ed6\u8b8a\u9805\u3002\u80fd\u529b\u503c\u6709\u6e2c\u91cf\u8aa4\u5dee\uff0c\u4e0d\u6821\u6b63\u6642\u4fc2\u6578\u6703\u88ab\u4f4e\u4f30\u3002",
       # 原文：只比較各波的平均、或跑潛在成長模式（簡易模式的 growth.R），不需要 SI。
-      "\u53ea\u6bd4\u8f03\u5404\u6ce2\u7684\u5e73\u5747\u3001\u6216\u8dd1\u6f5b\u5728\u6210\u9577\u6a21\u5f0f\uff08\u7c21\u6613\u6a21\u5f0f\u7684 growth.R\uff09\uff0c\u4e0d\u9700\u8981 SI\u3002",
-      # 原文：SI 把每一波的能力值當作潛在變項的唯一指標，誤差變異數固定為上表的 error_var。
-      "SI \u628a\u6bcf\u4e00\u6ce2\u7684\u80fd\u529b\u503c\u7576\u4f5c\u6f5b\u5728\u8b8a\u9805\u7684\u552f\u4e00\u6307\u6a19\uff0c\u8aa4\u5dee\u8b8a\u7570\u6578\u56fa\u5b9a\u70ba\u4e0a\u8868\u7684 error_var\u3002"
+      "\u53ea\u6bd4\u8f03\u5404\u6ce2\u7684\u5e73\u5747\u3001\u6216\u8dd1\u6f5b\u5728\u6210\u9577\u6a21\u5f0f\uff08\u7c21\u6613\u6a21\u5f0f\u7684 growth.R\uff09\uff0c\u4e0d\u9700\u8981 SI\u3002"
     )),
     shiny::tags$p(class = "kit-hint", paste0(
       # 原文：語法讀簡易模式下載的 scores.csv（每人一列），
@@ -519,7 +477,7 @@ testinfo_body_ui <- function(ns, res) {
     # 原文：SI 的方法段落範本（用了 si.R 才貼）
     kitDesign::kit_detail("SI \u7684\u65b9\u6cd5\u6bb5\u843d\u7bc4\u672c\uff08\u7528\u4e86 si.R \u624d\u8cbc\uff09", simple_method_ui(kitsui_simple_si_method())),
     # 原文：名詞小辭典
-    kitDesign::kit_detail("\u540d\u8a5e\u5c0f\u8fad\u5178", simple_glossary_ui())
+    kitDesign::kit_detail("\u540d\u8a5e\u5c0f\u8fad\u5178", simple_glossary_ui("testinfo"))
   )
 }
 
@@ -580,13 +538,15 @@ testinfo_summary_ui <- function(rl) {
             paste(rl$wave[bad], collapse = "\u3001"), paste(avoid, collapse = "\uff1b"))))
 }
 
-# 畫面上的表：比例寫成百分比；沒有波次時不列 wave
+# 畫面上的表：比例寫成百分比；bechger、error_var 到小數第四位；沒有波次時不列 wave
 testinfo_display <- function(rl) {
   d <- rl |>
     dplyr::mutate(floor = kitsui_pct(.data$floor), ceiling = kitsui_pct(.data$ceiling)) |>
     dplyr::select("wave", "n_items", "n", "floor", "ceiling", "bechger", "error_var", "alpha", "omega",
                   "separation")
   if (all(!nzchar(d$wave))) d$wave <- NULL
+  d$bechger <- kit_fixed(d$bechger, 4)
+  d$error_var <- kit_fixed(d$error_var, 4)
   d
 }
 
@@ -627,8 +587,8 @@ validity_ui <- function(ns, v) {
       "\u53ea\u6709 3 \u984c\u6642\u6a21\u5f0f\u525b\u597d\u8b58\u5225\uff0c\u6c92\u6709\u9069\u914d\u5ea6\uff08\u7559\u7a7a\uff09\u3002eigen_ratio \u662f\u591a\u5206\u683c\u76f8\u95dc\u77e9\u9663\u7b2c\u4e00\u8207\u7b2c\u4e8c\u7279\u5fb5\u503c\u7684\u6bd4\uff0c",
       # 原文：first_share 是第一個成分解釋的變異比例，n_parallel 是平行分析建議的成分數（1 就是單向度；R 套件 psych）。
       "first_share \u662f\u7b2c\u4e00\u500b\u6210\u5206\u89e3\u91cb\u7684\u8b8a\u7570\u6bd4\u4f8b\uff0cn_parallel \u662f\u5e73\u884c\u5206\u6790\u5efa\u8b70\u7684\u6210\u5206\u6578\uff081 \u5c31\u662f\u55ae\u5411\u5ea6\uff1bR \u5957\u4ef6 psych\uff09\u3002",
-      # 原文：只用這一波有人作答、而且有兩種以上分數的題。
-      "\u53ea\u7528\u9019\u4e00\u6ce2\u6709\u4eba\u4f5c\u7b54\u3001\u800c\u4e14\u6709\u5169\u7a2e\u4ee5\u4e0a\u5206\u6578\u7684\u984c\u3002")),
+      # 原文：只用這一波有人作答、而且有兩種以上分數的題。TLI 大於 1 是正常的，表示適配很好。
+      "\u53ea\u7528\u9019\u4e00\u6ce2\u6709\u4eba\u4f5c\u7b54\u3001\u800c\u4e14\u6709\u5169\u7a2e\u4ee5\u4e0a\u5206\u6578\u7684\u984c\u3002TLI \u5927\u65bc 1 \u662f\u6b63\u5e38\u7684\uff0c\u8868\u793a\u9069\u914d\u5f88\u597d\u3002")),
     # 原文：結構效度的方法段落範本
     kitDesign::kit_detail("\u7d50\u69cb\u6548\u5ea6\u7684\u65b9\u6cd5\u6bb5\u843d\u7bc4\u672c", simple_method_ui(kitsui_simple_validity_method(v)))
   )
@@ -647,4 +607,20 @@ validity_display <- function(v) {
   if (all(!nzchar(d$note))) d$note <- NULL
   if (all(!nzchar(d$wave))) d$wave <- NULL
   d
+}
+
+# Mplus 語法的收合區塊（測驗資訊的分數檔與簡易模式共用）：same 是模式相同的 lavaan 檔名
+mplus_detail_ui <- function(code, same, label) {
+  kitDesign::kit_detail(
+    # 原文：Mplus 語法（MplusAutomation）
+    "Mplus \u8a9e\u6cd5\uff08MplusAutomation\uff09",
+    shiny::tags$p(class = "kit-hint", sprintf(paste0(
+      # 原文：Mplus 是要授權的付費軟體；沒有的話用上面的 %s 就好，模式相同。
+      "Mplus \u662f\u8981\u6388\u6b0a\u7684\u4ed8\u8cbb\u8edf\u9ad4\uff1b\u6c92\u6709\u7684\u8a71\u7528\u4e0a\u9762\u7684 %s \u5c31\u597d\uff0c\u6a21\u5f0f\u76f8\u540c\u3002",
+      # 原文：有 Mplus 時用 R 套件 MplusAutomation 執行：腳本把分數欄換成 D1T1 這樣的短名（Mplus 的欄名最多 8 個字），
+      "\u6709 Mplus \u6642\u7528 R \u5957\u4ef6 MplusAutomation \u57f7\u884c\uff1a\u8173\u672c\u628a\u5206\u6578\u6b04\u63db\u6210 D1T1 \u9019\u6a23\u7684\u77ed\u540d\uff08Mplus \u7684\u6b04\u540d\u6700\u591a 8 \u500b\u5b57\uff09\uff0c",
+      # 原文：再由 mplusModeler() 寫出輸入檔、資料檔並執行 Mplus。
+      "\u518d\u7531 mplusModeler() \u5beb\u51fa\u8f38\u5165\u6a94\u3001\u8cc7\u6599\u6a94\u4e26\u57f7\u884c Mplus\u3002"), same)),
+    kitDesign::kit_code(code, label = label)
+  )
 }

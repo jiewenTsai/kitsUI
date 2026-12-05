@@ -1279,23 +1279,23 @@ kitsui_simple_glossary <- function() {
            "\u5728\u6240\u6709\u53ef\u80fd\u7684\u4f5c\u7b54\u4e0b\uff0cWLE \u7684\u5e73\u5747\u662f\u4ed6\u7684\u771f\u5206\u6578 \\(T = E[\\hat{\\theta} \\mid \\theta]\\)\uff1b",
            # 原文：Bechger 信度是真分數的變異占 WLE 變異的比例。不需要重測資料：用題目參數和這一波估計的能力分布就能算出。
            "Bechger \u4fe1\u5ea6\u662f\u771f\u5206\u6578\u7684\u8b8a\u7570\u5360 WLE \u8b8a\u7570\u7684\u6bd4\u4f8b\u3002\u4e0d\u9700\u8981\u91cd\u6e2c\u8cc7\u6599\uff1a\u7528\u984c\u76ee\u53c3\u6578\u548c\u9019\u4e00\u6ce2\u4f30\u8a08\u7684\u80fd\u529b\u5206\u5e03\u5c31\u80fd\u7b97\u51fa\u3002",
-           # 原文：論文報這個（測驗資訊分頁的 bechger 欄）。滿分或 0 分多時，能力值在那一端被壓扁，信度也修不了這一點。
-           "\u8ad6\u6587\u5831\u9019\u500b\uff08\u6e2c\u9a57\u8cc7\u8a0a\u5206\u9801\u7684 bechger \u6b04\uff09\u3002\u6eff\u5206\u6216 0 \u5206\u591a\u6642\uff0c\u80fd\u529b\u503c\u5728\u90a3\u4e00\u7aef\u88ab\u58d3\u6241\uff0c\u4fe1\u5ea6\u4e5f\u4fee\u4e0d\u4e86\u9019\u4e00\u9ede\u3002"),
+           # 原文：論文報這個（表裡的 bechger 欄）。滿分或 0 分多時，能力值在那一端被壓扁，信度也修不了這一點。
+           "\u8ad6\u6587\u5831\u9019\u500b\uff08\u8868\u88e1\u7684 bechger \u6b04\uff09\u3002\u6eff\u5206\u6216 0 \u5206\u591a\u6642\uff0c\u80fd\u529b\u503c\u5728\u90a3\u4e00\u7aef\u88ab\u58d3\u6241\uff0c\u4fe1\u5ea6\u4e5f\u4fee\u4e0d\u4e86\u9019\u4e00\u9ede\u3002"),
     paste0("\\rho_B = \\frac{\\mathrm{Var}(E[\\hat{\\theta} \\mid \\theta])}",
            "{\\mathrm{Var}(E[\\hat{\\theta} \\mid \\theta]) + E[\\mathrm{Var}(\\hat{\\theta} \\mid \\theta)]}"),
     # 原文：分離信度（person separation reliability; Wright & Masters, 1982）
     "\u5206\u96e2\u4fe1\u5ea6\uff08person separation reliability; Wright & Masters, 1982\uff09",
-    # 原文：WLE 能力值的變異數裡，真分數占多少，在測驗資訊分頁的 separation 欄。滿分與 0 分的人 SE 很大，
-    paste0("WLE \u80fd\u529b\u503c\u7684\u8b8a\u7570\u6578\u88e1\uff0c\u771f\u5206\u6578\u5360\u591a\u5c11\uff0c\u5728\u6e2c\u9a57\u8cc7\u8a0a\u5206\u9801\u7684 separation \u6b04\u3002\u6eff\u5206\u8207 0 \u5206\u7684\u4eba SE \u5f88\u5927\uff0c",
-           # 原文：這兩群人多時，分離信度會比 Bechger 信度低很多。
-           "\u9019\u5169\u7fa4\u4eba\u591a\u6642\uff0c\u5206\u96e2\u4fe1\u5ea6\u6703\u6bd4 Bechger \u4fe1\u5ea6\u4f4e\u5f88\u591a\u3002"),
+    # 原文：WLE 能力值的變異數裡，真分數占多少，在表裡的 separation 欄。滿分與 0 分的人 SE 很大，
+    paste0("WLE \u80fd\u529b\u503c\u7684\u8b8a\u7570\u6578\u88e1\uff0c\u771f\u5206\u6578\u5360\u591a\u5c11\uff0c\u5728\u8868\u88e1\u7684 separation \u6b04\u3002\u6eff\u5206\u8207 0 \u5206\u7684\u4eba SE \u5f88\u5927\uff0c",
+           # 原文：這兩群人多時，分離信度會比 Bechger 信度低很多（例如只有 .1 多）；這不代表測驗壞掉，是它的算法在那一端不準。
+           "\u9019\u5169\u7fa4\u4eba\u591a\u6642\uff0c\u5206\u96e2\u4fe1\u5ea6\u6703\u6bd4 Bechger \u4fe1\u5ea6\u4f4e\u5f88\u591a\uff08\u4f8b\u5982\u53ea\u6709 .1 \u591a\uff09\uff1b\u9019\u4e0d\u4ee3\u8868\u6e2c\u9a57\u58de\u6389\uff0c\u662f\u5b83\u7684\u7b97\u6cd5\u5728\u90a3\u4e00\u7aef\u4e0d\u6e96\u3002"),
     "\\rho = 1 - \\frac{\\frac{1}{N}\\sum_j SE_j^2}{\\mathrm{Var}(\\hat{\\theta}^{WLE})}",
     # 原文：Cronbach's α（coefficient alpha; Cronbach, 1951）
     "Cronbach's \u03b1\uff08coefficient alpha; Cronbach, 1951\uff09",
     # 原文：用原始分數算的內部一致性：\\(k\\) 題，\\(\\sigma_i^2\\) 是第 \\(i\\) 題的變異數，\\(\\sigma_X^2\\) 是總分的變異數。
     paste0("\u7528\u539f\u59cb\u5206\u6578\u7b97\u7684\u5167\u90e8\u4e00\u81f4\u6027\uff1a\\(k\\) \u984c\uff0c\\(\\sigma_i^2\\) \u662f\u7b2c \\(i\\) \u984c\u7684\u8b8a\u7570\u6578\uff0c\\(\\sigma_X^2\\) \u662f\u7e3d\u5206\u7684\u8b8a\u7570\u6578\u3002",
-           # 原文：只用這一波每一題都有作答的人（測驗資訊分頁的 n_complete 欄）。
-           "\u53ea\u7528\u9019\u4e00\u6ce2\u6bcf\u4e00\u984c\u90fd\u6709\u4f5c\u7b54\u7684\u4eba\uff08\u6e2c\u9a57\u8cc7\u8a0a\u5206\u9801\u7684 n_complete \u6b04\uff09\u3002"),
+           # 原文：只用這一波每一題都有作答的人（下載的 CSV 的 n_complete 欄）。
+           "\u53ea\u7528\u9019\u4e00\u6ce2\u6bcf\u4e00\u984c\u90fd\u6709\u4f5c\u7b54\u7684\u4eba\uff08\u4e0b\u8f09\u7684 CSV \u7684 n_complete \u6b04\uff09\u3002"),
     "\\alpha = \\frac{k}{k - 1}\\left(1 - \\frac{\\sum_i \\sigma_i^2}{\\sigma_X^2}\\right)",
     # 原文：McDonald's ω（omega total; McDonald, 1999）
     "McDonald's \u03c9\uff08omega total; McDonald, 1999\uff09",
@@ -1310,10 +1310,8 @@ kitsui_simple_glossary <- function() {
     paste0("\u80fd\u529b\u503c\u542b\u6709\u8aa4\u5dee\uff0c\u7576\u9810\u6e2c\u8b8a\u9805\u653e\u9032\u8ff4\u6b78\u6216\u7d50\u69cb\u65b9\u7a0b\u6a21\u5f0f\uff08structural equation modeling, SEM\uff09\u6642\uff0c",
            # 原文：係數會被低估（Cole & Preacher, 2014）。SI 把每一波的能力值當作潛在變項的唯一指標，
            "\u4fc2\u6578\u6703\u88ab\u4f4e\u4f30\uff08Cole & Preacher, 2014\uff09\u3002SI \u628a\u6bcf\u4e00\u6ce2\u7684\u80fd\u529b\u503c\u7576\u4f5c\u6f5b\u5728\u8b8a\u9805\u7684\u552f\u4e00\u6307\u6a19\uff0c",
-           # 原文：負荷固定為 1，誤差變異數固定為（1 − Bechger 信度）× 能力值的變異數（測驗資訊分頁的 error_var 欄）。
-           "\u8ca0\u8377\u56fa\u5b9a\u70ba 1\uff0c\u8aa4\u5dee\u8b8a\u7570\u6578\u56fa\u5b9a\u70ba\uff081 \u2212 Bechger \u4fe1\u5ea6\uff09\u00d7 \u80fd\u529b\u503c\u7684\u8b8a\u7570\u6578\uff08\u6e2c\u9a57\u8cc7\u8a0a\u5206\u9801\u7684 error_var \u6b04\uff09\u3002",
-           # 原文：程式在測驗資訊分頁。
-           "\u7a0b\u5f0f\u5728\u6e2c\u9a57\u8cc7\u8a0a\u5206\u9801\u3002"),
+           # 原文：負荷固定為 1，誤差變異數固定為（1 − Bechger 信度）× 能力值的變異數，就是表裡的 error_var 欄。
+           "\u8ca0\u8377\u56fa\u5b9a\u70ba 1\uff0c\u8aa4\u5dee\u8b8a\u7570\u6578\u56fa\u5b9a\u70ba\uff081 \u2212 Bechger \u4fe1\u5ea6\uff09\u00d7 \u80fd\u529b\u503c\u7684\u8b8a\u7570\u6578\uff0c\u5c31\u662f\u8868\u88e1\u7684 error_var \u6b04\u3002"),
     "\\mathrm{Var}(e) = (1 - \\rho_B)\\,\\mathrm{Var}(\\hat{\\theta}^{WLE})",
     # 原文：未加權與加權適配均方（outfit and infit mean square; Wright & Masters, 1982）
     "\u672a\u52a0\u6b0a\u8207\u52a0\u6b0a\u9069\u914d\u5747\u65b9\uff08outfit and infit mean square; Wright & Masters, 1982\uff09",
@@ -1396,20 +1394,6 @@ kitsui_simple_glossary <- function() {
     # 原文：某一波沒來的人照樣放進模式，用他有的波次估計，不必刪掉整個人。lavaan 寫 missing = \"fiml\"。
     "\u67d0\u4e00\u6ce2\u6c92\u4f86\u7684\u4eba\u7167\u6a23\u653e\u9032\u6a21\u5f0f\uff0c\u7528\u4ed6\u6709\u7684\u6ce2\u6b21\u4f30\u8a08\uff0c\u4e0d\u5fc5\u522a\u6389\u6574\u500b\u4eba\u3002lavaan \u5beb missing = \"fiml\"\u3002",
     NA,
-    # 原文：誤差變異數（error_var）
-    "\u8aa4\u5dee\u8b8a\u7570\u6578\uff08error_var\uff09",
-    # 原文：(1 − 信度) × 這一波能力值的變異數。做單指標信度校正（SI）時，把能力值的誤差變異數固定成這個數字。
-    "(1 \u2212 \u4fe1\u5ea6) \u00d7 \u9019\u4e00\u6ce2\u80fd\u529b\u503c\u7684\u8b8a\u7570\u6578\u3002\u505a\u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08SI\uff09\u6642\uff0c\u628a\u80fd\u529b\u503c\u7684\u8aa4\u5dee\u8b8a\u7570\u6578\u56fa\u5b9a\u6210\u9019\u500b\u6578\u5b57\u3002",
-    NA,
-    # 原文：結構效度（單向度）：CFA、WLSMV、平行分析（Flora & Curran, 2004; Horn, 1965）
-    "\u7d50\u69cb\u6548\u5ea6\uff08\u55ae\u5411\u5ea6\uff09\uff1aCFA\u3001WLSMV\u3001\u5e73\u884c\u5206\u6790\uff08Flora & Curran, 2004; Horn, 1965\uff09",
-    # 原文：看一波的題目是不是在測同一個能力。CFA 是單因素驗證性因素分析，WLSMV 是題目當次序變項時的估計法；
-    paste0("\u770b\u4e00\u6ce2\u7684\u984c\u76ee\u662f\u4e0d\u662f\u5728\u6e2c\u540c\u4e00\u500b\u80fd\u529b\u3002CFA \u662f\u55ae\u56e0\u7d20\u9a57\u8b49\u6027\u56e0\u7d20\u5206\u6790\uff0cWLSMV \u662f\u984c\u76ee\u7576\u6b21\u5e8f\u8b8a\u9805\u6642\u7684\u4f30\u8a08\u6cd5\uff1b",
-           # 原文：eigen_ratio 是第一與第二特徵值的比，越大越像單向度；平行分析建議 1 個成分就是單向度。
-           "eigen_ratio \u662f\u7b2c\u4e00\u8207\u7b2c\u4e8c\u7279\u5fb5\u503c\u7684\u6bd4\uff0c\u8d8a\u5927\u8d8a\u50cf\u55ae\u5411\u5ea6\uff1b\u5e73\u884c\u5206\u6790\u5efa\u8b70 1 \u500b\u6210\u5206\u5c31\u662f\u55ae\u5411\u5ea6\u3002",
-           # 原文：TLI 大於 1 是正常的，表示適配很好。
-           "TLI \u5927\u65bc 1 \u662f\u6b63\u5e38\u7684\uff0c\u8868\u793a\u9069\u914d\u5f88\u597d\u3002"),
-    NA,
     # 原文：EAP（expected a posteriori）
     "EAP\uff08expected a posteriori\uff09",
     # 原文：另一種能力值：往平均縮，縮多少看信度。各波信度不同時，各波的平均被縮的程度不同，
@@ -1417,8 +1401,14 @@ kitsui_simple_glossary <- function() {
            # 原文：成長的平均與斜率會被扭曲，所以縱貫分析建議用 WLE。
            "\u6210\u9577\u7684\u5e73\u5747\u8207\u659c\u7387\u6703\u88ab\u626d\u66f2\uff0c\u6240\u4ee5\u7e31\u8cab\u5206\u6790\u5efa\u8b70\u7528 WLE\u3002"),
     NA
-  )
+  ) |>
+    dplyr::mutate(page = ifelse(grepl(KITSUI_TESTINFO_TERMS, .data$term), "testinfo", "simple"))
 }
+
+# 名詞小辭典裡放在「測驗資訊」分頁的名詞（其他的放在簡易模式）：每個名詞只在一頁
+KITSUI_TESTINFO_TERMS <- paste("floor and ceiling", "reliability of the WLE", "separation reliability",
+                               "coefficient alpha", "omega total", "single-indicator", "latent growth",
+                               "full information", "Flora & Curran", "expected a posteriori", sep = "|")
 
 # 各波次作答哪些題（同一組題的波次放一起）；分開估計的題用新的題號（例如 emo3_G4）
 kitsui_simple_design_groups <- function(prep) {
@@ -1991,6 +1981,15 @@ kitsui_simple_growth_avoid <- function(rl) {
 #' @param n_waves 波次的數目；times 有能力值的波次（scores.csv 的 ability_t1… 的數字），時間的係數是 times − 1
 #' @param avoid kitsui_simple_growth_avoid()：不建議放進縱貫模式的波次，寫在註解裡（模式照樣放，由使用者決定）
 #' @noRd
+#' 簡易模式的 Mplus 成長模式語法（MplusAutomation）：和 growth.R 相同的模式、相同的時間係數
+#' @noRd
+kitsui_simple_growth_mplus <- function(times) {
+  map <- data.frame(domain = "ability", wave = as.character(times), score = paste0("ability_t", times))
+  kitsui_scorefile_mplus(map, times - 1, "scores.csv", same = "growth.R",
+                         # 原文：# scores.csv：簡易模式下載的能力值，每人一列
+                         header = "# scores.csv\uff1a\u7c21\u6613\u6a21\u5f0f\u4e0b\u8f09\u7684\u80fd\u529b\u503c\uff0c\u6bcf\u4eba\u4e00\u5217")
+}
+
 kitsui_simple_growth_code <- function(n_waves = 4, times = seq_len(n_waves), avoid = character()) {
   t <- paste0("ability_t", times)
   avoid <- avoid[names(avoid) %in% t]

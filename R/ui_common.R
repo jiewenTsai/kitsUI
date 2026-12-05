@@ -165,9 +165,14 @@ kit_count_marks <- function(df) {
 
 #' 表格每一欄的對齊：數字與計數欄靠右，其他靠左（renderTable(align = )，第一個字是列名）
 #' @noRd
+# 固定小數位數的數字欄（變成文字、靠右對齊；NA 留空）
+kit_fixed <- function(x, digits) {
+  structure(ifelse(is.na(x), NA_character_, formatC(x, digits = digits, format = "f")), kit_right = TRUE)
+}
+
 kit_table_align <- function(df) {
   if (!is.data.frame(df) || ncol(df) == 0) return(NULL)
-  right <- vapply(df, \(x) is.numeric(x) || isTRUE(attr(x, "kit_count")), logical(1))
+  right <- vapply(df, \(x) is.numeric(x) || isTRUE(attr(x, "kit_count")) || isTRUE(attr(x, "kit_right")), logical(1))
   paste(ifelse(right, "r", "l"), collapse = "")
 }
 
