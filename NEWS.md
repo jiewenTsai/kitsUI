@@ -15,7 +15,8 @@
 
 * Fourth student pass:
   * The SI growth syntax said to delete three lines to drop a wave; lavaan then fails. Each
-    syntax file (growth.R, growth_mplus.R, si.R, si_lgm.R, si_lgm_mplus.R) now names the
+    syntax file (growth.R, growth_mplus.R, si.R, si_lgm.R, si_lgm_mplus.R; on the page and in the
+    zip) now names the
     exact lines and terms to delete, from one shared comment, and a test drops a wave that way
     and refits. The reason a wave is not recommended (for example 滿分 25%) is written only on
     the page, not in every file.

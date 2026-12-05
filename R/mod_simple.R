@@ -1041,7 +1041,7 @@ simple_write_zip <- function(r, res, tables, demo, file) {
              useBytes = TRUE)
   writeLines(kitsui_simple_growth_mplus(sort(unique(res$scores$time)), kitsui_simple_growth_avoid(res$reliability)), file.path(dir, "growth_mplus.R"), useBytes = TRUE)
   if (any(!is.na(res$reliability$error_var))) {
-    writeLines(kitsui_simple_si_code(res$reliability, res$prep$has_wave), file.path(dir, "si.R"), useBytes = TRUE)
+    writeLines(kitsui_simple_si_code(res$reliability, res$prep$has_wave, kitsui_simple_growth_avoid(res$reliability)), file.path(dir, "si.R"), useBytes = TRUE)
     si_lgm <- kitsui_simple_si_lgm_code(res$reliability, kitsui_simple_growth_avoid(res$reliability))
     if (!is.null(si_lgm)) {
       writeLines(si_lgm, file.path(dir, "si_lgm.R"), useBytes = TRUE)

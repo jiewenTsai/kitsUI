@@ -55,6 +55,10 @@ test_that("示範資料：選好欄位、按開始計算，結果與下載都出
                     c("items.csv", "fit.csv", "stability.csv", "stability_steps.csv",
                       "waves.csv", "test_info.csv", "scores.csv", "scores_long.csv", "patterns.csv", "table.csv", "method.txt",
                       "code.R", "growth.R", "growth_mplus.R", "si.R", "si_lgm.R", "si_lgm_mplus.R", "emo_demo.csv", "README.txt"))
+    # 下載的 si.R 和畫面上的一樣，有不建議的波次
+    zdir <- tempfile()
+    zip::unzip(zipfile, exdir = zdir)
+    expect_true(any(grepl("ability_t4", grep("^#", readLines(file.path(zdir, "si.R"), encoding = "UTF-8"), value = TRUE))))
     # 計分時排除 emo3：能力值換了，題目參數不變
     before <- kit_test_dl_csv(output, session, "dl_scores")$ability_t4
     session$setInputs(score_mode = "exclude", exclude = "emo3")
