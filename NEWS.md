@@ -34,6 +34,11 @@
     the 測驗資訊 table shows all reliabilities with four decimals.
   * Shorter 測驗資訊 table note; the summary() reading hint and the Mplus licence note appear once
     (in simple mode); code comments are wrapped by hand so no word is split.
+* Fifth student pass: si.R and si_lgm.R (and the Mplus file) say what to do when lavaan warns
+  of a negative latent variance (fix it at 0 when it is near 0 and not significant, and say so).
+  The split hint says to recompute before reading the method text. README says when to use
+  si.R and si_lgm.R. "Squeezed, reliability cannot fix it", "the difference is relative" and the
+  DIF rule are each explained in one place; the ETS glossary entry keeps the conversion only.
 
 Changes from the paper on scale scores and reliability correction in longitudinal surveys (its
 frozen report); items 1, 2, 3, 5 and 6 of the change list of 2026-12-05.

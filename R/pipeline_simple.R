@@ -1204,8 +1204,8 @@ kitsui_simple_basis <- function() {
     "\u4fe1\u5ea6\u3001\u5730\u677f\u8207\u5929\u82b1\u677f",
     # 原文：每一波的信度用 Bechger 信度：估計能力值的信度，由題目參數和這一波估計的能力分布算出，不需要重測資料。
     paste0("\u6bcf\u4e00\u6ce2\u7684\u4fe1\u5ea6\u7528 Bechger \u4fe1\u5ea6\uff1a\u4f30\u8a08\u80fd\u529b\u503c\u7684\u4fe1\u5ea6\uff0c\u7531\u984c\u76ee\u53c3\u6578\u548c\u9019\u4e00\u6ce2\u4f30\u8a08\u7684\u80fd\u529b\u5206\u5e03\u7b97\u51fa\uff0c\u4e0d\u9700\u8981\u91cd\u6e2c\u8cc7\u6599\u3002",
-           # 原文：0 分或滿分超過 15% 時提醒，這時能力值在那一端被壓扁，信度修不了。
-           "0 \u5206\u6216\u6eff\u5206\u8d85\u904e 15% \u6642\u63d0\u9192\uff0c\u9019\u6642\u80fd\u529b\u503c\u5728\u90a3\u4e00\u7aef\u88ab\u58d3\u6241\uff0c\u4fe1\u5ea6\u4fee\u4e0d\u4e86\u3002",
+           # 原文：分或滿分超過 | 時在測驗資訊分頁提醒。
+           "0 \u5206\u6216\u6eff\u5206\u8d85\u904e 15% \u6642\u5728\u6e2c\u9a57\u8cc7\u8a0a\u5206\u9801\u63d0\u9192\u3002",
            # 原文：α、ω、分離信度列在測驗資訊分頁當參考。
            "\u03b1\u3001\u03c9\u3001\u5206\u96e2\u4fe1\u5ea6\u5217\u5728\u6e2c\u9a57\u8cc7\u8a0a\u5206\u9801\u7576\u53c3\u8003\u3002"),
     "bechger,wright_masters"
@@ -1270,8 +1270,8 @@ kitsui_simple_glossary <- function() {
     "\u5730\u677f\u8207\u5929\u82b1\u677f\uff08floor and ceiling\uff09",
     # 原文：0 分與滿分（有作答的題都拿最高分）的人在這一波所占的比例。超過 15% 時，題目對這一波太難或太容易，
     paste0("0 \u5206\u8207\u6eff\u5206\uff08\u6709\u4f5c\u7b54\u7684\u984c\u90fd\u62ff\u6700\u9ad8\u5206\uff09\u7684\u4eba\u5728\u9019\u4e00\u6ce2\u6240\u5360\u7684\u6bd4\u4f8b\u3002\u8d85\u904e 15% \u6642\uff0c\u984c\u76ee\u5c0d\u9019\u4e00\u6ce2\u592a\u96e3\u6216\u592a\u5bb9\u6613\uff0c",
-           # 原文：能力值的誤差大，而且在那一端被壓扁（再高的能力也只能拿到滿分那一個能力值），信度修不了。
-           "\u80fd\u529b\u503c\u7684\u8aa4\u5dee\u5927\uff0c\u800c\u4e14\u5728\u90a3\u4e00\u7aef\u88ab\u58d3\u6241\uff08\u518d\u9ad8\u7684\u80fd\u529b\u4e5f\u53ea\u80fd\u62ff\u5230\u6eff\u5206\u90a3\u4e00\u500b\u80fd\u529b\u503c\uff09\uff0c\u4fe1\u5ea6\u4fee\u4e0d\u4e86\u3002"),
+           # 原文：能力值的誤差大，而且在那一端被壓扁（再高的能力也只能拿到滿分那一個能力值）。
+           "\u80fd\u529b\u503c\u7684\u8aa4\u5dee\u5927\uff0c\u800c\u4e14\u5728\u90a3\u4e00\u7aef\u88ab\u58d3\u6241\uff08\u518d\u9ad8\u7684\u80fd\u529b\u4e5f\u53ea\u80fd\u62ff\u5230\u6eff\u5206\u90a3\u4e00\u500b\u80fd\u529b\u503c\uff09\u3002"),
     NA,
     # 原文：Bechger 信度（reliability of the WLE; Bechger et al., 2003）
     "Bechger \u4fe1\u5ea6\uff08reliability of the WLE; Bechger et al., 2003\uff09",
@@ -1356,10 +1356,9 @@ kitsui_simple_glossary <- function() {
            "delta \u4f86\u81ea Mantel\u2013Haenszel \u65b9\u6cd5\uff08Mantel\u2013Haenszel procedure, MH; Holland & Thayer, 1986\uff09\uff1a",
            # 原文：\\(\\alpha_{MH}\\) 是兩群人得分勝算的比，取對數後單位就是 logit，乘上 −2.35 換成 delta，
            "\\(\\alpha_{MH}\\) \u662f\u5169\u7fa4\u4eba\u5f97\u5206\u52dd\u7b97\u7684\u6bd4\uff0c\u53d6\u5c0d\u6578\u5f8c\u55ae\u4f4d\u5c31\u662f logit\uff0c\u4e58\u4e0a \u22122.35 \u63db\u6210 delta\uff0c",
-           # 原文：負號只決定方向。所以 1.0 delta 等於 0.43 logit，本頁標「注意」的就是不屬於 A 級的題。
-           "\u8ca0\u865f\u53ea\u6c7a\u5b9a\u65b9\u5411\u3002\u6240\u4ee5 1.0 delta \u7b49\u65bc 0.43 logit\uff0c\u672c\u9801\u6a19\u300c\u6ce8\u610f\u300d\u7684\u5c31\u662f\u4e0d\u5c6c\u65bc A \u7d1a\u7684\u984c\u3002"),
-    # 原文：\\Delta = -2.35 \\ln \\alpha_{MH}, \\qquad |d| \\ge \\frac{1.0}{2.35} = 0.43 \\text{ 而且 } |z| \\ge 1.96
-    "\\Delta = -2.35 \\ln \\alpha_{MH}, \\qquad |d| \\ge \\frac{1.0}{2.35} = 0.43 \\text{ \u800c\u4e14 } |z| \\ge 1.96",
+           # 原文：負號只決定方向。所以 | 等於 | （判斷規則見判斷依據）。
+           "\u8ca0\u865f\u53ea\u6c7a\u5b9a\u65b9\u5411\u3002\u6240\u4ee5 1.0 delta \u7b49\u65bc 0.43 logit\uff08\u5224\u65b7\u898f\u5247\u898b\u5224\u65b7\u4f9d\u64da\uff09\u3002"),
+    "\\Delta = -2.35 \\ln \\alpha_{MH}, \\qquad \\frac{1.0}{2.35} = 0.43",
     # 原文：概似比檢定（likelihood-ratio test, LR; Andersen, 1973）
     "\u6982\u4f3c\u6bd4\u6aa2\u5b9a\uff08likelihood-ratio test, LR; Andersen, 1973\uff09",
     # 原文：全部的題在各波次的難度是否都一樣的整體檢定。樣本大時很小的差異也會顯著，所以只當參考。
@@ -1947,6 +1946,12 @@ kitsui_simple_si_code <- function(rl, has_wave = TRUE, avoid = character()) {
     sprintf("  %s ~~ %.4f*%s", cols, rl$error_var, cols),
     if (many) sprintf("  %s ~ %s", f[-1], f[-length(f)]),
     "\"",
+    # 原文：若 | 警告 | ：
+    "# \u82e5 lavaan \u8b66\u544a some estimated lv variances are negative\uff1a",
+    # 原文：看 | 裡 | 下的 | 。負值接近 | 而且不顯著時，
+    "# \u770b summary() \u88e1 Variances \u4e0b\u7684 f\u3002\u8ca0\u503c\u63a5\u8fd1 0 \u800c\u4e14\u4e0d\u986f\u8457\u6642\uff0c",
+    # 原文：可以固定為 | 再跑（例如在模式裡加一行 | ），論文裡說明。
+    "# \u53ef\u4ee5\u56fa\u5b9a\u70ba 0 \u518d\u8dd1\uff08\u4f8b\u5982\u5728\u6a21\u5f0f\u88e1\u52a0\u4e00\u884c f2 ~~ 0*f2\uff09\uff0c\u8ad6\u6587\u88e1\u8aaa\u660e\u3002",
     "fit_si <- sem(model_si, data = scores, missing = \"fiml\")",
     "summary(fit_si, standardized = TRUE)",
     "",
@@ -2007,8 +2012,8 @@ kitsui_simple_growth_code <- function(n_waves = 4, times = seq_len(n_waves), avo
     "# \u6f5b\u5728\u6210\u9577\u6a21\u5f0f\uff1a\u6642\u9593\u4fc2\u6578\u662f 0\u30011\u30012\u2026\uff08scores_long.csv \u7684 time \u6e1b 1\uff09\uff0c",
     # 原文：所以 | 是第一波的平均， | 是每一波的平均成長。
     "# \u6240\u4ee5 i \u662f\u7b2c\u4e00\u6ce2\u7684\u5e73\u5747\uff0cs \u662f\u6bcf\u4e00\u6ce2\u7684\u5e73\u5747\u6210\u9577\u3002",
-    # 原文：# 各波的殘差已經包含測量誤差，i、s 不必再校正
-    "# \u5404\u6ce2\u7684\u6b98\u5dee\u5df2\u7d93\u5305\u542b\u6e2c\u91cf\u8aa4\u5dee\uff0ci\u3001s \u4e0d\u5fc5\u518d\u6821\u6b63",
+    # 原文：各波的殘差已經包含測量誤差， | 、 | 不必再校正。
+    "# \u5404\u6ce2\u7684\u6b98\u5dee\u5df2\u7d93\u5305\u542b\u6e2c\u91cf\u8aa4\u5dee\uff0ci\u3001s \u4e0d\u5fc5\u518d\u6821\u6b63\u3002",
     kitsui_avoid_comment(names(avoid), if (length(avoid) > 0) {
       k <- match(names(avoid)[1], t)
       # 原文：例如排除 | ：刪掉 | 、 | 兩行裡含 | 的那一項

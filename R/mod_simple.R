@@ -771,8 +771,8 @@ simple_split_ui <- function(ns, res) {
                                                        sprintf("%.2f", size[ok][which.max(size[ok])])),
                       # 原文：波次是每一對標「注意」的波次都有的那一波。
                       "\u6ce2\u6b21\u662f\u6bcf\u4e00\u5c0d\u6a19\u300c\u6ce8\u610f\u300d\u7684\u6ce2\u6b21\u90fd\u6709\u7684\u90a3\u4e00\u6ce2\u3002",
-                      # 原文：一次處理一題：差異是相對的，最大的那一題分開後，其他題常常就通過了。
-                      "\u4e00\u6b21\u8655\u7406\u4e00\u984c\uff1a\u5dee\u7570\u662f\u76f8\u5c0d\u7684\uff0c\u6700\u5927\u7684\u90a3\u4e00\u984c\u5206\u958b\u5f8c\uff0c\u5176\u4ed6\u984c\u5e38\u5e38\u5c31\u901a\u904e\u4e86\u3002"),
+                      # 原文：一次分開一題：按下面的「分開估計，重新計算」後再看其他題，方法描述也會跟著改（原因見判斷依據的「限制」）。
+                      "\u4e00\u6b21\u5206\u958b\u4e00\u984c\uff1a\u6309\u4e0b\u9762\u7684\u300c\u5206\u958b\u4f30\u8a08\uff0c\u91cd\u65b0\u8a08\u7b97\u300d\u5f8c\u518d\u770b\u5176\u4ed6\u984c\uff0c\u65b9\u6cd5\u63cf\u8ff0\u4e5f\u6703\u8ddf\u8457\u6539\uff08\u539f\u56e0\u898b\u5224\u65b7\u4f9d\u64da\u7684\u300c\u9650\u5236\u300d\uff09\u3002"),
     # 原文：分開估計，重新計算
     kitDesign::kit_button(ns("split_run"), "\u5206\u958b\u4f30\u8a08\uff0c\u91cd\u65b0\u8a08\u7b97", "primary"),
     warn = TRUE
@@ -986,10 +986,10 @@ SIMPLE_ZIP_FILES <- c(
   growth.R = "\u6210\u9577\u6a21\u5f0f\u7684\u4f8b\u5b50\uff08lavaan \u7684\u6f5b\u5728\u6210\u9577\u6a21\u5f0f\uff09",
   # 原文：和 growth.R 相同的成長模式，用 Mplus（MplusAutomation）跑
   growth_mplus.R = "\u548c growth.R \u76f8\u540c\u7684\u6210\u9577\u6a21\u5f0f\uff0c\u7528 Mplus\uff08MplusAutomation\uff09\u8dd1",
-  # 原文：單指標信度校正（SI）的 lavaan 語法（誤差變異數是測驗資訊的 error_var）
-  si.R = "\u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08SI\uff09\u7684 lavaan \u8a9e\u6cd5\uff08\u8aa4\u5dee\u8b8a\u7570\u6578\u662f\u6e2c\u9a57\u8cc7\u8a0a\u7684 error_var\uff09",
-  # 原文：單指標信度校正（SI）放進潛在成長模式的 lavaan 語法
-  si_lgm.R = "\u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08SI\uff09\u653e\u9032\u6f5b\u5728\u6210\u9577\u6a21\u5f0f\u7684 lavaan \u8a9e\u6cd5",
+  # 原文：單指標信度校正（ | ）的 | 語法：能力值當預測變項時用（例如前一波預測後一波）
+  si.R = "\u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08SI\uff09\u7684 lavaan \u8a9e\u6cd5\uff1a\u80fd\u529b\u503c\u7576\u9810\u6e2c\u8b8a\u9805\u6642\u7528\uff08\u4f8b\u5982\u524d\u4e00\u6ce2\u9810\u6e2c\u5f8c\u4e00\u6ce2\uff09",
+  # 原文：放進潛在成長模式的 | 語法：成長模式裡還要拿某一波的分數當預測變項時用
+  si_lgm.R = "SI \u653e\u9032\u6f5b\u5728\u6210\u9577\u6a21\u5f0f\u7684 lavaan \u8a9e\u6cd5\uff1a\u6210\u9577\u6a21\u5f0f\u88e1\u9084\u8981\u62ff\u67d0\u4e00\u6ce2\u7684\u5206\u6578\u7576\u9810\u6e2c\u8b8a\u9805\u6642\u7528",
   # 原文：和 si_lgm.R 相同的模式，用 Mplus（MplusAutomation）跑
   si_lgm_mplus.R = "\u548c si_lgm.R \u76f8\u540c\u7684\u6a21\u5f0f\uff0c\u7528 Mplus\uff08MplusAutomation\uff09\u8dd1",
   # 原文：示範資料（用示範資料時才有）

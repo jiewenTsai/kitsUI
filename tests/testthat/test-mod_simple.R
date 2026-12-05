@@ -293,6 +293,8 @@ test_that("第四輪：si.R 有不建議的波次、CSV 到小數第四位、信
   expect_match(si, "（原因見「測驗資訊」分頁）：ability_t4", fixed = TRUE)
   expect_match(si, "例如排除 ability_t4：刪掉含 ability_t4 或 f4 的每一行。", fixed = TRUE)
   expect_no_match(si, "排除中間的波次")
+  expect_match(si, "some estimated lv variances are negative", fixed = TRUE)
+  expect_match(simple_basis_ui_text <- paste(kitsui_simple_basis()$rule, collapse = " "), "時在測驗資訊分頁提醒", fixed = TRUE)
   expect_true(all(nchar(strsplit(si, "\n")[[1]], type = "width") <= 70))
   expect_equal(testinfo_csv(data.frame(ceiling = 0.027512345, n = 4L))$ceiling, 0.0275)
   html <- as.character(simple_reliability_ui(list(reliability = rl)))

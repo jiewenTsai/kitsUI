@@ -129,6 +129,12 @@ kitsui_simple_si_lgm_code <- function(rl, avoid = character()) {
     "  i =~", pack(rep(1, length(f))),
     "  s =~", pack(format_time(rl$time - 1)),
     "\"",
+    # 原文：若 | 警告 | ：
+    "# \u82e5 lavaan \u8b66\u544a some estimated lv variances are negative\uff1a",
+    # 原文：看 | 裡 | 下的 | 。負值接近 | 而且不顯著時，
+    "# \u770b summary() \u88e1 Variances \u4e0b\u7684 f\u3002\u8ca0\u503c\u63a5\u8fd1 0 \u800c\u4e14\u4e0d\u986f\u8457\u6642\uff0c",
+    # 原文：可以固定為 | 再跑（例如在模式裡加一行 | ），論文裡說明。
+    "# \u53ef\u4ee5\u56fa\u5b9a\u70ba 0 \u518d\u8dd1\uff08\u4f8b\u5982\u5728\u6a21\u5f0f\u88e1\u52a0\u4e00\u884c f1 ~~ 0*f1\uff09\uff0c\u8ad6\u6587\u88e1\u8aaa\u660e\u3002",
     "fit_si_lgm <- growth(model_si_lgm, data = scores, missing = \"fiml\")",
     "summary(fit_si_lgm, fit.measures = TRUE, standardized = TRUE)",
     "",
@@ -169,6 +175,10 @@ kitsui_simple_si_lgm_mplus <- function(rl, avoid = character()) {
     "# \u8981\u5148\u88dd\u597d Mplus\uff1b\u67d0\u4e00\u6ce2\u6c92\u4f86\u7684\u4eba\u7528 Mplus \u9810\u8a2d\u7684 FIML",
     "",
     kitsui_avoid_comment(cols[k], how),
+    # 原文：某個 | 的殘差變異數是負的、接近 | 而且不顯著時，
+    "# \u67d0\u500b f \u7684\u6b98\u5dee\u8b8a\u7570\u6578\u662f\u8ca0\u7684\u3001\u63a5\u8fd1 0 \u800c\u4e14\u4e0d\u986f\u8457\u6642\uff0c",
+    # 原文：可以固定為 | （例如 | ）再跑，論文裡說明。
+    "# \u53ef\u4ee5\u56fa\u5b9a\u70ba 0\uff08\u4f8b\u5982 f1@0;\uff09\u518d\u8dd1\uff0c\u8ad6\u6587\u88e1\u8aaa\u660e\u3002",
     "model_si_lgm <- mplusObject(",
     "  TITLE = \"LGM with SI;\",",
     "  MODEL = \"",
