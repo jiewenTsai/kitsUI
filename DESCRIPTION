@@ -34,7 +34,7 @@ Imports:
     zip
 Remotes:
     jiewenTsai/kits@v0.32.2,
-    jiewenTsai/kitDesign@v0.8.0
+    jiewenTsai/kitDesign@v0.11.0
 Suggests:
     callr,
     rmarkdown,

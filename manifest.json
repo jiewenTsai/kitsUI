@@ -1377,17 +1377,17 @@
       "description": {
         "Package": "kitDesign",
         "Title": "Shared 'Shiny' User Interface Components for KIT Research Tools",
-        "Version": "0.8.0",
-        "Date": "2026-11-04",
+        "Version": "0.11.0",
+        "Date": "2026-12-05",
         "Authors@R": "person(\"Jie-Wen\", \"Tsai\", email = \"tsai.jiewen@gmail.com\", role = c(\"aut\", \"cre\"))",
-        "Description": "The shared user interface layer of the KIT research tools built\n    with 'shiny': a 'bslib' theme based on Bootswatch Brite, the KIT style\n    sheets and logos, a page wrapper with the KIT header, and documented\n    components (page guide, buttons, download buttons, callouts, cloud-version\n    banner and footer, status boxes, details rows, code panels, step cards,\n    checklists, step tabs, diagrams, tables and a 'plotly' chart style),\n    a skeleton for tabs with one run button (page order and status flow),\n    plus a few server-side helpers (run gate, scroll to result, tab states,\n    notifications, number formatting, user-facing errors), value objects\n    for status boxes, checklists and code, 'shiny' modules for the stateful\n    pieces (step cards, step tabs, run gate, code panel) and a scaffold for\n    new apps. Load it with one call to kit_page() and build the page from\n    kit_*() components. The logo and the colour palette come from a brand\n    object (kit_brand()), so projects other than KIT can use their own.",
+        "Description": "The shared user interface layer of the KIT research tools built\n    with 'shiny': a 'bslib' theme based on Bootswatch Brite, the KIT style\n    sheets and logos, a page wrapper with the KIT header, and documented\n    components (page guide, buttons, download buttons, callouts, cloud-version\n    banner and footer, status boxes, details rows, code panels, step cards,\n    checklists, step tabs, diagrams, tables and a 'plotly' chart style),\n    a skeleton for tabs with one run button (page order and status flow),\n    plus a few server-side helpers (run gate, scroll to result, tab states,\n    notifications, number formatting, user-facing errors, timers that stay\n    quiet when nothing changes, a file cache, a cache for one run, a line diff), a chat side\n    panel with the blocks of a conversation (the app talks to the model), value objects\n    for status boxes, checklists and code, 'shiny' modules for the stateful\n    pieces (step cards, step tabs, run gate, code panel), a scaffold for\n    new apps, and tools for the developer (timing steps with peak memory,\n    updating some packages in a 'Posit Connect' manifest). Load it with one call to kit_page() and build the page from\n    kit_*() components. The logo and the colour palette come from a brand\n    object (kit_brand()), so projects other than KIT can use their own.",
         "License": "MIT + file LICENSE",
         "URL": "https://github.com/jiewenTsai/kitDesign,\nhttps://jiewentsai.github.io/kitDesign/",
         "BugReports": "https://github.com/jiewenTsai/kitDesign/issues",
         "Encoding": "UTF-8",
         "Depends": "R (>= 4.1.0)",
-        "Imports": "bslib (>= 0.11.0), grDevices, htmltools, shiny, utils",
-        "Suggests": "DT, htmlwidgets, knitr, pkgload, plotly, rmarkdown, testthat\n(>= 3.0.0)",
+        "Imports": "bslib (>= 0.11.0), grDevices, htmltools, sass, shiny, utils",
+        "Suggests": "commonmark, diffobj, DT, htmlwidgets, jsonlite, knitr,\npkgload, plotly, rmarkdown, rsconnect, testthat (>= 3.0.0),\nwithr",
         "VignetteBuilder": "knitr",
         "Config/testthat/edition": "3",
         "Roxygen": "list(markdown = TRUE)",
@@ -1396,17 +1396,17 @@
         "RemoteHost": "api.github.com",
         "RemoteRepo": "kitDesign",
         "RemoteUsername": "jiewenTsai",
-        "RemoteRef": "v0.8.0",
-        "RemoteSha": "43460257b570db5c5f0823ed1ee00850a4b55256",
+        "RemoteRef": "v0.11.0",
+        "RemoteSha": "5c95a96dcf3aa429eeeb9aa6aadd877ab10dac92",
         "GithubRepo": "kitDesign",
         "GithubUsername": "jiewenTsai",
-        "GithubRef": "v0.8.0",
-        "GithubSHA1": "43460257b570db5c5f0823ed1ee00850a4b55256",
+        "GithubRef": "v0.11.0",
+        "GithubSHA1": "5c95a96dcf3aa429eeeb9aa6aadd877ab10dac92",
         "NeedsCompilation": "no",
-        "Packaged": "2026-12-03 06:09:30 UTC; jw",
+        "Packaged": "2026-12-05 00:57:27 UTC; mini25",
         "Author": "Jie-Wen Tsai [aut, cre]",
         "Maintainer": "Jie-Wen Tsai <tsai.jiewen@gmail.com>",
-        "Built": "R 4.5.3; ; 2026-12-03 06:09:30 UTC; unix"
+        "Built": "R 4.5.3; ; 2026-12-05 00:57:28 UTC; unix"
       }
     },
     "kits": {
@@ -2988,13 +2988,13 @@
       "checksum": "78ba46cada47f00a81b9e9a1bdb42b3f"
     },
     ".Rbuildignore": {
-      "checksum": "799b0497b92b03f4a2e34aaa510e0f40"
+      "checksum": "d231ed87a0568ece8ccb9a47717c1f9b"
     },
     "app.R": {
       "checksum": "a88997c1027ddd8ceaa5e0b0204884b6"
     },
     "DESCRIPTION": {
-      "checksum": "0568ef4607244994bb7ec418c387c5de"
+      "checksum": "c4e1273b80fd30237f5a076e6d7eaffe"
     },
     "inst/CITATION": {
       "checksum": "e70b6add3970b1219fa1dc3872048246"
@@ -3102,7 +3102,7 @@
       "checksum": "c5cfd36d75fc8e0fa559bb0c54745623"
     },
     "NEWS.md": {
-      "checksum": "b5dc763ffa600c5cec7b0602ced27fdf"
+      "checksum": "86479a0259063cfc4072a452175fab72"
     },
     "R/_disable_autoload.R": {
       "checksum": "b91376190cebf9415e20074975167885"
