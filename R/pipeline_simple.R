@@ -1081,6 +1081,11 @@ KITSUI_SIMPLE_REFS <- c(
                     "Psychometrika, 16(3), 297\u2013334. https://doi.org/10.1007/BF02310555"),
   mcdonald = "McDonald, R. P. (1999). Test theory: A unified treatment. Lawrence Erlbaum Associates.",
   nunnally = "Nunnally, J. C., & Bernstein, I. H. (1994). Psychometric theory (3rd ed.). McGraw-Hill.",
+  kenny_zautra = paste0("Kenny, D. A., & Zautra, A. (2001). Trait-state models for longitudinal data. In ",
+                        "L. M. Collins & A. G. Sayer (Eds.), New methods for the analysis of change ",
+                        "(pp. 243\u2013263). American Psychological Association. https://doi.org/10.1037/10409-008"),
+  hamaker = paste0("Hamaker, E. L., Kuiper, R. M., & Grasman, R. P. P. P. (2015). A critique of the cross-lagged ",
+                   "panel model. Psychological Methods, 20(1), 102\u2013116. https://doi.org/10.1037/a0038889"),
   # 原文：Bechger, T. M., Maris, G., Verstralen, H. H. F. M., & Béguin, A. A. (2003). 
   bechger = paste0("Bechger, T. M., Maris, G., Verstralen, H. H. F. M., & B\u00e9guin, A. A. (2003). ",
                    "Using classical test theory in combination with item response theory. Applied ",
@@ -1394,6 +1399,17 @@ kitsui_simple_glossary <- function() {
            # 原文：i、s 的變異數表示每個人的起點與成長速度差多少。分數當依變項時，測量誤差進到每一波的殘差，不用校正。
            "i\u3001s \u7684\u8b8a\u7570\u6578\u8868\u793a\u6bcf\u500b\u4eba\u7684\u8d77\u9ede\u8207\u6210\u9577\u901f\u5ea6\u5dee\u591a\u5c11\u3002\u5206\u6578\u7576\u4f9d\u8b8a\u9805\u6642\uff0c\u6e2c\u91cf\u8aa4\u5dee\u9032\u5230\u6bcf\u4e00\u6ce2\u7684\u6b98\u5dee\uff0c\u4e0d\u7528\u6821\u6b63\u3002"),
     NA,
+    # 原文：模式（ | ）
+    "STARTS \u6a21\u5f0f\uff08stable trait, autoregressive trait, state; Kenny & Zautra, 2001\uff09",
+    # 原文：把每一波的分數分成穩定特質（ | ，每個孩子一個值，各波都一樣）、自我迴歸的起伏（ | ，
+    paste0("\u628a\u6bcf\u4e00\u6ce2\u7684\u5206\u6578\u5206\u6210\u7a69\u5b9a\u7279\u8cea\uff08trait\uff0c\u6bcf\u500b\u5b69\u5b50\u4e00\u500b\u503c\uff0c\u5404\u6ce2\u90fd\u4e00\u6a23\uff09\u3001\u81ea\u6211\u8ff4\u6b78\u7684\u8d77\u4f0f\uff08ar\uff0c",
+           # 原文：前一波偏離特質的部分有一些帶到下一波）與這一波的 | 。 | 把 | 當成測量誤差，
+           "\u524d\u4e00\u6ce2\u504f\u96e2\u7279\u8cea\u7684\u90e8\u5206\u6709\u4e00\u4e9b\u5e36\u5230\u4e0b\u4e00\u6ce2\uff09\u8207\u9019\u4e00\u6ce2\u7684 state\u3002si_starts.R \u628a state \u7576\u6210\u6e2c\u91cf\u8aa4\u5dee\uff0c",
+           # 原文：用 | 固定為 | 。只有一個變項時，它和隨機截距交叉延宕模式（
+           "\u7528 SI \u56fa\u5b9a\u70ba error_var\u3002\u53ea\u6709\u4e00\u500b\u8b8a\u9805\u6642\uff0c\u5b83\u548c\u96a8\u6a5f\u622a\u8ddd\u4ea4\u53c9\u5ef6\u5b95\u6a21\u5f0f\uff08random-intercept ",
+           # 原文：）相同。
+           "cross-lagged panel model, RI-CLPM; Hamaker et al., 2015\uff09\u76f8\u540c\u3002"),
+    NA,
     # 原文：全訊息最大概似（full information maximum likelihood, FIML; Enders & Bandalos, 2001）
     "\u5168\u8a0a\u606f\u6700\u5927\u6982\u4f3c\uff08full information maximum likelihood, FIML; Enders & Bandalos, 2001\uff09",
     # 原文：某一波沒來的人照樣放進模式，用他有的波次估計，不必刪掉整個人。lavaan 寫 missing = \"fiml\"。
@@ -1411,7 +1427,7 @@ kitsui_simple_glossary <- function() {
 # 名詞小辭典裡放在「測驗資訊」分頁的名詞（其他的放在簡易模式）：每個名詞只在一頁
 KITSUI_TESTINFO_TERMS <- paste("floor and ceiling", "reliability of the WLE", "separation reliability",
                                "coefficient alpha", "omega total", "single-indicator", "latent growth",
-                               "full information", "Flora & Curran", "WLE\u3001logit\u3001SE", sep = "|")
+                               "full information", "Flora & Curran", "STARTS", "WLE\u3001logit\u3001SE", sep = "|")
 
 # 各波次作答哪些題（同一組題的波次放一起）；分開估計的題用新的題號（例如 emo3_G4）
 kitsui_simple_design_groups <- function(prep) {

@@ -6,23 +6,25 @@
   The Mplus growth syntax lives on in simple mode (growth_mplus.R). The EAP glossary entry goes
   with it. The READMEs no longer call the Bechger reliability a retest correlation.
 
-* 測驗資訊's SI section adds a growth-model example: si_lgm.R (lavaan) puts each wave's ability
-  as the single indicator of a latent f with the error variance fixed at `error_var`, and builds
-  the intercept i and slope s on f1, f2…; si_lgm_mplus.R is the same model in Mplus. The i and s
-  estimates equal those of growth.R (SI only splits each wave's residual into the fixed
-  measurement error and a wave-specific part); the example is the base for predicting from i, s
-  or a wave. Both files are in the zip.
+* 測驗資訊's SI section adds a longitudinal example, the STARTS model (Kenny & Zautra, 2001) with
+  SI: si_starts.R (lavaan) splits each wave's ability into a stable trait, an autoregressive part
+  and measurement error, with the error variance fixed at `error_var` (STARTS's state variance
+  is fixed by SI, not estimated); si_starts_mplus.R is the same model in Mplus. With one variable
+  it equals the RI-CLPM (Hamaker et al., 2015). Unlike a growth model, where SI leaves i and s
+  unchanged, the autoregressive paths here come out too small without SI (a test checks this on
+  simulated data). The Mplus and lavaan versions were run on the same data and gave the same
+  estimates. Both files are in the zip, and the glossary has a STARTS entry.
 
 * Fourth student pass:
   * The SI growth syntax said to delete three lines to drop a wave; lavaan then fails. Each
-    syntax file (growth.R, growth_mplus.R, si.R, si_lgm.R, si_lgm_mplus.R; on the page and in the
+    syntax file (growth.R, growth_mplus.R, si.R, si_starts.R, si_starts_mplus.R; on the page and in the
     zip) now names the
     exact lines and terms to delete, from one shared comment, and a test drops a wave that way
     and refits. The reason a wave is not recommended (for example 滿分 25%) is written only on
     the page, not in every file.
   * The SI section starts with a small table: growth.R for means and for predicting from i and
-    s, si.R for one wave predicting the next or another variable, si_lgm.R for using a wave's
-    score as a predictor inside the growth model. The SI method paragraph covers both files and
+    s, si.R for one wave predicting the next or another variable, si_starts.R for separating a
+    stable trait from the ups and downs carried to the next wave. The SI method paragraph covers both files and
     says item parameters, not item bank parameters.
   * The stability text gives each unclear item's largest difference (for example emo1 0.97
     logit) instead of the cut-off, and the split hint names the pre-checked item and its
@@ -34,10 +36,10 @@
     the 測驗資訊 table shows all reliabilities with four decimals.
   * Shorter 測驗資訊 table note; the summary() reading hint and the Mplus licence note appear once
     (in simple mode); code comments are wrapped by hand so no word is split.
-* Fifth student pass: si.R and si_lgm.R (and the Mplus file) say what to do when lavaan warns
+* Fifth student pass: si.R and si_starts.R (and the Mplus file) say what to do when lavaan warns
   of a negative latent variance (fix it at 0 when it is near 0 and not significant, and say so).
   The split hint says to recompute before reading the method text. README says when to use
-  si.R and si_lgm.R. "Squeezed, reliability cannot fix it", "the difference is relative" and the
+  si.R and si_starts.R. "Squeezed, reliability cannot fix it", "the difference is relative" and the
   DIF rule are each explained in one place; the ETS glossary entry keeps the conversion only.
 
 Changes from the paper on scale scores and reliability correction in longitudinal surveys (its

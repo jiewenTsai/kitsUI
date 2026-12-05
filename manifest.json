@@ -3102,7 +3102,7 @@
       "checksum": "c5cfd36d75fc8e0fa559bb0c54745623"
     },
     "NEWS.md": {
-      "checksum": "2b06430a45939e3287b030af0fcebf2b"
+      "checksum": "30d70567623c1094a9575327f407c84e"
     },
     "R/_disable_autoload.R": {
       "checksum": "b91376190cebf9415e20074975167885"
@@ -3144,10 +3144,10 @@
       "checksum": "e8e749a6a113e4b9e24ba7570fa50caa"
     },
     "R/mod_simple.R": {
-      "checksum": "909be40f12bdaaf75573b4280147852d"
+      "checksum": "518fe81c696e95543398fd4a003ad48d"
     },
     "R/mod_testinfo.R": {
-      "checksum": "12f209d58206bc2016aadbad0a71d801"
+      "checksum": "6cfe3410d1d2764a6c49de1fe52b350b"
     },
     "R/pipeline_bank.R": {
       "checksum": "aeef8a1c3194f8694155f85074d69f60"
@@ -3174,13 +3174,13 @@
       "checksum": "be7134d491d61eb2114941c5e981a176"
     },
     "R/pipeline_mplus.R": {
-      "checksum": "edddc832a5b82adcebb9e2e5995158fd"
+      "checksum": "02528861f2c15717b82a12a75b256af0"
     },
     "R/pipeline_score.R": {
       "checksum": "d9eb6b93e4c4cb63088bcea598008e2b"
     },
     "R/pipeline_simple.R": {
-      "checksum": "a9ec77bdf27db037452453f2cf3dc12b"
+      "checksum": "e611e705ba70904002e583f58b5d401f"
     },
     "R/pipeline_status.R": {
       "checksum": "9e6056000f61c56fd39a7370fe785747"

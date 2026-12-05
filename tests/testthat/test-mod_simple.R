@@ -54,7 +54,7 @@ test_that("示範資料：選好欄位、按開始計算，結果與下載都出
     expect_setequal(zip::zip_list(zipfile)$filename,
                     c("items.csv", "fit.csv", "stability.csv", "stability_steps.csv",
                       "waves.csv", "test_info.csv", "scores.csv", "scores_long.csv", "patterns.csv", "table.csv", "method.txt",
-                      "code.R", "growth.R", "growth_mplus.R", "si.R", "si_lgm.R", "si_lgm_mplus.R", "emo_demo.csv", "README.txt"))
+                      "code.R", "growth.R", "growth_mplus.R", "si.R", "si_starts.R", "si_starts_mplus.R", "emo_demo.csv", "README.txt"))
     # 下載的 si.R 和畫面上的一樣，有不建議的波次
     zdir <- tempfile()
     zip::unzip(zipfile, exdir = zdir)
@@ -143,7 +143,7 @@ test_that("測驗資訊分頁：還沒算時是說明；算好後有表、提醒
     html <- output$body$html
     for (s in c("測驗資訊", "地板或天花板超過 15%", "G4 滿分 25%", "單指標信度校正（SI）",
                 "ability_t4 ~~", "f4 ~ f3", "SI 的方法段落範本",
-                "ability_t1 是 G1、ability_t2 是 G2", "照你要做的分析選語法檔", "y ~ f2",
+                "ability_t1 是 G1、ability_t2 是 G2", "照你要做的分析選語法檔", "y ~ trait", "STARTS",
                 "縱貫分析：", "G1、G2、G3 可以放進成長模式；G4 不建議（原因見下面的【要處理】）", "【要處理】", "名詞小辭典",
                 "論文要報的信度", "這不代表測驗壞掉", "TLI 大於 1 是正常的")) {
       expect_match(html, s, fixed = TRUE)
@@ -242,47 +242,62 @@ test_that("Mplus 的說明寫 T1，和語法一樣", {
   expect_match(as.character(mplus_detail_ui("x", "growth.R", "growth_mplus.R", short = "T1")), "換成 T1 這樣的短名", fixed = TRUE)
 })
 
-test_that("SI 放進成長模式：si_lgm.R 的 i、s 和 growth.R 相同；Mplus 版相同的模式；測驗資訊頁有兩個", {
-  set.seed(1)
-  n <- 300; i <- rnorm(n); s <- rnorm(n, .5, .3)
-  scores <- as.data.frame(sapply(0:3, \(t) i + s * t + rnorm(n, 0, .8)))
+test_that("SI 放進 STARTS：自我迴歸不被測量誤差低估；照註解排除一波還跑得動；Mplus 版相同的模式", {
+  set.seed(2)
+  n <- 400
+  trait <- rnorm(n)
+  w <- matrix(0, n, 4)
+  w[, 1] <- rnorm(n)
+  for (t in 2:4) w[, t] <- .4 * w[, t - 1] + rnorm(n, 0, .8)
+  scores <- as.data.frame(trait + w + matrix(rnorm(n * 4, 0, sqrt(.45)), n))
   names(scores) <- paste0("ability_t", 1:4)
   rl <- data.frame(time = 1:4, wave = paste0("G", 1:4), error_var = rep(.45, 4), n_items = 5, floor = 0,
                    ceiling = c(.02, .03, .05, .25))
-  code <- kitsui_simple_si_lgm_code(rl, kitsui_simple_growth_avoid(rl))
-  expect_match(code, "f4 =~ 1*ability_t4", fixed = TRUE)
+  code <- kitsui_simple_si_starts_code(rl, kitsui_simple_growth_avoid(rl))
+  expect_match(code, "ar2 ~ ar1", fixed = TRUE)
   expect_match(code, "ability_t2 ~~ 0.4500*ability_t2", fixed = TRUE)
-  expect_match(code, "例如排除 ability_t4：刪掉含 ability_t4 或 f4 的 4 行", fixed = TRUE)
+  expect_match(code, "trait ~~ 0*ar1", fixed = TRUE)
+  expect_match(code, "Kenny & Zautra, 2001", fixed = TRUE)
+  expect_match(code, "例如排除 ability_t4：刪掉以 ar4 或 ability_t4 開頭的行", fixed = TRUE)
   expect_true(all(nchar(strsplit(code, "\n")[[1]], type = "width") <= 70))
-  # 照註解排除第 4 波：刪掉含 ability_t4 或 f4 的 4 行，再刪掉 i、s 裡含 f4 的那一項，模式照樣跑得動
+  run <- function(text) {
+    env <- new.env()
+    env$scores <- scores
+    eval(parse(text = sub("scores <- readr::read_csv(\"scores.csv\")", "", text, fixed = TRUE)), env)
+    env$fit_starts
+  }
+  ar_est <- \(f) { p <- lavaan::parameterEstimates(f); p$est[p$op == "~"] }
+  fit <- run(code)
+  expect_true(lavaan::lavInspect(fit, "converged"))
+  raw_fit <- lavaan::sem(paste(sub("(?s).*model_starts <- \"(.*?)\".*", "\\1", code, perl = TRUE) |>
+                                 gsub(pattern = "\n  ability_t[0-9] ~~ [0-9.]+\\*ability_t[0-9]", replacement = "") |>
+                                 paste("\n ability_t1 ~~ 0*ability_t1; ability_t2 ~~ 0*ability_t2",
+                                       "\n ability_t3 ~~ 0*ability_t3; ability_t4 ~~ 0*ability_t4")),
+                         data = scores, missing = "fiml")
+  # SI 的自我迴歸比不校正的大，也比較接近模擬的 .4
+  expect_true(all(ar_est(fit) > ar_est(raw_fit)))
+  expect_lt(abs(mean(ar_est(fit)) - .4), abs(mean(ar_est(raw_fit)) - .4))
+  # 照註解排除第 4 波：刪掉以 ar4 或 ability_t4 開頭的行，再刪掉 trait =~ 裡的 1*ability_t4
   lines <- strsplit(code, "\n")[[1]]
-  hit <- !startsWith(lines, "#") & grepl("ability_t4|f4", lines)
-  expect_equal(sum(hit & !grepl("^    ", lines)), 4)
-  cut <- gsub(" \\+ [0-9]+\\*f4", "", lines[!(hit & !grepl("^    ", lines))])
-  env4 <- new.env()
-  env4$scores <- scores
-  eval(parse(text = sub("scores <- readr::read_csv(\"scores.csv\")", "", paste(cut, collapse = "\n"), fixed = TRUE)), env4)
-  expect_true(lavaan::lavInspect(env4$fit_si_lgm, "converged"))
-  expect_false("ability_t4" %in% lavaan::lavNames(env4$fit_si_lgm))
-  env <- new.env()
-  env$scores <- scores
-  eval(parse(text = sub("scores <- readr::read_csv(\"scores.csv\")", "", code, fixed = TRUE)), env)
-  plain <- lavaan::growth("i =~ 1*ability_t1 + 1*ability_t2 + 1*ability_t3 + 1*ability_t4
-                           s =~ 0*ability_t1 + 1*ability_t2 + 2*ability_t3 + 3*ability_t4", data = scores, missing = "fiml")
-  pick <- \(f) { p <- lavaan::parameterEstimates(f); p$est[p$lhs %in% c("i", "s") & p$op %in% c("~1", "~~")] }
-  expect_equal(pick(env$fit_si_lgm), pick(plain), tolerance = 1e-4)
-  m <- kitsui_simple_si_lgm_mplus(rl, kitsui_simple_growth_avoid(rl))
-  expect_match(m, "f1 BY T1@1;", fixed = TRUE)
+  drop <- grepl("^\\s*(ar4|ability_t4)\\b", lines)
+  expect_equal(sum(drop), 3)
+  cut <- gsub(" \\+ 1\\*ability_t4", "", lines[!drop])
+  fit4 <- run(paste(cut, collapse = "\n"))
+  expect_true(lavaan::lavInspect(fit4, "converged"))
+  expect_false("ability_t4" %in% lavaan::lavNames(fit4))
+  m <- kitsui_simple_si_starts_mplus(rl, kitsui_simple_growth_avoid(rl))
+  expect_match(m, "trait BY T1@1 T2@1 T3@1 T4@1;", fixed = TRUE)
+  expect_match(m, "ar2 BY T2@1;", fixed = TRUE)
   expect_match(m, "T3@0.4500;", fixed = TRUE)
-  expect_match(m, "[T1@0 T2@0 T3@0 T4@0];", fixed = TRUE)
-  expect_match(m, "i s | f1@0 f2@1 f3@2 f4@3;", fixed = TRUE)
-  expect_match(m, "[ ] 裡的 T4@0、i s | 裡的 f4@3", fixed = TRUE)
+  expect_match(m, "ar3 ON ar2;", fixed = TRUE)
+  expect_match(m, "trait WITH ar1@0;", fixed = TRUE)
+  expect_match(m, "trait BY 裡的 T4@1", fixed = TRUE)
   expect_true(all(nchar(strsplit(m, "\n")[[1]], type = "width") <= 70))
-  expect_null(kitsui_simple_si_lgm_code(rl[1:2, ]))
-  html <- as.character(si_lgm_ui(rl))
-  expect_match(html, "si_lgm.R", fixed = TRUE)
-  expect_match(html, "si_lgm_mplus.R", fixed = TRUE)
-  expect_match(html, "和 si_lgm.R 相同的模式。Mplus 怎麼執行，見簡易模式的 growth_mplus.R", fixed = TRUE)
+  expect_null(kitsui_simple_si_starts_code(rl[1:2, ]))
+  html <- as.character(si_starts_ui(rl))
+  expect_match(html, "si_starts.R", fixed = TRUE)
+  expect_match(html, "si_starts_mplus.R", fixed = TRUE)
+  expect_match(html, "和 si_starts.R 相同的模式。Mplus 怎麼執行，見簡易模式的 growth_mplus.R", fixed = TRUE)
   expect_no_match(html, "Intercepts")
 })
 
@@ -299,7 +314,7 @@ test_that("第四輪：si.R 有不建議的波次、CSV 到小數第四位、信
   expect_equal(testinfo_csv(data.frame(ceiling = 0.027512345, n = 4L))$ceiling, 0.0275)
   html <- as.character(simple_reliability_ui(list(reliability = rl)))
   expect_match(html, "Bechger 信度 .53 到 .66，都低於常用的 .70", fixed = TRUE)
-  expect_match(as.character(si_choice_ui()), "si_lgm.R", fixed = TRUE)
+  expect_match(as.character(si_choice_ui()), "si_starts.R", fixed = TRUE)
   expect_match(paste(kitsui_simple_si_method()$zh), "以能力值當預測變項時", fixed = TRUE)
   expect_no_match(paste(kitsui_simple_si_method()$zh, kitsui_simple_si_method()$en), "題庫|item bank")
   expect_true(any(grepl("Nunnally & Bernstein, 1994", kitsui_simple_glossary()$meaning, fixed = TRUE)))

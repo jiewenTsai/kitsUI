@@ -100,9 +100,9 @@ testinfo_body_ui <- function(ns, res) {
     if (si_ok) kitDesign::kit_code(kitsui_simple_si_code(rl, res$prep$has_wave, kitsui_simple_growth_avoid(rl)), label = "si.R") else
       # 原文：這一次的 Bechger 信度算不出來，所以沒有 SI 的語法。
       shiny::tags$p(class = "kit-hint", "\u9019\u4e00\u6b21\u7684 Bechger \u4fe1\u5ea6\u7b97\u4e0d\u51fa\u4f86\uff0c\u6240\u4ee5\u6c92\u6709 SI \u7684\u8a9e\u6cd5\u3002"),
-    si_lgm_ui(rl),
+    si_starts_ui(rl),
     # 原文：的方法段落範本（用了 | 或 | 才貼）
-    kitDesign::kit_detail("SI \u7684\u65b9\u6cd5\u6bb5\u843d\u7bc4\u672c\uff08\u7528\u4e86 si.R \u6216 si_lgm.R \u624d\u8cbc\uff09", simple_method_ui(kitsui_simple_si_method())),
+    kitDesign::kit_detail("SI \u7684\u65b9\u6cd5\u6bb5\u843d\u7bc4\u672c\uff08\u7528\u4e86 si.R \u6216 si_starts.R \u624d\u8cbc\uff09", simple_method_ui(kitsui_simple_si_method())),
     # 原文：名詞小辭典
     kitDesign::kit_detail("\u540d\u8a5e\u5c0f\u8fad\u5178", simple_glossary_ui("testinfo"))
   )
@@ -251,39 +251,42 @@ mplus_detail_ui <- function(code, same = "growth.R", label = "growth_mplus.R", s
   )
 }
 
-# SI 放進潛在成長模式：si_lgm.R（lavaan）與 Mplus 版；有 error_var 的波次少於 3 波時沒有
-si_lgm_ui <- function(rl) {
+# SI 放進 STARTS 模式：si_starts.R（lavaan）與 Mplus 版；有 error_var 的波次少於 3 波時沒有
+si_starts_ui <- function(rl) {
   avoid <- kitsui_simple_growth_avoid(rl)
-  code <- kitsui_simple_si_lgm_code(rl, avoid)
+  code <- kitsui_simple_si_starts_code(rl, avoid)
   if (is.null(code)) return(NULL)
   shiny::tagList(
-    # 原文：成長模式的例子（SI 放進潛在成長模式）
-    shiny::tags$p(shiny::tags$strong("\u6210\u9577\u6a21\u5f0f\u7684\u4f8b\u5b50\uff08SI \u653e\u9032\u6f5b\u5728\u6210\u9577\u6a21\u5f0f\uff09")),
+    # 原文：縱貫模式的例子（ | 放進 | 模式）
+    shiny::tags$p(shiny::tags$strong("\u7e31\u8cab\u6a21\u5f0f\u7684\u4f8b\u5b50\uff08SI \u653e\u9032 STARTS \u6a21\u5f0f\uff09")),
     shiny::tags$p(class = "kit-hint", paste0(
-      # 原文：每一波的能力值先當潛在變項 | 的唯一指標（誤差變異數固定為 | ），
-      "\u6bcf\u4e00\u6ce2\u7684\u80fd\u529b\u503c\u5148\u7576\u6f5b\u5728\u8b8a\u9805 f \u7684\u552f\u4e00\u6307\u6a19\uff08\u8aa4\u5dee\u8b8a\u7570\u6578\u56fa\u5b9a\u70ba error_var\uff09\uff0c",
-      # 原文：再在 | 、 | …上建截距 | 與斜率 | ，時間係數 | 、 | 、 | …。
-      "\u518d\u5728 f1\u3001f2\u2026\u4e0a\u5efa\u622a\u8ddd i \u8207\u659c\u7387 s\uff0c\u6642\u9593\u4fc2\u6578 0\u30011\u30012\u2026\u3002",
-      # 原文：、 | 的估計和簡易模式的 | 相同；
-      "i\u3001s \u7684\u4f30\u8a08\u548c\u7c21\u6613\u6a21\u5f0f\u7684 growth.R \u76f8\u540c\uff1b",
-      # 原文：差別是每一波的殘差分成固定的測量誤差與這一波特有的變動，所以可以拿某一波的 | 當預測變項。
-      "\u5dee\u5225\u662f\u6bcf\u4e00\u6ce2\u7684\u6b98\u5dee\u5206\u6210\u56fa\u5b9a\u7684\u6e2c\u91cf\u8aa4\u5dee\u8207\u9019\u4e00\u6ce2\u7279\u6709\u7684\u8b8a\u52d5\uff0c\u6240\u4ee5\u53ef\u4ee5\u62ff\u67d0\u4e00\u6ce2\u7684 f \u7576\u9810\u6e2c\u8b8a\u9805\u3002",
-      # 原文：跑完怎麼看 | ，見簡易模式 | 上面的說明。
-      "\u8dd1\u5b8c\u600e\u9ebc\u770b summary()\uff0c\u898b\u7c21\u6613\u6a21\u5f0f growth.R \u4e0a\u9762\u7684\u8aaa\u660e\u3002")),
-    kitDesign::kit_code(code, label = "si_lgm.R"),
-    mplus_detail_ui(kitsui_simple_si_lgm_mplus(rl, avoid), same = "si_lgm.R", label = "si_lgm_mplus.R", brief = TRUE)
+      # 原文：模式（ | ）把每一波的能力值分成三部分：每個孩子穩定的特質（ | ）、
+      "STARTS \u6a21\u5f0f\uff08Kenny & Zautra, 2001\uff09\u628a\u6bcf\u4e00\u6ce2\u7684\u80fd\u529b\u503c\u5206\u6210\u4e09\u90e8\u5206\uff1a\u6bcf\u500b\u5b69\u5b50\u7a69\u5b9a\u7684\u7279\u8cea\uff08trait\uff09\u3001",
+      # 原文：會帶到下一波的起伏（ | ）、這一波的測量誤差。測量誤差的變異數用 | 固定為 | ，
+      "\u6703\u5e36\u5230\u4e0b\u4e00\u6ce2\u7684\u8d77\u4f0f\uff08ar\uff09\u3001\u9019\u4e00\u6ce2\u7684\u6e2c\u91cf\u8aa4\u5dee\u3002\u6e2c\u91cf\u8aa4\u5dee\u7684\u8b8a\u7570\u6578\u7528 SI \u56fa\u5b9a\u70ba error_var\uff0c",
+      # 原文：所以 | 這類自我迴歸係數不會被測量誤差低估；不校正時會小很多。
+      "\u6240\u4ee5 ar2 ~ ar1 \u9019\u985e\u81ea\u6211\u8ff4\u6b78\u4fc2\u6578\u4e0d\u6703\u88ab\u6e2c\u91cf\u8aa4\u5dee\u4f4e\u4f30\uff1b\u4e0d\u6821\u6b63\u6642\u6703\u5c0f\u5f88\u591a\u3002",
+      # 原文：至少要 | 波； | 波時剛好識別，沒有適配度。
+      "\u81f3\u5c11\u8981 3 \u6ce2\uff1b3 \u6ce2\u6642\u525b\u597d\u8b58\u5225\uff0c\u6c92\u6709\u9069\u914d\u5ea6\u3002")),
+    shiny::tags$p(class = "kit-hint", paste0(
+      # 原文：跑完看 | ： | 下的 | …是前一波的起伏帶到下一波的程度；
+      "\u8dd1\u5b8c\u770b summary()\uff1aRegressions \u4e0b\u7684 ar2 ~ ar1\u2026\u662f\u524d\u4e00\u6ce2\u7684\u8d77\u4f0f\u5e36\u5230\u4e0b\u4e00\u6ce2\u7684\u7a0b\u5ea6\uff1b",
+      # 原文：下的 | 是孩子之間穩定差異的大小。
+      "Variances \u4e0b\u7684 trait \u662f\u5b69\u5b50\u4e4b\u9593\u7a69\u5b9a\u5dee\u7570\u7684\u5927\u5c0f\u3002")),
+    kitDesign::kit_code(code, label = "si_starts.R"),
+    mplus_detail_ui(kitsui_simple_si_starts_mplus(rl, avoid), same = "si_starts.R", label = "si_starts_mplus.R", brief = TRUE)
   )
 }
 
-# SI 用哪個語法檔：照要做的分析選（growth.R、si.R、si_lgm.R）
+# SI 用哪個語法檔：照要做的分析選（growth.R、si.R、si_starts.R）
 si_choice_ui <- function() {
   shiny::tags$table(class = "table table-sm kit-table", shiny::tags$tbody(purrr::map(list(
     # 原文：只看各波的平均或平均成長；用 | 、 | 預測其他變項 | （簡易模式），不用
     c("\u53ea\u770b\u5404\u6ce2\u7684\u5e73\u5747\u6216\u5e73\u5747\u6210\u9577\uff1b\u7528 i\u3001s \u9810\u6e2c\u5176\u4ed6\u8b8a\u9805", "growth.R\uff08\u7c21\u6613\u6a21\u5f0f\uff09\uff0c\u4e0d\u7528 SI"),
     # 原文：用前一波的能力值預測後一波，或用能力值預測其他變項
     c("\u7528\u524d\u4e00\u6ce2\u7684\u80fd\u529b\u503c\u9810\u6e2c\u5f8c\u4e00\u6ce2\uff0c\u6216\u7528\u80fd\u529b\u503c\u9810\u6e2c\u5176\u4ed6\u8b8a\u9805", "si.R"),
-    # 原文：在成長模式裡，還要用某一波的分數當預測變項（例如 | ）
-    c("\u5728\u6210\u9577\u6a21\u5f0f\u88e1\uff0c\u9084\u8981\u7528\u67d0\u4e00\u6ce2\u7684\u5206\u6578\u7576\u9810\u6e2c\u8b8a\u9805\uff08\u4f8b\u5982 y ~ f2\uff09", "si_lgm.R")
+    # 原文：分開孩子穩定的特質和各波的起伏，看前一波的起伏會不會帶到下一波
+    c("\u5206\u958b\u5b69\u5b50\u7a69\u5b9a\u7684\u7279\u8cea\u548c\u5404\u6ce2\u7684\u8d77\u4f0f\uff0c\u770b\u524d\u4e00\u6ce2\u7684\u8d77\u4f0f\u6703\u4e0d\u6703\u5e36\u5230\u4e0b\u4e00\u6ce2", "si_starts.R")
   ), \(r) shiny::tags$tr(shiny::tags$td(r[1]), shiny::tags$td(r[2])))))
 }
 
