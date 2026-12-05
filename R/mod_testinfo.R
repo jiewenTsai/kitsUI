@@ -100,9 +100,9 @@ testinfo_body_ui <- function(ns, res) {
     if (si_ok) kitDesign::kit_code(kitsui_simple_si_code(rl, res$prep$has_wave, kitsui_simple_growth_avoid(rl)), label = "si.R") else
       # 原文：這一次的 Bechger 信度算不出來，所以沒有 SI 的語法。
       shiny::tags$p(class = "kit-hint", "\u9019\u4e00\u6b21\u7684 Bechger \u4fe1\u5ea6\u7b97\u4e0d\u51fa\u4f86\uff0c\u6240\u4ee5\u6c92\u6709 SI \u7684\u8a9e\u6cd5\u3002"),
-    si_starts_ui(rl),
-    # 原文：的方法段落範本（用了 | 或 | 才貼）
-    kitDesign::kit_detail("SI \u7684\u65b9\u6cd5\u6bb5\u843d\u7bc4\u672c\uff08\u7528\u4e86 si.R \u6216 si_starts.R \u624d\u8cbc\uff09", simple_method_ui(kitsui_simple_si_method())),
+    if (si_ok && nrow(rl) > 1) si_model_ui(rl),
+    # 原文：的方法段落範本（用了 | 才貼）
+    kitDesign::kit_detail("SI \u7684\u65b9\u6cd5\u6bb5\u843d\u7bc4\u672c\uff08\u7528\u4e86 si.R \u624d\u8cbc\uff09", simple_method_ui(kitsui_simple_si_method(rl))),
     # 原文：名詞小辭典
     kitDesign::kit_detail("\u540d\u8a5e\u5c0f\u8fad\u5178", simple_glossary_ui("testinfo"))
   )
@@ -240,7 +240,8 @@ mplus_detail_ui <- function(code, same = "growth.R", label = "growth_mplus.R", s
     # 原文：Mplus 語法（MplusAutomation）
     "Mplus \u8a9e\u6cd5\uff08MplusAutomation\uff09",
     # 原文：和 | 相同的模式。 | 怎麼執行，見簡易模式的 | 。
-    if (brief) shiny::tags$p(class = "kit-hint", sprintf("\u548c %s \u76f8\u540c\u7684\u6a21\u5f0f\u3002Mplus \u600e\u9ebc\u57f7\u884c\uff0c\u898b\u7c21\u6613\u6a21\u5f0f\u7684 growth_mplus.R\u3002", same)) else shiny::tags$p(class = "kit-hint", sprintf(paste0(
+    # 原文：和 | 相同的模式，用 | 套件 | 寫出輸入檔並執行 | ；跑完先看最後兩行印出的錯誤與警告。
+    if (brief) shiny::tags$p(class = "kit-hint", sprintf("\u548c %s \u76f8\u540c\u7684\u6a21\u5f0f\uff0c\u7528 R \u5957\u4ef6 MplusAutomation \u5beb\u51fa\u8f38\u5165\u6a94\u4e26\u57f7\u884c Mplus\uff1b\u8dd1\u5b8c\u5148\u770b\u6700\u5f8c\u5169\u884c\u5370\u51fa\u7684\u932f\u8aa4\u8207\u8b66\u544a\u3002", same)) else shiny::tags$p(class = "kit-hint", sprintf(paste0(
       # 原文：Mplus 是要授權的付費軟體；沒有的話用上面的 %s 就好，模式相同。
       "Mplus \u662f\u8981\u6388\u6b0a\u7684\u4ed8\u8cbb\u8edf\u9ad4\uff1b\u6c92\u6709\u7684\u8a71\u7528\u4e0a\u9762\u7684 %s \u5c31\u597d\uff0c\u6a21\u5f0f\u76f8\u540c\u3002",
       # 原文：有 Mplus 時用 R 套件 MplusAutomation 執行：腳本把分數欄換成 %s 這樣的短名（Mplus 的欄名最多 8 個字），
@@ -251,42 +252,43 @@ mplus_detail_ui <- function(code, same = "growth.R", label = "growth_mplus.R", s
   )
 }
 
-# SI 放進 STARTS 模式：si_starts.R（lavaan）與 Mplus 版；有 error_var 的波次少於 3 波時沒有
-si_starts_ui <- function(rl) {
+# si.R 的模式（三波以上是只留截距的 ALT，兩波是前一波預測後一波）：怎麼讀結果、不做 SI 的波次，與 Mplus 版
+si_model_ui <- function(rl) {
   avoid <- kitsui_simple_growth_avoid(rl)
-  code <- kitsui_simple_si_starts_code(rl, avoid)
-  if (is.null(code)) return(NULL)
+  m <- kitsui_simple_si_mplus(rl, avoid)
+  free <- kitsui_si_free_rows(rl, avoid)
+  alt <- sum(!is.na(rl$error_var)) >= 3
   shiny::tagList(
-    # 原文：縱貫模式的例子（ | 放進 | 模式）
-    shiny::tags$p(shiny::tags$strong("\u7e31\u8cab\u6a21\u5f0f\u7684\u4f8b\u5b50\uff08SI \u653e\u9032 STARTS \u6a21\u5f0f\uff09")),
     shiny::tags$p(class = "kit-hint", paste0(
-      # 原文：模式（ | ）把每一波的能力值分成三部分：每個孩子穩定的特質（ | ）、
-      "STARTS \u6a21\u5f0f\uff08Kenny & Zautra, 2001\uff09\u628a\u6bcf\u4e00\u6ce2\u7684\u80fd\u529b\u503c\u5206\u6210\u4e09\u90e8\u5206\uff1a\u6bcf\u500b\u5b69\u5b50\u7a69\u5b9a\u7684\u7279\u8cea\uff08trait\uff09\u3001",
-      # 原文：會帶到下一波的起伏（ | ）、這一波的測量誤差。測量誤差的變異數用 | 固定為 | ，
-      "\u6703\u5e36\u5230\u4e0b\u4e00\u6ce2\u7684\u8d77\u4f0f\uff08ar\uff09\u3001\u9019\u4e00\u6ce2\u7684\u6e2c\u91cf\u8aa4\u5dee\u3002\u6e2c\u91cf\u8aa4\u5dee\u7684\u8b8a\u7570\u6578\u7528 SI \u56fa\u5b9a\u70ba error_var\uff0c",
-      # 原文：所以 | 這類自我迴歸係數不會被測量誤差低估；不校正時會小很多。
-      "\u6240\u4ee5 ar2 ~ ar1 \u9019\u985e\u81ea\u6211\u8ff4\u6b78\u4fc2\u6578\u4e0d\u6703\u88ab\u6e2c\u91cf\u8aa4\u5dee\u4f4e\u4f30\uff1b\u4e0d\u6821\u6b63\u6642\u6703\u5c0f\u5f88\u591a\u3002",
-      # 原文：至少要 | 波； | 波時剛好識別，沒有適配度。
-      "\u81f3\u5c11\u8981 3 \u6ce2\uff1b3 \u6ce2\u6642\u525b\u597d\u8b58\u5225\uff0c\u6c92\u6709\u9069\u914d\u5ea6\u3002")),
-    shiny::tags$p(class = "kit-hint", paste0(
-      # 原文：跑完看 | ： | 下的 | …是前一波的起伏帶到下一波的程度；
-      "\u8dd1\u5b8c\u770b summary()\uff1aRegressions \u4e0b\u7684 ar2 ~ ar1\u2026\u662f\u524d\u4e00\u6ce2\u7684\u8d77\u4f0f\u5e36\u5230\u4e0b\u4e00\u6ce2\u7684\u7a0b\u5ea6\uff1b",
-      # 原文：下的 | 是孩子之間穩定差異的大小。
-      "Variances \u4e0b\u7684 trait \u662f\u5b69\u5b50\u4e4b\u9593\u7a69\u5b9a\u5dee\u7570\u7684\u5927\u5c0f\u3002")),
-    kitDesign::kit_code(code, label = "si_starts.R"),
-    mplus_detail_ui(kitsui_simple_si_starts_mplus(rl, avoid), same = "si_starts.R", label = "si_starts_mplus.R", brief = TRUE)
+      # 原文：si.R 是只留截距的自我迴歸潛在軌跡模式（ALT; Bollen & Curran, 2004）：
+      if (alt) paste0("si.R \u662f\u53ea\u7559\u622a\u8ddd\u7684\u81ea\u6211\u8ff4\u6b78\u6f5b\u5728\u8ecc\u8de1\u6a21\u5f0f\uff08ALT; Bollen & Curran, 2004\uff09\uff1a",
+                      # 原文：trait 是孩子穩定的個別差異，扣掉 trait 之後，前一波預測後一波（f2 ~ r*f1…）。
+                      "trait \u662f\u5b69\u5b50\u7a69\u5b9a\u7684\u500b\u5225\u5dee\u7570\uff0c\u6263\u6389 trait \u4e4b\u5f8c\uff0c\u524d\u4e00\u6ce2\u9810\u6e2c\u5f8c\u4e00\u6ce2\uff08f2 ~ r*f1\u2026\uff09\u3002") else
+        # 原文：si.R 是潛在自我迴歸模式：每一波一個潛在變項 f，前一波預測後一波。
+        "si.R \u662f\u6f5b\u5728\u81ea\u6211\u8ff4\u6b78\u6a21\u5f0f\uff1a\u6bcf\u4e00\u6ce2\u4e00\u500b\u6f5b\u5728\u8b8a\u9805 f\uff0c\u524d\u4e00\u6ce2\u9810\u6e2c\u5f8c\u4e00\u6ce2\u3002",
+      # 原文：跑完看 summary() 裡 Regressions 的 Std.all，和下面不校正的 fit_raw 比，校正後通常大很多。
+      "\u8dd1\u5b8c\u770b summary() \u88e1 Regressions \u7684 Std.all\uff0c\u548c\u4e0b\u9762\u4e0d\u6821\u6b63\u7684 fit_raw \u6bd4\uff0c\u6821\u6b63\u5f8c\u901a\u5e38\u5927\u5f88\u591a\u3002",
+      # 原文：、 |  不建議放進縱貫模式，si.R 裡
+      if (nrow(free) > 0) paste0(paste(free$wave, collapse = "\u3001"), " \u4e0d\u5efa\u8b70\u653e\u9032\u7e31\u8cab\u6a21\u5f0f\uff0csi.R \u88e1",
+                                 # 原文：這些波次 | 這一波
+                                 if (nrow(free) > 1) "\u9019\u4e9b\u6ce2\u6b21" else "\u9019\u4e00\u6ce2",
+                                 # 原文：不做 SI，測量誤差變異數由模式估計（依信度固定時，殘差變異數常是負的）；論文裡要說明。
+                                 "\u4e0d\u505a SI\uff0c\u6e2c\u91cf\u8aa4\u5dee\u8b8a\u7570\u6578\u7531\u6a21\u5f0f\u4f30\u8a08\uff08\u4f9d\u4fe1\u5ea6\u56fa\u5b9a\u6642\uff0c\u6b98\u5dee\u8b8a\u7570\u6578\u5e38\u662f\u8ca0\u7684\uff09\uff1b\u8ad6\u6587\u88e1\u8981\u8aaa\u660e\u3002") else
+        # 原文：有負的變異數時，照 si.R 裡的說明把那一波改成不做 SI。
+        if (alt) "\u6709\u8ca0\u7684\u8b8a\u7570\u6578\u6642\uff0c\u7167 si.R \u88e1\u7684\u8aaa\u660e\u628a\u90a3\u4e00\u6ce2\u6539\u6210\u4e0d\u505a SI\u3002" else
+          # 原文：有負的變異數或沒有收斂時，先排除不建議放進縱貫模式的波次再跑。
+          "\u6709\u8ca0\u7684\u8b8a\u7570\u6578\u6216\u6c92\u6709\u6536\u6582\u6642\uff0c\u5148\u6392\u9664\u4e0d\u5efa\u8b70\u653e\u9032\u7e31\u8cab\u6a21\u5f0f\u7684\u6ce2\u6b21\u518d\u8dd1\u3002")),
+    if (!is.null(m)) mplus_detail_ui(m, same = "si.R", label = "si_mplus.R", brief = TRUE)
   )
 }
 
-# SI 用哪個語法檔：照要做的分析選（growth.R、si.R、si_starts.R）
+# SI 用哪個語法檔：照要做的分析選（growth.R 或 si.R）
 si_choice_ui <- function() {
   shiny::tags$table(class = "table table-sm kit-table", shiny::tags$tbody(purrr::map(list(
     # 原文：只看各波的平均或平均成長；用 | 、 | 預測其他變項 | （簡易模式），不用
     c("\u53ea\u770b\u5404\u6ce2\u7684\u5e73\u5747\u6216\u5e73\u5747\u6210\u9577\uff1b\u7528 i\u3001s \u9810\u6e2c\u5176\u4ed6\u8b8a\u9805", "growth.R\uff08\u7c21\u6613\u6a21\u5f0f\uff09\uff0c\u4e0d\u7528 SI"),
-    # 原文：用前一波的能力值預測後一波，或用能力值預測其他變項
-    c("\u7528\u524d\u4e00\u6ce2\u7684\u80fd\u529b\u503c\u9810\u6e2c\u5f8c\u4e00\u6ce2\uff0c\u6216\u7528\u80fd\u529b\u503c\u9810\u6e2c\u5176\u4ed6\u8b8a\u9805", "si.R"),
-    # 原文：分開孩子穩定的特質和各波的起伏，看前一波的起伏會不會帶到下一波
-    c("\u5206\u958b\u5b69\u5b50\u7a69\u5b9a\u7684\u7279\u8cea\u548c\u5404\u6ce2\u7684\u8d77\u4f0f\uff0c\u770b\u524d\u4e00\u6ce2\u7684\u8d77\u4f0f\u6703\u4e0d\u6703\u5e36\u5230\u4e0b\u4e00\u6ce2", "si_starts.R")
+    # 原文：用前一波的能力值預測後一波（只留截距的 ALT），或用能力值預測其他變項
+    c("\u7528\u524d\u4e00\u6ce2\u7684\u80fd\u529b\u503c\u9810\u6e2c\u5f8c\u4e00\u6ce2\uff08\u53ea\u7559\u622a\u8ddd\u7684 ALT\uff09\uff0c\u6216\u7528\u80fd\u529b\u503c\u9810\u6e2c\u5176\u4ed6\u8b8a\u9805", "si.R\uff08Mplus \u7248\u662f si_mplus.R\uff09")
   ), \(r) shiny::tags$tr(shiny::tags$td(r[1]), shiny::tags$td(r[2])))))
 }
 

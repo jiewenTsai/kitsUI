@@ -1081,11 +1081,9 @@ KITSUI_SIMPLE_REFS <- c(
                     "Psychometrika, 16(3), 297\u2013334. https://doi.org/10.1007/BF02310555"),
   mcdonald = "McDonald, R. P. (1999). Test theory: A unified treatment. Lawrence Erlbaum Associates.",
   nunnally = "Nunnally, J. C., & Bernstein, I. H. (1994). Psychometric theory (3rd ed.). McGraw-Hill.",
-  kenny_zautra = paste0("Kenny, D. A., & Zautra, A. (2001). Trait-state models for longitudinal data. In ",
-                        "L. M. Collins & A. G. Sayer (Eds.), New methods for the analysis of change ",
-                        "(pp. 243\u2013263). American Psychological Association. https://doi.org/10.1037/10409-008"),
-  hamaker = paste0("Hamaker, E. L., Kuiper, R. M., & Grasman, R. P. P. P. (2015). A critique of the cross-lagged ",
-                   "panel model. Psychological Methods, 20(1), 102\u2013116. https://doi.org/10.1037/a0038889"),
+  bollen_curran = paste0("Bollen, K. A., & Curran, P. J. (2004). Autoregressive latent trajectory (ALT) models: ",
+                         "A synthesis of two traditions. Sociological Methods & Research, 32(3), 336\u2013383. ",
+                         "https://doi.org/10.1177/0049124103260222"),
   # 原文：Bechger, T. M., Maris, G., Verstralen, H. H. F. M., & Béguin, A. A. (2003). 
   bechger = paste0("Bechger, T. M., Maris, G., Verstralen, H. H. F. M., & B\u00e9guin, A. A. (2003). ",
                    "Using classical test theory in combination with item response theory. Applied ",
@@ -1399,16 +1397,14 @@ kitsui_simple_glossary <- function() {
            # 原文：i、s 的變異數表示每個人的起點與成長速度差多少。分數當依變項時，測量誤差進到每一波的殘差，不用校正。
            "i\u3001s \u7684\u8b8a\u7570\u6578\u8868\u793a\u6bcf\u500b\u4eba\u7684\u8d77\u9ede\u8207\u6210\u9577\u901f\u5ea6\u5dee\u591a\u5c11\u3002\u5206\u6578\u7576\u4f9d\u8b8a\u9805\u6642\uff0c\u6e2c\u91cf\u8aa4\u5dee\u9032\u5230\u6bcf\u4e00\u6ce2\u7684\u6b98\u5dee\uff0c\u4e0d\u7528\u6821\u6b63\u3002"),
     NA,
-    # 原文：模式（ | ）
-    "STARTS \u6a21\u5f0f\uff08stable trait, autoregressive trait, state; Kenny & Zautra, 2001\uff09",
-    # 原文：把每一波的分數分成穩定特質（ | ，每個孩子一個值，各波都一樣）、自我迴歸的起伏（ | ，
-    paste0("\u628a\u6bcf\u4e00\u6ce2\u7684\u5206\u6578\u5206\u6210\u7a69\u5b9a\u7279\u8cea\uff08trait\uff0c\u6bcf\u500b\u5b69\u5b50\u4e00\u500b\u503c\uff0c\u5404\u6ce2\u90fd\u4e00\u6a23\uff09\u3001\u81ea\u6211\u8ff4\u6b78\u7684\u8d77\u4f0f\uff08ar\uff0c",
-           # 原文：前一波偏離特質的部分有一些帶到下一波）與這一波的 | 。 | 把 | 當成測量誤差，
-           "\u524d\u4e00\u6ce2\u504f\u96e2\u7279\u8cea\u7684\u90e8\u5206\u6709\u4e00\u4e9b\u5e36\u5230\u4e0b\u4e00\u6ce2\uff09\u8207\u9019\u4e00\u6ce2\u7684 state\u3002si_starts.R \u628a state \u7576\u6210\u6e2c\u91cf\u8aa4\u5dee\uff0c",
-           # 原文：用 | 固定為 | 。只有一個變項時，它和隨機截距交叉延宕模式（
-           "\u7528 SI \u56fa\u5b9a\u70ba error_var\u3002\u53ea\u6709\u4e00\u500b\u8b8a\u9805\u6642\uff0c\u5b83\u548c\u96a8\u6a5f\u622a\u8ddd\u4ea4\u53c9\u5ef6\u5b95\u6a21\u5f0f\uff08random-intercept ",
-           # 原文：）相同。
-           "cross-lagged panel model, RI-CLPM; Hamaker et al., 2015\uff09\u76f8\u540c\u3002"),
+    # 原文：自我迴歸潛在軌跡模式（autoregressive latent trajectory, ALT; Bollen & Curran, 2004）
+    "\u81ea\u6211\u8ff4\u6b78\u6f5b\u5728\u8ecc\u8de1\u6a21\u5f0f\uff08autoregressive latent trajectory, ALT; Bollen & Curran, 2004\uff09",
+    # 原文：si.R 用只留截距的版本：trait 是孩子穩定的個別差異，扣掉 trait 之後，前一波預測後一波（f2 ~ r*f1…，各波設成相同）。
+    paste0("si.R \u7528\u53ea\u7559\u622a\u8ddd\u7684\u7248\u672c\uff1atrait \u662f\u5b69\u5b50\u7a69\u5b9a\u7684\u500b\u5225\u5dee\u7570\uff0c\u6263\u6389 trait \u4e4b\u5f8c\uff0c\u524d\u4e00\u6ce2\u9810\u6e2c\u5f8c\u4e00\u6ce2\uff08f2 ~ r*f1\u2026\uff0c\u5404\u6ce2\u8a2d\u6210\u76f8\u540c\uff09\u3002",
+           # 原文：每一波的能力值是潛在變項的唯一指標，測量誤差的變異數用 SI 固定為 error_var。不校正、直接用能力值時，
+           "\u6bcf\u4e00\u6ce2\u7684\u80fd\u529b\u503c\u662f\u6f5b\u5728\u8b8a\u9805\u7684\u552f\u4e00\u6307\u6a19\uff0c\u6e2c\u91cf\u8aa4\u5dee\u7684\u8b8a\u7570\u6578\u7528 SI \u56fa\u5b9a\u70ba error_var\u3002\u4e0d\u6821\u6b63\u3001\u76f4\u63a5\u7528\u80fd\u529b\u503c\u6642\uff0c",
+           # 原文：前一波預測後一波的係數會被測量誤差低估。不建議放進縱貫模式的波次不做 SI，測量誤差變異數由模式估計。
+           "\u524d\u4e00\u6ce2\u9810\u6e2c\u5f8c\u4e00\u6ce2\u7684\u4fc2\u6578\u6703\u88ab\u6e2c\u91cf\u8aa4\u5dee\u4f4e\u4f30\u3002\u4e0d\u5efa\u8b70\u653e\u9032\u7e31\u8cab\u6a21\u5f0f\u7684\u6ce2\u6b21\u4e0d\u505a SI\uff0c\u6e2c\u91cf\u8aa4\u5dee\u8b8a\u7570\u6578\u7531\u6a21\u5f0f\u4f30\u8a08\u3002"),
     NA,
     # 原文：全訊息最大概似（full information maximum likelihood, FIML; Enders & Bandalos, 2001）
     "\u5168\u8a0a\u606f\u6700\u5927\u6982\u4f3c\uff08full information maximum likelihood, FIML; Enders & Bandalos, 2001\uff09",
@@ -1427,7 +1423,7 @@ kitsui_simple_glossary <- function() {
 # 名詞小辭典裡放在「測驗資訊」分頁的名詞（其他的放在簡易模式）：每個名詞只在一頁
 KITSUI_TESTINFO_TERMS <- paste("floor and ceiling", "reliability of the WLE", "separation reliability",
                                "coefficient alpha", "omega total", "single-indicator", "latent growth",
-                               "full information", "Flora & Curran", "STARTS", "WLE\u3001logit\u3001SE", sep = "|")
+                               "full information", "Flora & Curran", "autoregressive latent trajectory", "WLE\u3001logit\u3001SE", sep = "|")
 
 # 各波次作答哪些題（同一組題的波次放一起）；分開估計的題用新的題號（例如 emo3_G4）
 kitsui_simple_design_groups <- function(prep) {
@@ -1899,40 +1895,95 @@ kitsui_simple_growth_method <- function(n_waves = 4, times = seq_len(n_waves)) {
 }
 
 #' 單指標信度校正（SI）的方法段落範本：誤差變異數用 (1 − Bechger 信度) × Var(WLE)
+#' @param rl res$reliability；有不做 SI 的波次（kitsui_si_free_rows()）時多一句說明
 #' @noRd
-kitsui_simple_si_method <- function() {
+kitsui_simple_si_method <- function(rl = NULL) {
+  free <- if (!is.null(rl)) kitsui_si_free_rows(rl)
+  note <- if (!is.null(free) && nrow(free) > 0) {
+    avoid <- kitsui_simple_growth_avoid(rl)[paste0("ability_t", free$time)]
+    last <- max(free$time) == max(rl$time[!is.na(rl$error_var)])
+    cut <- KITSUI_SIMPLE_EXTREME_CUT
+    why_en <- purrr::map_chr(seq_len(nrow(free)), \(k) paste(c(
+      if (isTRUE(free$ceiling[k] > cut)) sprintf("%s at the maximum score", kitsui_pct(free$ceiling[k])),
+      if (isTRUE(free$floor[k] > cut)) sprintf("%s at the minimum score", kitsui_pct(free$floor[k])),
+      if (isTRUE(free$n_items[k] < 3)) sprintf("%d items", free$n_items[k])), collapse = ", "))
+    # 原文：、 | ， | 這些波次 | 這一波
+    list(zh = paste0(paste(avoid, collapse = "\u3001"), "\uff0c", if (nrow(free) > 1) "\u9019\u4e9b\u6ce2\u6b21" else "\u9019\u4e00\u6ce2",
+                     # 原文：不做校正，測量誤差變異數由模式估計 | （最後一波的殘差和測量誤差分不開，合在一起估計） | 。
+                     "\u4e0d\u505a\u6821\u6b63\uff0c\u6e2c\u91cf\u8aa4\u5dee\u8b8a\u7570\u6578\u7531\u6a21\u5f0f\u4f30\u8a08", if (last) "\uff08\u6700\u5f8c\u4e00\u6ce2\u7684\u6b98\u5dee\u548c\u6e2c\u91cf\u8aa4\u5dee\u5206\u4e0d\u958b\uff0c\u5408\u5728\u4e00\u8d77\u4f30\u8a08\uff09", "\u3002"),
+         en = paste0(" For ", paste(sprintf("%s (%s)", free$wave, why_en), collapse = " and "),
+                     ", the correction was not applied, and the measurement error variance was estimated by the model",
+                     if (last) " (for the last wave, the residual and the measurement error cannot be separated, so they were estimated together)", "."))
+  }
   list(
-    # 原文：為避免能力值的測量誤差使路徑係數產生偏誤（ | ），以能力值當預測變項時
+    # 原文：為避免能力值的測量誤差使路徑係數產生偏誤（Cole & Preacher, 2014），以能力值當預測變項時
     zh = paste0("\u70ba\u907f\u514d\u80fd\u529b\u503c\u7684\u6e2c\u91cf\u8aa4\u5dee\u4f7f\u8def\u5f91\u4fc2\u6578\u7522\u751f\u504f\u8aa4\uff08Cole & Preacher, 2014\uff09\uff0c\u4ee5\u80fd\u529b\u503c\u7576\u9810\u6e2c\u8b8a\u9805\u6642",
-                # 原文：（例如以前一波預測後一波），採用單指標信度校正（ | ），
-                "\uff08\u4f8b\u5982\u4ee5\u524d\u4e00\u6ce2\u9810\u6e2c\u5f8c\u4e00\u6ce2\uff09\uff0c\u63a1\u7528\u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08Savalei, 2019\uff09\uff0c",
-                # 原文：信度為估計能力值的信度（ | ），由題目參數與該波的能力分布算出。
-                "\u4fe1\u5ea6\u70ba\u4f30\u8a08\u80fd\u529b\u503c\u7684\u4fe1\u5ea6\uff08Bechger et al., 2003\uff09\uff0c\u7531\u984c\u76ee\u53c3\u6578\u8207\u8a72\u6ce2\u7684\u80fd\u529b\u5206\u5e03\u7b97\u51fa\u3002"),
+                # 原文：（例如只留截距的自我迴歸潛在軌跡模式中以前一波預測後一波；Bollen & Curran, 2004），
+                "\uff08\u4f8b\u5982\u53ea\u7559\u622a\u8ddd\u7684\u81ea\u6211\u8ff4\u6b78\u6f5b\u5728\u8ecc\u8de1\u6a21\u5f0f\u4e2d\u4ee5\u524d\u4e00\u6ce2\u9810\u6e2c\u5f8c\u4e00\u6ce2\uff1bBollen & Curran, 2004\uff09\uff0c",
+                # 原文：採用單指標信度校正（Savalei, 2019），
+                "\u63a1\u7528\u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08Savalei, 2019\uff09\uff0c",
+                # 原文：信度為估計能力值的信度（Bechger et al., 2003），由題目參數與該波的能力分布算出。
+                "\u4fe1\u5ea6\u70ba\u4f30\u8a08\u80fd\u529b\u503c\u7684\u4fe1\u5ea6\uff08Bechger et al., 2003\uff09\uff0c\u7531\u984c\u76ee\u53c3\u6578\u8207\u8a72\u6ce2\u7684\u80fd\u529b\u5206\u5e03\u7b97\u51fa\u3002", note$zh),
     en = paste0("To keep the measurement error of the abilities from biasing the path coefficients (Cole & Preacher, ",
                 "2014), the single-indicator reliability correction (Savalei, 2019) was used when an ability was a ",
-                "predictor (for example, one wave predicting the next). The reliability was that of the estimated abilities (Bechger et al., 2003), ",
-                "computed from the item parameters and the ability distribution of each wave."),
-    refs = sort(unname(KITSUI_SIMPLE_REFS[c("cole", "savalei", "bechger")]))
+                "predictor (for example, one wave predicting the next in an autoregressive latent trajectory model ",
+                "with a random intercept only; Bollen & Curran, 2004). The reliability was that of the estimated ",
+                "abilities (Bechger et al., 2003), computed from the item parameters and the ability distribution of ",
+                "each wave.", note$en),
+    refs = sort(unname(KITSUI_SIMPLE_REFS[c("cole", "savalei", "bechger", "bollen_curran")]))
   )
 }
 
+#' si.R 裡不做 SI 的波次（rl 的列）：有 error_var 的波次三波以上，而且在不建議的波次裡
+#' @noRd
+kitsui_si_free_rows <- function(rl, avoid = kitsui_simple_growth_avoid(rl)) {
+  rl <- rl[!is.na(rl$error_var), , drop = FALSE]
+  if (nrow(rl) < 3) return(rl[0, , drop = FALSE])
+  k <- match(names(avoid), paste0("ability_t", rl$time))
+  rl[kitsui_si_free(nrow(rl), k[!is.na(k)]), , drop = FALSE]
+}
+
 #' SI 的 lavaan 語法：模式寫成一行一行（數字直接寫進去），上面的註解寫每個數字怎麼來的：
-#' 誤差變異數 = (1 − Bechger 信度) × 這一波能力值的變異數，並附一行讓使用者自己核對
+#' 誤差變異數 = (1 − Bechger 信度) × 這一波能力值的變異數，並附一行讓使用者自己核對。
+#' 三波以上是只留截距的自我迴歸潛在軌跡模式（ALT; Bollen & Curran, 2004）；兩波是前一波預測後一波；
+#' 一波只有 SI。不建議放進縱貫模式的波次不做 SI（誤差變異數自由估計），見 kitsui_si_free()
 #' @param rl res$reliability（time、bechger、var_wle、error_var）
 #' @param has_wave 有波次欄嗎（沒有時 scores.csv 的欄是 ability，不是 ability_t1）
+#' @param avoid kitsui_simple_growth_avoid()
 #' @noRd
 kitsui_simple_si_code <- function(rl, has_wave = TRUE, avoid = character()) {
   rl <- rl[!is.na(rl$error_var), , drop = FALSE]
   cols <- if (has_wave) paste0("ability_t", rl$time) else "ability"
-  f <- paste0("f", seq_along(cols))
-  many <- length(cols) > 1
+  n <- length(cols)
+  f <- paste0("f", seq_len(n))
   k <- match(names(avoid), cols)
   k <- k[!is.na(k)]
-  how <- if (length(k) > 0) c(
-    # 原文：例如排除 | ：刪掉含 | 或 | 的每一行。
+  alt <- n >= 3
+  free <- if (alt) kitsui_si_free(n, k) else integer()
+  # 不做 SI 的波次：寫成註解說明；波數太少、不能另外估計時，照舊寫排除的做法
+  how <- if (length(k) > 0 && length(free) == 0) c(
+    # 原文：# 例如排除 %s：刪掉含 %s 或 %s 的每一行。
     sprintf("# \u4f8b\u5982\u6392\u9664 %s\uff1a\u522a\u6389\u542b %s \u6216 %s \u7684\u6bcf\u4e00\u884c\u3002", cols[k[1]], cols[k[1]], f[k[1]]),
-    # 原文：排除中間的波次時，下一波改由前一個留下的波次預測。
-    if (any(k < length(cols))) "# \u6392\u9664\u4e2d\u9593\u7684\u6ce2\u6b21\u6642\uff0c\u4e0b\u4e00\u6ce2\u6539\u7531\u524d\u4e00\u500b\u7559\u4e0b\u7684\u6ce2\u6b21\u9810\u6e2c\u3002"
+    # 原文：# 排除中間的波次時，下一波改由前一個留下的波次預測。
+    if (any(k < n)) "# \u6392\u9664\u4e2d\u9593\u7684\u6ce2\u6b21\u6642\uff0c\u4e0b\u4e00\u6ce2\u6539\u7531\u524d\u4e00\u500b\u7559\u4e0b\u7684\u6ce2\u6b21\u9810\u6e2c\u3002"
+  )
+  err <- ifelse(seq_len(n) %in% free, sprintf("  %s ~~ %s", cols, cols),
+                sprintf("  %s ~~ %.4f*%s", cols, rl$error_var, cols))
+  model <- if (alt) c(
+    sprintf("  %s =~ 1*%s", f, cols),
+    err,
+    if (n %in% free) sprintf("  %s ~~ 0*%s", f[n], f[n]),
+    kitsui_wrap_terms("  trait =~ ", paste0("1*", f[-1]), " + ", "    "),
+    "  trait ~~ f1",
+    sprintf("  %s ~ r*%s", f[-1], f[-n]),
+    sprintf("  %s ~ 0*1", cols),
+    "  f1 ~ 1",
+    sprintf("  %s ~ 0*1", f[-1]),
+    "  trait ~ 1"
+  ) else c(
+    sprintf("  %s =~ 1*%s", f, cols),
+    err,
+    if (n > 1) sprintf("  %s ~ %s", f[-1], f[-n])
   )
   paste(c(
     "library(lavaan)",
@@ -1952,42 +2003,135 @@ kitsui_simple_si_code <- function(rl, has_wave = TRUE, avoid = character()) {
     "# \u81ea\u5df1\u7b97\u7b2c\u4e00\u500b\u770b\u770b\uff1a",
     sprintf("(1 - %.4f) * var(scores$%s, na.rm = TRUE)", rl$bechger[1], cols[1]),
     "",
-    kitsui_avoid_comment(cols[k], how),
-    # 原文：# 單指標信度校正（SI）：每一波的能力值是潛在變項 f 的唯一指標，
-    "# \u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08SI\uff09\uff1a\u6bcf\u4e00\u6ce2\u7684\u80fd\u529b\u503c\u662f\u6f5b\u5728\u8b8a\u9805 f \u7684\u552f\u4e00\u6307\u6a19\uff0c",
-    # 原文：# 負荷固定為 1，誤差變異數固定為上面的數字
-    "# \u8ca0\u8377\u56fa\u5b9a\u70ba 1\uff0c\u8aa4\u5dee\u8b8a\u7570\u6578\u56fa\u5b9a\u70ba\u4e0a\u9762\u7684\u6578\u5b57",
+    if (length(free) > 0) c(
+      # 原文：# 不建議放進縱貫模式（原因見「測驗資訊」分頁）：%s | 、
+      sprintf("# \u4e0d\u5efa\u8b70\u653e\u9032\u7e31\u8cab\u6a21\u5f0f\uff08\u539f\u56e0\u898b\u300c\u6e2c\u9a57\u8cc7\u8a0a\u300d\u5206\u9801\uff09\uff1a%s", paste(cols[free], collapse = "\u3001")),
+      # 原文：# 這裡 %s 不做 SI：誤差變異數由模式估計 | 、
+      sprintf("# \u9019\u88e1 %s \u4e0d\u505a SI\uff1a\u8aa4\u5dee\u8b8a\u7570\u6578\u7531\u6a21\u5f0f\u4f30\u8a08", paste(cols[free], collapse = "\u3001")),
+      # 原文：# （%s ~~ %s，沒有固定的數字），
+      sprintf("# \uff08%s ~~ %s\uff0c\u6c92\u6709\u56fa\u5b9a\u7684\u6578\u5b57\uff09\uff0c", cols[free[1]], cols[free[1]]),
+      # 原文：# 因為依信度固定時，這一波的殘差變異數常是負的。
+      "# \u56e0\u70ba\u4f9d\u4fe1\u5ea6\u56fa\u5b9a\u6642\uff0c\u9019\u4e00\u6ce2\u7684\u6b98\u5dee\u8b8a\u7570\u6578\u5e38\u662f\u8ca0\u7684\u3002",
+      if (n %in% free) c(
+        # 原文：# 最後一波的殘差和測量誤差分不開，所以合在一起估計：
+        "# \u6700\u5f8c\u4e00\u6ce2\u7684\u6b98\u5dee\u548c\u6e2c\u91cf\u8aa4\u5dee\u5206\u4e0d\u958b\uff0c\u6240\u4ee5\u5408\u5728\u4e00\u8d77\u4f30\u8a08\uff1a",
+        # 原文：# %s 的殘差固定為 0（%s ~~ 0*%s）。
+        sprintf("# %s \u7684\u6b98\u5dee\u56fa\u5b9a\u70ba 0\uff08%s ~~ 0*%s\uff09\u3002", f[n], f[n], f[n])
+      ),
+      # 原文：# 論文裡要說明這一波沒有做信度校正。
+      "# \u8ad6\u6587\u88e1\u8981\u8aaa\u660e\u9019\u4e00\u6ce2\u6c92\u6709\u505a\u4fe1\u5ea6\u6821\u6b63\u3002",
+      ""
+    ) else kitsui_avoid_comment(cols[k], how),
+    if (alt) c(
+      # 原文：# 只留截距的自我迴歸潛在軌跡模式（ALT; Bollen & Curran, 2004）
+      "# \u53ea\u7559\u622a\u8ddd\u7684\u81ea\u6211\u8ff4\u6b78\u6f5b\u5728\u8ecc\u8de1\u6a21\u5f0f\uff08ALT; Bollen & Curran, 2004\uff09",
+      # 原文：# 加單指標信度校正（SI）。每一波的能力值是潛在變項 f 的唯一指標，
+      "# \u52a0\u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08SI\uff09\u3002\u6bcf\u4e00\u6ce2\u7684\u80fd\u529b\u503c\u662f\u6f5b\u5728\u8b8a\u9805 f \u7684\u552f\u4e00\u6307\u6a19\uff0c",
+      # 原文：# 負荷固定為 1，誤差變異數固定為上面的數字。
+      "# \u8ca0\u8377\u56fa\u5b9a\u70ba 1\uff0c\u8aa4\u5dee\u8b8a\u7570\u6578\u56fa\u5b9a\u70ba\u4e0a\u9762\u7684\u6578\u5b57\u3002",
+      # 原文：# trait 是孩子穩定的個別差異（從第 2 波起每一波負荷都是 1）；
+      "# trait \u662f\u5b69\u5b50\u7a69\u5b9a\u7684\u500b\u5225\u5dee\u7570\uff08\u5f9e\u7b2c 2 \u6ce2\u8d77\u6bcf\u4e00\u6ce2\u8ca0\u8377\u90fd\u662f 1\uff09\uff1b",
+      # 原文：# f2 ~ r*f1… 是扣掉 trait 之後，前一波預測後一波
+      "# f2 ~ r*f1\u2026 \u662f\u6263\u6389 trait \u4e4b\u5f8c\uff0c\u524d\u4e00\u6ce2\u9810\u6e2c\u5f8c\u4e00\u6ce2",
+      # 原文：# （r 表示各波設成相同）。
+      "# \uff08r \u8868\u793a\u5404\u6ce2\u8a2d\u6210\u76f8\u540c\uff09\u3002",
+      # 原文：# 第 1 波當成事先決定的，和 trait 有相關（trait ~~ f1）。
+      "# \u7b2c 1 \u6ce2\u7576\u6210\u4e8b\u5148\u6c7a\u5b9a\u7684\uff0c\u548c trait \u6709\u76f8\u95dc\uff08trait ~~ f1\uff09\u3002",
+      # 原文：# 平均放在 f1 和 trait 上，其他的截距固定為 0（~ 0*1）。
+      "# \u5e73\u5747\u653e\u5728 f1 \u548c trait \u4e0a\uff0c\u5176\u4ed6\u7684\u622a\u8ddd\u56fa\u5b9a\u70ba 0\uff08~ 0*1\uff09\u3002"
+    ) else if (n > 1) c(
+      # 原文：# 潛在自我迴歸模式加單指標信度校正（SI）。
+      "# \u6f5b\u5728\u81ea\u6211\u8ff4\u6b78\u6a21\u5f0f\u52a0\u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08SI\uff09\u3002",
+      # 原文：# f2 ~ f1 是前一波預測後一波。每一波的能力值是潛在變項 f 的唯一指標，
+      "# f2 ~ f1 \u662f\u524d\u4e00\u6ce2\u9810\u6e2c\u5f8c\u4e00\u6ce2\u3002\u6bcf\u4e00\u6ce2\u7684\u80fd\u529b\u503c\u662f\u6f5b\u5728\u8b8a\u9805 f \u7684\u552f\u4e00\u6307\u6a19\uff0c",
+      # 原文：# 負荷固定為 1，誤差變異數固定為上面的數字
+      "# \u8ca0\u8377\u56fa\u5b9a\u70ba 1\uff0c\u8aa4\u5dee\u8b8a\u7570\u6578\u56fa\u5b9a\u70ba\u4e0a\u9762\u7684\u6578\u5b57"
+    ) else c(
+      # 原文：# 單指標信度校正（SI）：能力值是潛在變項 f1 的唯一指標，
+      "# \u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08SI\uff09\uff1a\u80fd\u529b\u503c\u662f\u6f5b\u5728\u8b8a\u9805 f1 \u7684\u552f\u4e00\u6307\u6a19\uff0c",
+      # 原文：# 負荷固定為 1，誤差變異數固定為上面的數字
+      "# \u8ca0\u8377\u56fa\u5b9a\u70ba 1\uff0c\u8aa4\u5dee\u8b8a\u7570\u6578\u56fa\u5b9a\u70ba\u4e0a\u9762\u7684\u6578\u5b57"
+    ),
     "model_si <- \"",
-    sprintf("  %s =~ 1*%s", f, cols),
-    sprintf("  %s ~~ %.4f*%s", cols, rl$error_var, cols),
-    if (many) sprintf("  %s ~ %s", f[-1], f[-length(f)]),
+    model,
     "\"",
-    # 原文：若 | 警告 | ：
-    "# \u82e5 lavaan \u8b66\u544a some estimated lv variances are negative\uff1a",
-    # 原文：看 | 裡 | 下的 | 。負值接近 | 而且不顯著時，
-    "# \u770b summary() \u88e1 Variances \u4e0b\u7684 f\u3002\u8ca0\u503c\u63a5\u8fd1 0 \u800c\u4e14\u4e0d\u986f\u8457\u6642\uff0c",
-    # 原文：可以固定為 | 再跑（例如在模式裡加一行 | ），論文裡說明。
-    "# \u53ef\u4ee5\u56fa\u5b9a\u70ba 0 \u518d\u8dd1\uff08\u4f8b\u5982\u5728\u6a21\u5f0f\u88e1\u52a0\u4e00\u884c f2 ~~ 0*f2\uff09\uff0c\u8ad6\u6587\u88e1\u8aaa\u660e\u3002",
+    if (alt) c(
+      # 原文：# 若 lavaan 警告 some estimated lv variances are negative：
+      "# \u82e5 lavaan \u8b66\u544a some estimated lv variances are negative\uff1a",
+      # 原文：# 看是哪一波的殘差（例如 f3 ~~ f3）是負的，把那一波的誤差變異數
+      "# \u770b\u662f\u54ea\u4e00\u6ce2\u7684\u6b98\u5dee\uff08\u4f8b\u5982 f3 ~~ f3\uff09\u662f\u8ca0\u7684\uff0c\u628a\u90a3\u4e00\u6ce2\u7684\u8aa4\u5dee\u8b8a\u7570\u6578",
+      # 原文：# 改成自由估計（刪掉數字和 *，例如 ability_t3 ~~ ability_t3）；
+      "# \u6539\u6210\u81ea\u7531\u4f30\u8a08\uff08\u522a\u6389\u6578\u5b57\u548c *\uff0c\u4f8b\u5982 ability_t3 ~~ ability_t3\uff09\uff1b",
+      # 原文：# 是最後一波時，再加一行 %s ~~ 0*%s。論文裡說明。
+      sprintf("# \u662f\u6700\u5f8c\u4e00\u6ce2\u6642\uff0c\u518d\u52a0\u4e00\u884c %s ~~ 0*%s\u3002\u8ad6\u6587\u88e1\u8aaa\u660e\u3002", f[n], f[n])
+    ) else if (n > 1) c(
+      # 原文：# 若 lavaan 警告 some estimated lv variances are negative，或沒有收斂：
+      "# \u82e5 lavaan \u8b66\u544a some estimated lv variances are negative\uff0c\u6216\u6c92\u6709\u6536\u6582\uff1a",
+      # 原文：# 先排除不建議放進縱貫模式的波次（見「測驗資訊」分頁的提醒）再跑。
+      "# \u5148\u6392\u9664\u4e0d\u5efa\u8b70\u653e\u9032\u7e31\u8cab\u6a21\u5f0f\u7684\u6ce2\u6b21\uff08\u898b\u300c\u6e2c\u9a57\u8cc7\u8a0a\u300d\u5206\u9801\u7684\u63d0\u9192\uff09\u518d\u8dd1\u3002"
+    ),
     "fit_si <- sem(model_si, data = scores, missing = \"fiml\")",
-    "summary(fit_si, standardized = TRUE)",
+    if (alt) "summary(fit_si, standardized = TRUE, fit.measures = TRUE)" else
+      "summary(fit_si, standardized = TRUE)",
     "",
     # 原文：# 用能力值預測其他變項 y 時：先用 id 把 y 併進 scores，
     "# \u7528\u80fd\u529b\u503c\u9810\u6e2c\u5176\u4ed6\u8b8a\u9805 y \u6642\uff1a\u5148\u7528 id \u628a y \u4f75\u9032 scores\uff0c",
-    # 原文：# 再把 f2 ~ f1 那幾行換成 y ~ f1 | # 再在模式裡加一行 y ~ f1
-    if (many) "# \u518d\u628a f2 ~ f1 \u90a3\u5e7e\u884c\u63db\u6210 y ~ f1" else "# \u518d\u5728\u6a21\u5f0f\u88e1\u52a0\u4e00\u884c y ~ f1",
-    if (many) c(
+    # 原文：# 再在模式裡加一行 y ~ f1（或 y ~ trait） | # 再把 f2 ~ f1 那一行換成 y ~ f1
+    if (alt) "# \u518d\u5728\u6a21\u5f0f\u88e1\u52a0\u4e00\u884c y ~ f1\uff08\u6216 y ~ trait\uff09" else if (n > 1) "# \u518d\u628a f2 ~ f1 \u90a3\u4e00\u884c\u63db\u6210 y ~ f1" else
+      # 原文：# 再在模式裡加一行 y ~ f1
+      "# \u518d\u5728\u6a21\u5f0f\u88e1\u52a0\u4e00\u884c y ~ f1",
+    if (n > 1) c(
       "",
-      # 原文：# 沒有校正的版本：比較兩個 summary 裡 Regressions 的 Std.all
-      "# \u6c92\u6709\u6821\u6b63\u7684\u7248\u672c\uff1a\u6bd4\u8f03\u5169\u500b summary \u88e1 Regressions \u7684 Std.all",
-      # 原文：# （f2 ~ f1 對 ability_t2 ~ ability_t1…），校正後通常比較大
-      "# \uff08f2 ~ f1 \u5c0d ability_t2 ~ ability_t1\u2026\uff09\uff0c\u6821\u6b63\u5f8c\u901a\u5e38\u6bd4\u8f03\u5927",
+      if (alt) c(
+        # 原文：# 常見的做法（沒有校正、也沒有 trait，直接前一波預測後一波）：
+        "# \u5e38\u898b\u7684\u505a\u6cd5\uff08\u6c92\u6709\u6821\u6b63\u3001\u4e5f\u6c92\u6709 trait\uff0c\u76f4\u63a5\u524d\u4e00\u6ce2\u9810\u6e2c\u5f8c\u4e00\u6ce2\uff09\uff1a",
+        # 原文：# 比較兩個 summary 裡 Regressions 的 Std.all
+        "# \u6bd4\u8f03\u5169\u500b summary \u88e1 Regressions \u7684 Std.all",
+        # 原文：# （f2 ~ f1 對 ability_t2 ~ ability_t1…），校正後通常比較大
+        "# \uff08f2 ~ f1 \u5c0d ability_t2 ~ ability_t1\u2026\uff09\uff0c\u6821\u6b63\u5f8c\u901a\u5e38\u6bd4\u8f03\u5927"
+      ) else c(
+        # 原文：# 沒有校正的版本：比較兩個 summary 裡 Regressions 的 Std.all
+        "# \u6c92\u6709\u6821\u6b63\u7684\u7248\u672c\uff1a\u6bd4\u8f03\u5169\u500b summary \u88e1 Regressions \u7684 Std.all",
+        # 原文：# （f2 ~ f1 對 ability_t2 ~ ability_t1…），校正後通常比較大
+        "# \uff08f2 ~ f1 \u5c0d ability_t2 ~ ability_t1\u2026\uff09\uff0c\u6821\u6b63\u5f8c\u901a\u5e38\u6bd4\u8f03\u5927"
+      ),
       "model_raw <- \"",
-      sprintf("  %s ~ %s", cols[-1], cols[-length(cols)]),
+      sprintf("  %s ~ %s", cols[-1], cols[-n]),
       "\"",
       "fit_raw <- sem(model_raw, data = scores, missing = \"fiml\")",
       "summary(fit_raw, standardized = TRUE)"
     )
   ), collapse = "\n")
+}
+
+#' si.R 裡不做 SI 的波次：不建議放進縱貫模式的波次，誤差變異數改成自由估計
+#'
+#' 最後一波的殘差和誤差分不開，所以那一波的殘差固定為 0（df 不變）；其他波次各少 1 個 df。
+#' 少到 df 小於 1 時不改（回傳空的），照舊寫排除的做法
+#' @param n 波數（三波以上，ALT）
+#' @param k 不建議的波次（位置）
+#' @noRd
+kitsui_si_free <- function(n, k) {
+  if (length(k) == 0) return(integer())
+  k <- sort(unique(k))
+  df <- n * (n + 3) / 2 - (6 + (n - 1)) - length(k) + (n %in% k)
+  if (df < 1) integer() else k
+}
+
+#' 一行太長時換行：head 後面接 terms（用 sep 連），超過 width 就從下一行 indent 接著寫
+#' @noRd
+kitsui_wrap_terms <- function(head, terms, sep, indent, end = "", width = 70) {
+  lines <- character()
+  cur <- paste0(head, terms[1])
+  for (t in terms[-1]) {
+    if (nchar(paste0(cur, sep, t, end), type = "width") > width) {
+      lines <- c(lines, paste0(cur, sub("\\s+$", "", sep)))
+      cur <- paste0(indent, t)
+    } else {
+      cur <- paste0(cur, sep, t)
+    }
+  }
+  c(lines, paste0(cur, end))
 }
 
 #' 不建議放進縱貫模式的波次：0 分或滿分超過 15%，或題數少於 3 題（和「測驗資訊」的提醒相同）

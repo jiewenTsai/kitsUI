@@ -1,12 +1,12 @@
 # 簡易模式的 growth_mplus.R：和 growth.R 相同的潛在成長模式，由 R 套件 MplusAutomation 跑 Mplus
 # （mplusObject() 與 mplusModeler() 寫出輸入檔、資料檔並執行）。Mplus 的欄名最多 8 個字，
 # 所以 ability_t1… 換成 T1…
-# 另有 SI 放進 STARTS 模式的 si_starts.R（lavaan）與 si_starts_mplus.R
+# 另有 si.R（只留截距的 ALT 加 SI）的 Mplus 版 si_mplus.R
 
 # 時間係數寫成最短的數字（0、1、2.5）
 format_time <- function(t) sub("\\.?0+$", "", sprintf("%.4f", t))
 
-#' 不建議放進縱貫模式的波次寫成註解（growth.R、growth_mplus.R、si.R、si_starts.R、si_starts_mplus.R 共用）
+#' 不建議放進縱貫模式的波次寫成註解（growth.R、growth_mplus.R、si.R、si_mplus.R 共用）
 #'
 #' 原因（例如滿分 25%）只寫在畫面上，語法檔只列欄名和這個檔案排除一波的做法
 #' @param cols 不建議的欄（ability_t4）
@@ -53,7 +53,11 @@ kitsui_simple_growth_mplus <- function(times, avoid = character()) {
     "  rdata = mplus_data",
     ")",
     "fit_ability <- mplusModeler(model_ability, modelout = \"growth.inp\",",
-    "                            run = 1L)"
+    "                            run = 1L)",
+    # 原文：先看有沒有錯誤或警告（例如 | ）；沒有時是空的
+    "# \u5148\u770b\u6709\u6c92\u6709\u932f\u8aa4\u6216\u8b66\u544a\uff08\u4f8b\u5982 NO CONVERGENCE\uff09\uff1b\u6c92\u6709\u6642\u662f\u7a7a\u7684",
+    "fit_ability$results$errors",
+    "fit_ability$results$warnings"
   )
   paste(c(
     kitsui_mplus_data_lines(cols, short),
@@ -67,7 +71,7 @@ kitsui_simple_growth_mplus <- function(times, avoid = character()) {
   ), collapse = "\n")
 }
 
-# 讀 scores.csv、把 ability_t1… 換成 Mplus 的短名 T1…（growth_mplus.R 與 si_starts_mplus.R 共用）
+# 讀 scores.csv、把 ability_t1… 換成 Mplus 的短名 T1…（growth_mplus.R 與 si_mplus.R 共用）
 kitsui_mplus_data_lines <- function(cols, short) {
   c(
     "library(MplusAutomation)",
@@ -82,123 +86,92 @@ kitsui_mplus_data_lines <- function(cols, short) {
   )
 }
 
-#' 單指標信度校正（SI）放進 STARTS 模式：lavaan 版（si_starts.R）
+#' si.R 的 Mplus 版（si_mplus.R）：和 si.R 相同的模式
 #'
-#' STARTS（stable trait, autoregressive trait, state; Kenny & Zautra, 2001）：每一波的能力值 =
-#' 穩定特質 trait + 自我迴歸的部分 ar_t + 測量誤差。測量誤差（STARTS 的 state）的變異數用 SI 固定為
-#' error_var，不另外估計；ar_t 之間的自我迴歸係數因此不會被測量誤差低估。
-#' 和 RI-CLPM（Hamaker et al., 2015）只有一個變項時相同。
+#' 三波以上是只留截距的 ALT（Bollen & Curran, 2004）加 SI；兩波是 f2 ON f1。
+#' 不建議的波次不做 SI（誤差變異數自由估計），和 si.R 一樣用 kitsui_si_free()
 #' @param rl res$reliability（time、error_var）；avoid 同 growth.R
-#' @return 一段 R 腳本；有 error_var 的波次少於 3 波時是 NULL
+#' @return 一段 R 腳本；有 error_var 的波次少於 2 波時是 NULL
 #' @noRd
-kitsui_simple_si_starts_code <- function(rl, avoid = character()) {
+kitsui_simple_si_mplus <- function(rl, avoid = character()) {
   rl <- rl[!is.na(rl$error_var), , drop = FALSE]
-  if (nrow(rl) < 3) return(NULL)
+  n <- nrow(rl)
+  if (n < 2) return(NULL)
   cols <- paste0("ability_t", rl$time)
-  ar <- paste0("ar", seq_along(cols))
+  short <- paste0("T", seq_len(n))
+  f <- paste0("f", seq_len(n))
   k <- match(names(avoid), cols)
   k <- k[!is.na(k)]
-  how <- if (length(k) > 0) c(
-    # 原文：例如排除 | ：刪掉以 | 或 | 開頭的行，
-    sprintf("# \u4f8b\u5982\u6392\u9664 %s\uff1a\u522a\u6389\u4ee5 %s \u6216 %s \u958b\u982d\u7684\u884c\uff0c", cols[k[1]], ar[k[1]], cols[k[1]]),
-    # 原文：再刪掉 | 裡的 | （連同旁邊的 | ）。
-    sprintf("# \u518d\u522a\u6389 trait =~ \u88e1\u7684 1*%s\uff08\u9023\u540c\u65c1\u908a\u7684 +\uff09\u3002", cols[k[1]]),
-    # 原文：排除中間的波次時，下一波的 | 改由前一個留下的波次預測。
-    if (any(k > 1 & k < length(cols))) "# \u6392\u9664\u4e2d\u9593\u7684\u6ce2\u6b21\u6642\uff0c\u4e0b\u4e00\u6ce2\u7684 ar \u6539\u7531\u524d\u4e00\u500b\u7559\u4e0b\u7684\u6ce2\u6b21\u9810\u6e2c\u3002",
-    # 原文：排除第一波時，把 | 的 | 改成下一個留下的波次。
-    if (any(k == 1)) "# \u6392\u9664\u7b2c\u4e00\u6ce2\u6642\uff0c\u628a trait ~~ 0*ar1 \u7684 ar1 \u6539\u6210\u4e0b\u4e00\u500b\u7559\u4e0b\u7684\u6ce2\u6b21\u3002"
+  alt <- n >= 3
+  free <- if (alt) kitsui_si_free(n, k) else integer()
+  how <- if (length(k) > 0 && length(free) == 0) c(
+    # 原文：# 例如排除 %s（%s）：刪掉 MODEL 裡含 %s 或 %s 的行，
+    sprintf("# \u4f8b\u5982\u6392\u9664 %s\uff08%s\uff09\uff1a\u522a\u6389 MODEL \u88e1\u542b %s \u6216 %s \u7684\u884c\uff0c", short[k[1]], cols[k[1]], short[k[1]], f[k[1]]),
+    # 原文：# 以及 usevariables 裡的 \"%s\"。
+    sprintf("# \u4ee5\u53ca usevariables \u88e1\u7684 \"%s\"\u3002", short[k[1]])
   )
-  pack <- kitsui_code_pack(paste0("1*", cols), indent = "    ", sep = " +")
-  paste(c(
-    "library(lavaan)",
-    # 原文：：一個人一列，每個波次一欄（ | 、 | …）
-    "# scores.csv\uff1a\u4e00\u500b\u4eba\u4e00\u5217\uff0c\u6bcf\u500b\u6ce2\u6b21\u4e00\u6b04\uff08ability_t1\u3001ability_t2\u2026\uff09",
-    "scores <- readr::read_csv(\"scores.csv\")",
-    "",
-    # 原文：模式（ | ）加單指標信度校正（ | ）。
-    "# STARTS \u6a21\u5f0f\uff08Kenny & Zautra, 2001\uff09\u52a0\u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08SI\uff09\u3002",
-    # 原文：每一波的能力值 | 穩定特質 | 這一波的起伏 | 測量誤差。
-    "# \u6bcf\u4e00\u6ce2\u7684\u80fd\u529b\u503c = \u7a69\u5b9a\u7279\u8cea trait + \u9019\u4e00\u6ce2\u7684\u8d77\u4f0f ar + \u6e2c\u91cf\u8aa4\u5dee\u3002",
-    # 原文：：前一波偏離自己特質的部分，有多少帶到下一波。
-    "# ar2 ~ ar1\uff1a\u524d\u4e00\u6ce2\u504f\u96e2\u81ea\u5df1\u7279\u8cea\u7684\u90e8\u5206\uff0c\u6709\u591a\u5c11\u5e36\u5230\u4e0b\u4e00\u6ce2\u3002",
-    # 原文：測量誤差的變異數固定為測驗資訊表的 | （算法見 | ），
-    "# \u6e2c\u91cf\u8aa4\u5dee\u7684\u8b8a\u7570\u6578\u56fa\u5b9a\u70ba\u6e2c\u9a57\u8cc7\u8a0a\u8868\u7684 error_var\uff08\u7b97\u6cd5\u898b si.R\uff09\uff0c",
-    # 原文：也就是 | 的 | 變異數用 | 固定，不另外估計。
-    "# \u4e5f\u5c31\u662f STARTS \u7684 state \u8b8a\u7570\u6578\u7528 SI \u56fa\u5b9a\uff0c\u4e0d\u53e6\u5916\u4f30\u8a08\u3002",
-    kitsui_avoid_comment(cols[k], how),
-    "model_starts <- \"",
-    "  trait =~", pack,
-    sprintf("  %s =~ 1*%s", ar, cols),
-    sprintf("  %s ~~ %.4f*%s", cols, rl$error_var, cols),
-    sprintf("  %s ~ %s", ar[-1], ar[-length(ar)]),
-    "  trait ~~ 0*ar1",
-    "\"",
-    # 原文：若 | 警告 | ：
-    "# \u82e5 lavaan \u8b66\u544a some estimated lv variances are negative\uff1a",
-    # 原文：看 | 裡 | 下的 | 與 | 。
-    "# \u770b summary() \u88e1 Variances \u4e0b\u7684 trait \u8207 ar\u3002",
-    # 原文：負值接近 | 而且不顯著時，可以固定為 | 再跑
-    "# \u8ca0\u503c\u63a5\u8fd1 0 \u800c\u4e14\u4e0d\u986f\u8457\u6642\uff0c\u53ef\u4ee5\u56fa\u5b9a\u70ba 0 \u518d\u8dd1",
-    # 原文：（例如在模式裡加一行 | ），論文裡說明。
-    "# \uff08\u4f8b\u5982\u5728\u6a21\u5f0f\u88e1\u52a0\u4e00\u884c ar2 ~~ 0*ar2\uff09\uff0c\u8ad6\u6587\u88e1\u8aaa\u660e\u3002",
-    "fit_starts <- sem(model_starts, data = scores, missing = \"fiml\")",
-    "summary(fit_starts, fit.measures = TRUE, standardized = TRUE)",
-    "",
-    # 原文：用穩定特質預測其他變項 | 時：先用 | 把 | 併進 | ，
-    "# \u7528\u7a69\u5b9a\u7279\u8cea\u9810\u6e2c\u5176\u4ed6\u8b8a\u9805 y \u6642\uff1a\u5148\u7528 id \u628a y \u4f75\u9032 scores\uff0c",
-    # 原文：再在模式裡加一行
-    "# \u518d\u5728\u6a21\u5f0f\u88e1\u52a0\u4e00\u884c y ~ trait"
-  ), collapse = "\n")
-}
-
-#' 單指標信度校正（SI）放進 STARTS 模式：Mplus 版（si_starts_mplus.R），和 si_starts.R 相同的模式
-#' @noRd
-kitsui_simple_si_starts_mplus <- function(rl, avoid = character()) {
-  rl <- rl[!is.na(rl$error_var), , drop = FALSE]
-  if (nrow(rl) < 3) return(NULL)
-  cols <- paste0("ability_t", rl$time)
-  short <- paste0("T", seq_along(cols))
-  ar <- paste0("ar", seq_along(cols))
-  k <- match(names(avoid), cols)
-  k <- k[!is.na(k)]
-  how <- if (length(k) > 0) c(
-    # 原文：例如排除 | （ | ）：刪掉 | 裡以 | 或 | 開頭的行、
-    sprintf("# \u4f8b\u5982\u6392\u9664 %s\uff08%s\uff09\uff1a\u522a\u6389 MODEL \u88e1\u4ee5 %s \u6216 %s \u958b\u982d\u7684\u884c\u3001", short[k[1]], cols[k[1]], ar[k[1]], short[k[1]]),
-    # 原文：裡的 | ，以及 | 裡的 | 。
-    sprintf("# trait BY \u88e1\u7684 %s@1\uff0c\u4ee5\u53ca usevariables \u88e1\u7684 \"%s\"\u3002", short[k[1]], short[k[1]]),
-    # 原文：排除中間的波次時，下一波的 | 改由前一個留下的波次預測。
-    if (any(k > 1 & k < length(cols))) "# \u6392\u9664\u4e2d\u9593\u7684\u6ce2\u6b21\u6642\uff0c\u4e0b\u4e00\u6ce2\u7684 ar \u6539\u7531\u524d\u4e00\u500b\u7559\u4e0b\u7684\u6ce2\u6b21\u9810\u6e2c\u3002",
-    # 原文：排除第一波時，把 | 的 | 改成下一個留下的波次。
-    if (any(k == 1)) "# \u6392\u9664\u7b2c\u4e00\u6ce2\u6642\uff0c\u628a trait WITH ar1@0 \u7684 ar1 \u6539\u6210\u4e0b\u4e00\u500b\u7559\u4e0b\u7684\u6ce2\u6b21\u3002"
+  err <- ifelse(seq_len(n) %in% free, sprintf("    %s;", short), sprintf("    %s@%.4f;", short, rl$error_var))
+  model <- c(
+    sprintf("    %s BY %s@1;", f, short),
+    err,
+    if (alt) c(
+      if (n %in% free) sprintf("    %s@0;", f[n]),
+      kitsui_wrap_terms("    trait BY ", paste0(f[-1], "@1"), " ", "      ", end = ";"),
+      "    trait WITH f1;",
+      sprintf("    %s ON %s (r);", f[-1], f[-n]),
+      sprintf("    [%s@0];", short),
+      "    [f1];",
+      sprintf("    [%s@0];", f[-1]),
+      "    [trait];"
+    ) else "    f2 ON f1;"
   )
+  model[length(model)] <- paste0(model[length(model)], "\",")
   paste(c(
     kitsui_mplus_data_lines(cols, short),
-    # 原文：模式加 | ：和 | 相同。 | 後面的 | 是固定的負荷，
-    "# STARTS \u6a21\u5f0f\u52a0 SI\uff1a\u548c si_starts.R \u76f8\u540c\u3002BY \u5f8c\u9762\u7684 @1 \u662f\u56fa\u5b9a\u7684\u8ca0\u8377\uff0c",
-    # 原文：是固定的測量誤差變異數， | 是自我迴歸。
-    "# T1@0.xxxx \u662f\u56fa\u5b9a\u7684\u6e2c\u91cf\u8aa4\u5dee\u8b8a\u7570\u6578\uff0cON \u662f\u81ea\u6211\u8ff4\u6b78\u3002",
-    # 原文：要先裝好 | ；某一波沒來的人用 | 預設的
+    # 原文：# 和 si.R 相同的模式。f1 BY T1@1 是唯一指標，T1@0.xxxx 是固定的
+    "# \u548c si.R \u76f8\u540c\u7684\u6a21\u5f0f\u3002f1 BY T1@1 \u662f\u552f\u4e00\u6307\u6a19\uff0cT1@0.xxxx \u662f\u56fa\u5b9a\u7684",
+    # 原文：# 測量誤差變異數。
+    "# \u6e2c\u91cf\u8aa4\u5dee\u8b8a\u7570\u6578\u3002",
+    if (alt) c(
+      # 原文：# trait 是穩定的個別差異；f2 ON f1 (r) 是前一波預測後一波，
+      "# trait \u662f\u7a69\u5b9a\u7684\u500b\u5225\u5dee\u7570\uff1bf2 ON f1 (r) \u662f\u524d\u4e00\u6ce2\u9810\u6e2c\u5f8c\u4e00\u6ce2\uff0c",
+      # 原文：# (r) 表示各波設成相同；[ ] 是平均或截距。
+      "# (r) \u8868\u793a\u5404\u6ce2\u8a2d\u6210\u76f8\u540c\uff1b[ ] \u662f\u5e73\u5747\u6216\u622a\u8ddd\u3002"
+    # 原文：# f2 ON f1 是前一波預測後一波。
+    ) else "# f2 ON f1 \u662f\u524d\u4e00\u6ce2\u9810\u6e2c\u5f8c\u4e00\u6ce2\u3002",
+    # 原文：# 要先裝好 Mplus；某一波沒來的人用 Mplus 預設的 FIML
     "# \u8981\u5148\u88dd\u597d Mplus\uff1b\u67d0\u4e00\u6ce2\u6c92\u4f86\u7684\u4eba\u7528 Mplus \u9810\u8a2d\u7684 FIML",
     "",
-    kitsui_avoid_comment(cols[k], how),
-    # 原文：某個變異數是負的、接近 | 而且不顯著時，
-    "# \u67d0\u500b\u8b8a\u7570\u6578\u662f\u8ca0\u7684\u3001\u63a5\u8fd1 0 \u800c\u4e14\u4e0d\u986f\u8457\u6642\uff0c",
-    # 原文：可以固定為 | （例如 | ）再跑，論文裡說明。
-    "# \u53ef\u4ee5\u56fa\u5b9a\u70ba 0\uff08\u4f8b\u5982 ar2@0;\uff09\u518d\u8dd1\uff0c\u8ad6\u6587\u88e1\u8aaa\u660e\u3002",
-    "model_starts <- mplusObject(",
-    "  TITLE = \"STARTS with SI;\",",
+    if (length(free) > 0) c(
+      # 原文：# %s（%s）不建議放進縱貫模式，這裡不做 SI： | 、
+      sprintf("# %s\uff08%s\uff09\u4e0d\u5efa\u8b70\u653e\u9032\u7e31\u8cab\u6a21\u5f0f\uff0c\u9019\u88e1\u4e0d\u505a SI\uff1a", paste(short[free], collapse = "\u3001"),
+              # 原文：、
+              paste(cols[free], collapse = "\u3001")),
+      # 原文：# 只寫 %s; 表示誤差變異數由模式估計（見 si.R 的說明）。
+      sprintf("# \u53ea\u5beb %s; \u8868\u793a\u8aa4\u5dee\u8b8a\u7570\u6578\u7531\u6a21\u5f0f\u4f30\u8a08\uff08\u898b si.R \u7684\u8aaa\u660e\uff09\u3002", short[free[1]]),
+      # 原文：# 最後一波的殘差固定為 0（%s@0;）。
+      if (n %in% free) sprintf("# \u6700\u5f8c\u4e00\u6ce2\u7684\u6b98\u5dee\u56fa\u5b9a\u70ba 0\uff08%s@0;\uff09\u3002", f[n]),
+      ""
+    ) else kitsui_avoid_comment(cols[k], how),
+    "model_si <- mplusObject(",
+    sprintf("  TITLE = \"%s\",", if (alt) "Intercept-only ALT with SI;" else "Quasi-simplex with SI;"),
     "  MODEL = \"",
-    sprintf("    trait BY %s;", paste0(short, "@1", collapse = " ")),
-    sprintf("    %s BY %s@1;", ar, short),
-    sprintf("    %s@%.4f;", short, rl$error_var),
-    sprintf("    %s ON %s;", ar[-1], ar[-length(ar)]),
-    "    trait WITH ar1@0;\",",
+    model,
     "  OUTPUT = \"STANDARDIZED;\",",
     sprintf("  usevariables = %s,", kitsui_r(short)),
     "  rdata = mplus_data",
     ")",
-    "fit_starts <- mplusModeler(model_starts, modelout = \"si_starts.inp\",",
-    "                           run = 1L)",
+    "fit_si <- mplusModeler(model_si, modelout = \"si.inp\", run = 1L)",
+    # 原文：# 先看有沒有錯誤或警告（例如 NO CONVERGENCE、負的變異數）；
+    "# \u5148\u770b\u6709\u6c92\u6709\u932f\u8aa4\u6216\u8b66\u544a\uff08\u4f8b\u5982 NO CONVERGENCE\u3001\u8ca0\u7684\u8b8a\u7570\u6578\uff09\uff1b",
+    # 原文：# 沒有時是空的。
+    "# \u6c92\u6709\u6642\u662f\u7a7a\u7684\u3002",
+    # 原文：# 有負的變異數時，照 si.R 的說明把那一波改成不做 SI。
+    if (alt) "# \u6709\u8ca0\u7684\u8b8a\u7570\u6578\u6642\uff0c\u7167 si.R \u7684\u8aaa\u660e\u628a\u90a3\u4e00\u6ce2\u6539\u6210\u4e0d\u505a SI\u3002" else
+      # 原文：# 有負的變異數或沒有收斂時，先排除不建議放進縱貫模式的波次再跑。
+      "# \u6709\u8ca0\u7684\u8b8a\u7570\u6578\u6216\u6c92\u6709\u6536\u6582\u6642\uff0c\u5148\u6392\u9664\u4e0d\u5efa\u8b70\u653e\u9032\u7e31\u8cab\u6a21\u5f0f\u7684\u6ce2\u6b21\u518d\u8dd1\u3002",
+    "fit_si$results$errors",
+    "fit_si$results$warnings",
     ""
   ), collapse = "\n")
 }

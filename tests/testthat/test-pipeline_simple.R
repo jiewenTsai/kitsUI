@@ -388,7 +388,7 @@ test_that("測驗資訊：題數、人數、地板、天花板、α、ω、分�
   expect_match(si, sprintf("ability_t4 ~~ %.4f*ability_t4", rl$error_var[4]), fixed = TRUE)
   expect_match(si, sprintf("ability_t4：(1 - %.4f) × %.4f = %.4f", rl$bechger[4], rl$var_wle[4], rl$error_var[4]),
                fixed = TRUE)
-  expect_match(si, "f4 ~ f3", fixed = TRUE)
+  expect_match(si, "f4 ~ r*f3", fixed = TRUE)
   expect_true(all(nchar(strsplit(si, "\n")[[1]], type = "width") <= 70))
   expect_false(any(grepl("Tsai", m$refs)))
 })

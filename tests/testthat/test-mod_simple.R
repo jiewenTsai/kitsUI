@@ -54,11 +54,15 @@ test_that("示範資料：選好欄位、按開始計算，結果與下載都出
     expect_setequal(zip::zip_list(zipfile)$filename,
                     c("items.csv", "fit.csv", "stability.csv", "stability_steps.csv",
                       "waves.csv", "test_info.csv", "scores.csv", "scores_long.csv", "patterns.csv", "table.csv", "method.txt",
-                      "code.R", "growth.R", "growth_mplus.R", "si.R", "si_starts.R", "si_starts_mplus.R", "emo_demo.csv", "README.txt"))
+                      "code.R", "growth.R", "growth_mplus.R", "si.R", "si_mplus.R", "emo_demo.csv", "README.txt"))
     # 下載的 si.R 和畫面上的一樣，有不建議的波次
     zdir <- tempfile()
     zip::unzip(zipfile, exdir = zdir)
     expect_true(any(grepl("ability_t4", grep("^#", readLines(file.path(zdir, "si.R"), encoding = "UTF-8"), value = TRUE))))
+    expect_true(any(grepl("ability_t4 ~~ ability_t4$", readLines(file.path(zdir, "si.R"), encoding = "UTF-8"))))
+    expect_true(any(grepl("T4;", readLines(file.path(zdir, "si_mplus.R"), encoding = "UTF-8"), fixed = TRUE)))
+    expect_match(paste(readLines(file.path(zdir, "method.txt"), encoding = "UTF-8"), collapse = "\n"),
+                 "G4 滿分 25%，這一波不做校正", fixed = TRUE)
     # 計分時排除 emo3：能力值換了，題目參數不變
     before <- kit_test_dl_csv(output, session, "dl_scores")$ability_t4
     session$setInputs(score_mode = "exclude", exclude = "emo3")
@@ -142,8 +146,9 @@ test_that("測驗資訊分頁：還沒算時是說明；算好後有表、提醒
     session$flushReact()
     html <- output$body$html
     for (s in c("測驗資訊", "地板或天花板超過 15%", "G4 滿分 25%", "單指標信度校正（SI）",
-                "ability_t4 ~~", "f4 ~ f3", "SI 的方法段落範本",
-                "ability_t1 是 G1、ability_t2 是 G2", "照你要做的分析選語法檔", "y ~ trait", "STARTS",
+                "ability_t4 ~~ ability_t4", "f4 ~ r*f3", "SI 的方法段落範本",
+                "ability_t1 是 G1、ability_t2 是 G2", "照你要做的分析選語法檔", "y ~ trait", "自我迴歸潛在軌跡模式（ALT; Bollen",
+                "G4 不建議放進縱貫模式，si.R 裡這一波不做 SI", "G4 滿分 25%，這一波不做校正",
                 "縱貫分析：", "G1、G2、G3 可以放進成長模式；G4 不建議（原因見下面的【要處理】）", "【要處理】", "名詞小辭典",
                 "論文要報的信度", "這不代表測驗壞掉", "TLI 大於 1 是正常的")) {
       expect_match(html, s, fixed = TRUE)
@@ -242,63 +247,75 @@ test_that("Mplus 的說明寫 T1，和語法一樣", {
   expect_match(as.character(mplus_detail_ui("x", "growth.R", "growth_mplus.R", short = "T1")), "換成 T1 這樣的短名", fixed = TRUE)
 })
 
-test_that("SI 放進 STARTS：自我迴歸不被測量誤差低估；照註解排除一波還跑得動；Mplus 版相同的模式", {
+test_that("si.R 是只留截距的 ALT 加 SI：不建議的波次不做 SI；波數少時照舊；Mplus 版相同的模式", {
   set.seed(2)
   n <- 400
-  trait <- rnorm(n)
-  w <- matrix(0, n, 4)
-  w[, 1] <- rnorm(n)
-  for (t in 2:4) w[, t] <- .4 * w[, t - 1] + rnorm(n, 0, .8)
-  scores <- as.data.frame(trait + w + matrix(rnorm(n * 4, 0, sqrt(.45)), n))
+  trait <- rnorm(n, 0, sqrt(.3))
+  f <- matrix(0, n, 4)
+  f[, 1] <- .5 * trait + rnorm(n)
+  for (t in 2:4) f[, t] <- .4 * f[, t - 1] + trait + rnorm(n, 0, sqrt(.5))
+  scores <- as.data.frame(f + matrix(rnorm(n * 4, 0, sqrt(.45)), n))
   names(scores) <- paste0("ability_t", 1:4)
-  rl <- data.frame(time = 1:4, wave = paste0("G", 1:4), error_var = rep(.45, 4), n_items = 5, floor = 0,
-                   ceiling = c(.02, .03, .05, .25))
-  code <- kitsui_simple_si_starts_code(rl, kitsui_simple_growth_avoid(rl))
-  expect_match(code, "ar2 ~ ar1", fixed = TRUE)
-  expect_match(code, "ability_t2 ~~ 0.4500*ability_t2", fixed = TRUE)
-  expect_match(code, "trait ~~ 0*ar1", fixed = TRUE)
-  expect_match(code, "Kenny & Zautra, 2001", fixed = TRUE)
-  expect_match(code, "例如排除 ability_t4：刪掉以 ar4 或 ability_t4 開頭的行", fixed = TRUE)
+  rl <- data.frame(time = 1:4, wave = paste0("G", 1:4), bechger = .7, var_wle = 1.5, error_var = rep(.45, 4),
+                   n_items = 5, floor = 0, ceiling = c(.02, .03, .05, .25))
+  avoid <- kitsui_simple_growth_avoid(rl)
+  code <- kitsui_simple_si_code(rl, TRUE, avoid)
+  for (s in c("ability_t2 ~~ 0.4500*ability_t2", "f4 ~~ 0*f4", "trait =~ 1*f2 + 1*f3 + 1*f4", "f4 ~ r*f3",
+              "trait ~~ f1", "Bollen & Curran, 2004", "這裡 ability_t4 不做 SI", "論文裡要說明這一波沒有做信度校正")) {
+    expect_match(code, s, fixed = TRUE)
+  }
+  expect_match(code, "ability_t4 ~~ ability_t4\n", fixed = TRUE)
+  expect_no_match(code, "例如排除")
   expect_true(all(nchar(strsplit(code, "\n")[[1]], type = "width") <= 70))
   run <- function(text) {
     env <- new.env()
     env$scores <- scores
-    eval(parse(text = sub("scores <- readr::read_csv(\"scores.csv\")", "", text, fixed = TRUE)), env)
-    env$fit_starts
+    w <- character()
+    withCallingHandlers(
+      capture.output(eval(parse(text = sub("scores <- readr::read_csv(\"scores.csv\")", "", text, fixed = TRUE)), env)),
+      warning = function(x) { w <<- c(w, conditionMessage(x)); invokeRestart("muffleWarning") })
+    list(fit = env$fit_si, warnings = w)
   }
-  ar_est <- \(f) { p <- lavaan::parameterEstimates(f); p$est[p$op == "~"] }
-  fit <- run(code)
-  expect_true(lavaan::lavInspect(fit, "converged"))
-  raw_fit <- lavaan::sem(paste(sub("(?s).*model_starts <- \"(.*?)\".*", "\\1", code, perl = TRUE) |>
-                                 gsub(pattern = "\n  ability_t[0-9] ~~ [0-9.]+\\*ability_t[0-9]", replacement = "") |>
-                                 paste("\n ability_t1 ~~ 0*ability_t1; ability_t2 ~~ 0*ability_t2",
-                                       "\n ability_t3 ~~ 0*ability_t3; ability_t4 ~~ 0*ability_t4")),
-                         data = scores, missing = "fiml")
-  # SI 的自我迴歸比不校正的大，也比較接近模擬的 .4
-  expect_true(all(ar_est(fit) > ar_est(raw_fit)))
-  expect_lt(abs(mean(ar_est(fit)) - .4), abs(mean(ar_est(raw_fit)) - .4))
-  # 照註解排除第 4 波：刪掉以 ar4 或 ability_t4 開頭的行，再刪掉 trait =~ 裡的 1*ability_t4
-  lines <- strsplit(code, "\n")[[1]]
-  drop <- grepl("^\\s*(ar4|ability_t4)\\b", lines)
-  expect_equal(sum(drop), 3)
-  cut <- gsub(" \\+ 1\\*ability_t4", "", lines[!drop])
-  fit4 <- run(paste(cut, collapse = "\n"))
-  expect_true(lavaan::lavInspect(fit4, "converged"))
-  expect_false("ability_t4" %in% lavaan::lavNames(fit4))
-  m <- kitsui_simple_si_starts_mplus(rl, kitsui_simple_growth_avoid(rl))
-  expect_match(m, "trait BY T1@1 T2@1 T3@1 T4@1;", fixed = TRUE)
-  expect_match(m, "ar2 BY T2@1;", fixed = TRUE)
-  expect_match(m, "T3@0.4500;", fixed = TRUE)
-  expect_match(m, "ar3 ON ar2;", fixed = TRUE)
-  expect_match(m, "trait WITH ar1@0;", fixed = TRUE)
-  expect_match(m, "trait BY 裡的 T4@1", fixed = TRUE)
+  out <- run(code)
+  expect_true(lavaan::lavInspect(out$fit, "converged"))
+  expect_length(out$warnings, 0)
+  pe <- lavaan::parameterEstimates(out$fit)
+  # 自我迴歸接近模擬的 .4；第 4 波的殘差和測量誤差合在一起估計，接近 .45 + .5
+  expect_lt(abs(pe$est[pe$label == "r"][1] - .4), .15)
+  expect_lt(abs(pe$est[pe$op == "~~" & pe$lhs == "ability_t4" & pe$rhs == "ability_t4"] - .95), .2)
+  expect_equal(lavaan::fitMeasures(out$fit, "df")[[1]], 5)
+  # 沒有不建議的波次：每一波都做 SI
+  all_si <- kitsui_simple_si_code(rl)
+  expect_match(all_si, "ability_t4 ~~ 0.4500*ability_t4", fixed = TRUE)
+  expect_no_match(all_si, "\n  f4 ~~ 0*f4", fixed = TRUE)
+  expect_true(lavaan::lavInspect(run(all_si)$fit, "converged"))
+  # 三波、不建議的是中間那一波：另外估計會用掉唯一的 df，照舊寫排除的做法
+  three <- kitsui_simple_si_code(rl[1:3, ], TRUE, c(ability_t2 = "G2 滿分 20%"))
+  expect_match(three, "例如排除 ability_t2", fixed = TRUE)
+  expect_match(three, "ability_t2 ~~ 0.4500*ability_t2", fixed = TRUE)
+  expect_equal(nrow(kitsui_si_free_rows(transform(rl[1:3, ], ceiling = c(0, .2, 0)))), 0)
+  # 兩波：前一波預測後一波，沒有 trait
+  two <- kitsui_simple_si_code(rl[1:2, ])
+  expect_match(two, "f2 ~ f1", fixed = TRUE)
+  expect_no_match(two, "trait")
+  m <- kitsui_simple_si_mplus(rl, avoid)
+  for (s in c("trait BY f2@1 f3@1 f4@1;", "f2 ON f1 (r);", "    T4;", "f4@0;", "T3@0.4500;", "[trait];",
+              "trait WITH f1;", "T4（ability_t4）不建議放進縱貫模式，這裡不做 SI")) {
+    expect_match(m, s, fixed = TRUE)
+  }
   expect_true(all(nchar(strsplit(m, "\n")[[1]], type = "width") <= 70))
-  expect_null(kitsui_simple_si_starts_code(rl[1:2, ]))
-  html <- as.character(si_starts_ui(rl))
-  expect_match(html, "si_starts.R", fixed = TRUE)
-  expect_match(html, "si_starts_mplus.R", fixed = TRUE)
-  expect_match(html, "和 si_starts.R 相同的模式。Mplus 怎麼執行，見簡易模式的 growth_mplus.R", fixed = TRUE)
-  expect_no_match(html, "Intercepts")
+  expect_match(kitsui_simple_si_mplus(rl[1:2, ]), "f2 ON f1;", fixed = TRUE)
+  expect_null(kitsui_simple_si_mplus(rl[1, ]))
+  html <- as.character(si_model_ui(rl))
+  expect_match(html, "G4 不建議放進縱貫模式，si.R 裡這一波不做 SI", fixed = TRUE)
+  expect_match(html, "si_mplus.R", fixed = TRUE)
+  expect_match(html, "和 si.R 相同的模式", fixed = TRUE)
+  expect_match(as.character(si_model_ui(rl[1:2, ])), "si.R 是潛在自我迴歸模式", fixed = TRUE)
+  meth <- kitsui_simple_si_method(rl)
+  expect_match(meth$zh, "G4 滿分 25%，這一波不做校正，測量誤差變異數由模式估計（最後一波的殘差和測量誤差分不開，合在一起估計）。", fixed = TRUE)
+  expect_match(meth$en, "For G4 (25% at the maximum score), the correction was not applied", fixed = TRUE)
+  expect_no_match(kitsui_simple_si_method()$zh, "不做校正")
+  expect_true(any(grepl("^Bollen, K. A., & Curran, P. J. \\(2004\\)", meth$refs)))
 })
 
 test_that("第四輪：si.R 有不建議的波次、CSV 到小數第四位、信度和 .70 比、SI 選檔表", {
@@ -306,15 +323,16 @@ test_that("第四輪：si.R 有不建議的波次、CSV 到小數第四位、信
                    error_var = c(.6, .5, .5, .45), n_items = 5, floor = 0, ceiling = c(.02, .03, .05, .25))
   si <- kitsui_simple_si_code(rl, TRUE, kitsui_simple_growth_avoid(rl))
   expect_match(si, "（原因見「測驗資訊」分頁）：ability_t4", fixed = TRUE)
-  expect_match(si, "例如排除 ability_t4：刪掉含 ability_t4 或 f4 的每一行。", fixed = TRUE)
+  expect_match(si, "這裡 ability_t4 不做 SI", fixed = TRUE)
   expect_no_match(si, "排除中間的波次")
   expect_match(si, "some estimated lv variances are negative", fixed = TRUE)
+  expect_match(si, "是最後一波時，再加一行 f4 ~~ 0*f4", fixed = TRUE)
   expect_match(simple_basis_ui_text <- paste(kitsui_simple_basis()$rule, collapse = " "), "時在測驗資訊分頁提醒", fixed = TRUE)
   expect_true(all(nchar(strsplit(si, "\n")[[1]], type = "width") <= 70))
   expect_equal(testinfo_csv(data.frame(ceiling = 0.027512345, n = 4L))$ceiling, 0.0275)
   html <- as.character(simple_reliability_ui(list(reliability = rl)))
   expect_match(html, "Bechger 信度 .53 到 .66，都低於常用的 .70", fixed = TRUE)
-  expect_match(as.character(si_choice_ui()), "si_starts.R", fixed = TRUE)
+  expect_match(as.character(si_choice_ui()), "si_mplus.R", fixed = TRUE)
   expect_match(paste(kitsui_simple_si_method()$zh), "以能力值當預測變項時", fixed = TRUE)
   expect_no_match(paste(kitsui_simple_si_method()$zh, kitsui_simple_si_method()$en), "題庫|item bank")
   expect_true(any(grepl("Nunnally & Bernstein, 1994", kitsui_simple_glossary()$meaning, fixed = TRUE)))
