@@ -1959,7 +1959,13 @@ kitsui_simple_si_code <- function(rl, has_wave = TRUE, avoid = character()) {
   alt <- n >= 3
   free <- if (alt) kitsui_si_free(n, k) else integer()
   # 不做 SI 的波次：寫成註解說明；波數太少、不能另外估計時，照舊寫排除的做法
-  how <- if (length(k) > 0 && length(free) == 0) c(
+  # ALT 走到這裡只會是三波：改成自由估計會無法辨識，排除後不到三波，不能刪行了事
+  how <- if (length(k) > 0 && length(free) == 0 && alt) c(
+    # 原文：# 只有三波，這一波不能改成自由估計（模式會無法辨識）；
+    "# \u53ea\u6709\u4e09\u6ce2\uff0c\u9019\u4e00\u6ce2\u4e0d\u80fd\u6539\u6210\u81ea\u7531\u4f30\u8a08\uff08\u6a21\u5f0f\u6703\u7121\u6cd5\u8fa8\u8b58\uff09\uff1b",
+    # 原文：# 排除它就只剩兩波，要改用兩波的模式（f2 ~ f1，沒有 trait）。
+    "# \u6392\u9664\u5b83\u5c31\u53ea\u5269\u5169\u6ce2\uff0c\u8981\u6539\u7528\u5169\u6ce2\u7684\u6a21\u5f0f\uff08f2 ~ f1\uff0c\u6c92\u6709 trait\uff09\u3002"
+  ) else if (length(k) > 0 && length(free) == 0) c(
     # 原文：# 例如排除 %s：刪掉含 %s 或 %s 的每一行。
     sprintf("# \u4f8b\u5982\u6392\u9664 %s\uff1a\u522a\u6389\u542b %s \u6216 %s \u7684\u6bcf\u4e00\u884c\u3002", cols[k[1]], cols[k[1]], f[k[1]]),
     # 原文：# 排除中間的波次時，下一波改由前一個留下的波次預測。
@@ -2051,7 +2057,12 @@ kitsui_simple_si_code <- function(rl, has_wave = TRUE, avoid = character()) {
     "model_si <- \"",
     model,
     "\"",
-    if (alt) c(
+    if (alt && n == 3 && n %in% free) c(
+      # 原文：# 若 lavaan 警告 some estimated lv variances are negative：
+      "# \u82e5 lavaan \u8b66\u544a some estimated lv variances are negative\uff1a",
+      # 原文：# 只有三波，不能再把別的波次改成自由估計（模式會無法辨識），照實報。
+      "# \u53ea\u6709\u4e09\u6ce2\uff0c\u4e0d\u80fd\u518d\u628a\u5225\u7684\u6ce2\u6b21\u6539\u6210\u81ea\u7531\u4f30\u8a08\uff08\u6a21\u5f0f\u6703\u7121\u6cd5\u8fa8\u8b58\uff09\uff0c\u7167\u5be6\u5831\u3002"
+    ) else if (alt) c(
       # 原文：# 若 lavaan 警告 some estimated lv variances are negative：
       "# \u82e5 lavaan \u8b66\u544a some estimated lv variances are negative\uff1a",
       # 原文：# 把殘差（例如 f3 ~~ f3）是負的那一波，誤差變異數改成自由估計
@@ -2060,6 +2071,8 @@ kitsui_simple_si_code <- function(rl, has_wave = TRUE, avoid = character()) {
       "# \uff08\u4f8b\u5982 ability_t3 ~~ ability_t3\uff09\uff0c\u65b9\u6cd5\u6bb5\u843d\u4e5f\u5beb\u9032\u9019\u4e00\u6ce2\u3002",
       # 原文：# 是最後一波時，再加一行 %s ~~ 0*%s。
       if (!(n %in% free)) sprintf("# \u662f\u6700\u5f8c\u4e00\u6ce2\u6642\uff0c\u518d\u52a0\u4e00\u884c %s ~~ 0*%s\u3002", f[n], f[n]),
+      # 原文：# 只有三波時，只有最後一波可以這樣改。
+      if (n == 3) "# \u53ea\u6709\u4e09\u6ce2\u6642\uff0c\u53ea\u6709\u6700\u5f8c\u4e00\u6ce2\u53ef\u4ee5\u9019\u6a23\u6539\u3002",
       # 原文：# 接近 0 但不是負的，不用改。
       "# \u63a5\u8fd1 0 \u4f46\u4e0d\u662f\u8ca0\u7684\uff0c\u4e0d\u7528\u6539\u3002"
     ) else if (n > 1) c(
@@ -2087,8 +2100,10 @@ kitsui_simple_si_code <- function(rl, has_wave = TRUE, avoid = character()) {
         "# \u5e38\u898b\u7684\u505a\u6cd5\uff08\u6c92\u6709\u6821\u6b63\u3001\u4e5f\u6c92\u6709 trait\uff0c\u76f4\u63a5\u524d\u4e00\u6ce2\u9810\u6e2c\u5f8c\u4e00\u6ce2\uff09\uff1a",
         # 原文：# 比較兩個 summary 裡 Regressions 的 Std.all
         "# \u6bd4\u8f03\u5169\u500b summary \u88e1 Regressions \u7684 Std.all",
-        # 原文：# （f2 ~ f1 對 ability_t2 ~ ability_t1…），校正後通常比較大
-        "# \uff08f2 ~ f1 \u5c0d ability_t2 ~ ability_t1\u2026\uff09\uff0c\u6821\u6b63\u5f8c\u901a\u5e38\u6bd4\u8f03\u5927"
+        # 原文：# （f2 ~ f1 對 ability_t2 ~ ability_t1…）。校正會讓係數變大，
+        "# \uff08f2 ~ f1 \u5c0d ability_t2 ~ ability_t1\u2026\uff09\u3002\u6821\u6b63\u6703\u8b93\u4fc2\u6578\u8b8a\u5927\uff0c",
+        # 原文：# 扣掉 trait 會讓係數變小，所以 ALT 的 r 不一定比較大。
+        "# \u6263\u6389 trait \u6703\u8b93\u4fc2\u6578\u8b8a\u5c0f\uff0c\u6240\u4ee5 ALT \u7684 r \u4e0d\u4e00\u5b9a\u6bd4\u8f03\u5927\u3002"
       ) else c(
         # 原文：# 沒有校正的版本：比較兩個 summary 裡 Regressions 的 Std.all
         "# \u6c92\u6709\u6821\u6b63\u7684\u7248\u672c\uff1a\u6bd4\u8f03\u5169\u500b summary \u88e1 Regressions \u7684 Std.all",
@@ -2098,7 +2113,10 @@ kitsui_simple_si_code <- function(rl, has_wave = TRUE, avoid = character()) {
       "model_raw <- \"",
       sprintf("  %s ~ %s", cols[-1], cols[-n]),
       "\"",
-      "fit_raw <- sem(model_raw, data = scores, missing = \"fiml\")",
+      # 原文：# fixed.x = FALSE：第一波沒來的人也留在分析裡（和 fit_si 相同的人）
+      "# fixed.x = FALSE\uff1a\u7b2c\u4e00\u6ce2\u6c92\u4f86\u7684\u4eba\u4e5f\u7559\u5728\u5206\u6790\u88e1\uff08\u548c fit_si \u76f8\u540c\u7684\u4eba\uff09",
+      "fit_raw <- sem(model_raw, data = scores, missing = \"fiml\",",
+      "               fixed.x = FALSE)",
       "summary(fit_raw, standardized = TRUE)"
     )
   ), collapse = "\n")

@@ -289,9 +289,19 @@ test_that("si.R 是只留截距的 ALT 加 SI：不建議的波次不做 SI；�
   expect_match(all_si, "ability_t4 ~~ 0.4500*ability_t4", fixed = TRUE)
   expect_no_match(all_si, "\n  f4 ~~ 0*f4", fixed = TRUE)
   expect_true(lavaan::lavInspect(run(all_si)$fit, "converged"))
-  # 三波、不建議的是中間那一波：另外估計會用掉唯一的 df，照舊寫排除的做法
+  # 三波、不建議的是中間那一波：另外估計會用掉唯一的 df（無法辨識）；
+  # 刪掉含 f2 的行會連 trait 一起刪掉，所以不寫刪行的做法，改說要用兩波的模式
   three <- kitsui_simple_si_code(rl[1:3, ], TRUE, c(ability_t2 = "G2 滿分 20%"))
-  expect_match(three, "例如排除 ability_t2", fixed = TRUE)
+  expect_match(three, "f2 ~ f1，沒有 trait", fixed = TRUE)
+  expect_no_match(three, "例如排除", fixed = TRUE)
+  expect_match(three, "只有三波時，只有最後一波可以這樣改", fixed = TRUE)
+  expect_no_match(kitsui_simple_si_mplus(rl[1:3, ], c(ability_t2 = "x")), "例如排除", fixed = TRUE)
+  # 三波、最後一波已經自由估計：不能再改別的波次
+  three_last <- kitsui_simple_si_code(rl[1:3, ], TRUE, c(ability_t3 = "x"))
+  expect_match(three_last, "不能再把別的波次改成自由估計", fixed = TRUE)
+  expect_no_match(three_last, "是最後一波時", fixed = TRUE)
+  # 不校正的比較模式：第一波沒來的人也留著
+  expect_match(three, "fixed.x = FALSE", fixed = TRUE)
   expect_match(three, "ability_t2 ~~ 0.4500*ability_t2", fixed = TRUE)
   expect_equal(nrow(kitsui_si_free_rows(transform(rl[1:3, ], ceiling = c(0, .2, 0)))), 0)
   # 兩波：前一波預測後一波，沒有 trait

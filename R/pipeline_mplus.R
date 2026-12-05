@@ -78,8 +78,8 @@ kitsui_mplus_data_lines <- function(cols, short) {
     # 原文：：簡易模式下載的能力值，每人一列
     "# scores.csv\uff1a\u7c21\u6613\u6a21\u5f0f\u4e0b\u8f09\u7684\u80fd\u529b\u503c\uff0c\u6bcf\u4eba\u4e00\u5217",
     "scores <- readr::read_csv(\"scores.csv\")",
-    # 原文：的欄名最多 | 個字： | 是第 | 波（ | ）， | 是第 | 波
-    "# Mplus \u7684\u6b04\u540d\u6700\u591a 8 \u500b\u5b57\uff1aT1 \u662f\u7b2c 1 \u6ce2\uff08ability_t1\uff09\uff0cT2 \u662f\u7b2c 2 \u6ce2",
+    # 原文：# Mplus 的欄名最多 8 個字：%s | %s 是 %s | ，
+    sprintf("# Mplus \u7684\u6b04\u540d\u6700\u591a 8 \u500b\u5b57\uff1a%s", paste0(paste(sprintf("%s \u662f %s", short, cols)[seq_len(min(2, length(short)))], collapse = "\uff0c"), if (length(short) > 2) "\u2026")),
     "mplus_data <- data.frame(",
     sprintf("  %s = as.numeric(scores[[%s]])%s", short, vapply(cols, kitsui_r, ""), c(rep(",", length(short) - 1), "")),
     ")"
@@ -104,7 +104,12 @@ kitsui_simple_si_mplus <- function(rl, avoid = character()) {
   k <- k[!is.na(k)]
   alt <- n >= 3
   free <- if (alt) kitsui_si_free(n, k) else integer()
-  how <- if (length(k) > 0 && length(free) == 0) c(
+  how <- if (length(k) > 0 && length(free) == 0 && alt) c(
+    # 原文：# 只有三波，這一波不能改成自由估計（模式會無法辨識）；
+    "# \u53ea\u6709\u4e09\u6ce2\uff0c\u9019\u4e00\u6ce2\u4e0d\u80fd\u6539\u6210\u81ea\u7531\u4f30\u8a08\uff08\u6a21\u5f0f\u6703\u7121\u6cd5\u8fa8\u8b58\uff09\uff1b",
+    # 原文：# 排除它就只剩兩波，要改用兩波的模式（f2 ON f1，沒有 trait）。
+    "# \u6392\u9664\u5b83\u5c31\u53ea\u5269\u5169\u6ce2\uff0c\u8981\u6539\u7528\u5169\u6ce2\u7684\u6a21\u5f0f\uff08f2 ON f1\uff0c\u6c92\u6709 trait\uff09\u3002"
+  ) else if (length(k) > 0 && length(free) == 0) c(
     # 原文：# 例如排除 %s（%s）：刪掉 MODEL 裡含 %s 或 %s 的行，
     sprintf("# \u4f8b\u5982\u6392\u9664 %s\uff08%s\uff09\uff1a\u522a\u6389 MODEL \u88e1\u542b %s \u6216 %s \u7684\u884c\uff0c", short[k[1]], cols[k[1]], short[k[1]], f[k[1]]),
     # 原文：# 以及 usevariables 裡的 \"%s\"。

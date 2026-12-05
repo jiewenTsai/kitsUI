@@ -22,6 +22,13 @@
   needs no change, no longer asks to add a line already in the model, and says the method
   paragraph must name any other wave left uncorrected. The page and the glossary keep one short
   sentence each and point to si.R, since this is only an example.
+  Error check: with three waves and a middle wave not recommended, si.R no longer says to delete
+  the lines with that wave (that also deleted the trait line); it says the wave cannot be freed
+  and that dropping it leaves a two-wave model. With three waves the negative-variance note says
+  only the last wave can be freed. The raw comparison model uses `fixed.x = FALSE`, so people
+  who missed wave 1 are kept, as in fit_si. si.R and the page no longer say the ALT
+  autoregression is usually larger than the raw one: removing the trait makes it smaller. The
+  Mplus files name each column's wave from the data (T2 was always called wave 2).
 
 * Fourth student pass:
   * The SI growth syntax said to delete three lines to drop a wave; lavaan then fails. Each
