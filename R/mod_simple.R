@@ -658,12 +658,14 @@ simple_growth_ui <- function(res, rl = res$reliability) {
   times <- sort(unique(res$scores$time))
   avoid <- kitsui_simple_growth_avoid(rl)
   avoid <- avoid[names(avoid) %in% paste0("ability_t", times)]
+  avoid_wave <- rl$wave[match(names(avoid), paste0("ability_t", rl$time))]
+  avoid_wave <- ifelse(is.na(avoid_wave) | !nzchar(avoid_wave), names(avoid), avoid_wave)
   shiny::tagList(
     if (length(avoid) > 0) shiny::tags$p(class = "kit-hint", sprintf(paste0(
-      # 原文：growth.R 照樣放了所有的波次，但 %s 不建議放進縱貫模式（見「測驗資訊」分頁），註解裡寫了怎麼拿掉。
-      "growth.R \u7167\u6a23\u653e\u4e86\u6240\u6709\u7684\u6ce2\u6b21\uff0c\u4f46 %s \u4e0d\u5efa\u8b70\u653e\u9032\u7e31\u8cab\u6a21\u5f0f\uff08\u898b\u300c\u6e2c\u9a57\u8cc7\u8a0a\u300d\u5206\u9801\uff09\uff0c\u8a3b\u89e3\u88e1\u5beb\u4e86\u600e\u9ebc\u62ff\u6389\u3002",
+      # 原文：照樣放了所有的波次，但 | 不建議放進縱貫模式（原因見上面的提醒），註解裡寫了怎麼拿掉。
+      "growth.R \u7167\u6a23\u653e\u4e86\u6240\u6709\u7684\u6ce2\u6b21\uff0c\u4f46 %s \u4e0d\u5efa\u8b70\u653e\u9032\u7e31\u8cab\u6a21\u5f0f\uff08\u539f\u56e0\u898b\u4e0a\u9762\u7684\u63d0\u9192\uff09\uff0c\u8a3b\u89e3\u88e1\u5beb\u4e86\u600e\u9ebc\u62ff\u6389\u3002",
       # 原文：要不要排除由你決定，論文裡要說明。 | 、
-      "\u8981\u4e0d\u8981\u6392\u9664\u7531\u4f60\u6c7a\u5b9a\uff0c\u8ad6\u6587\u88e1\u8981\u8aaa\u660e\u3002"), paste(avoid, collapse = "\u3001"))),
+      "\u8981\u4e0d\u8981\u6392\u9664\u7531\u4f60\u6c7a\u5b9a\uff0c\u8ad6\u6587\u88e1\u8981\u8aaa\u660e\u3002"), paste(avoid_wave, collapse = "\u3001"))),
     kitDesign::kit_code(kitsui_simple_growth_code(times = times, avoid = avoid), label = "growth.R"),
     mplus_detail_ui(kitsui_simple_growth_mplus(times, avoid), "growth.R", "growth_mplus.R", short = "T1"),
     # 原文：方法段落範本（用了 growth.R 或 growth_mplus.R 才貼；用 Mplus 時，把「R 套件 lavaan（Rosseel, 2012）」換成「Mplus」）
@@ -677,10 +679,13 @@ simple_reliability_ui <- function(res) {
   rl <- res$reliability
   r2 <- \(x) sub("^(-?)0\\.", "\\1.", sprintf("%.2f", x))
   m <- rl$bechger[!is.na(rl$bechger)]
-  # 原文：（Bechger 信度 %s）
-  rng <- if (length(m) == 0) "" else if (length(m) == 1) sprintf("\uff08Bechger \u4fe1\u5ea6 %s\uff09", r2(m)) else
-    # 原文：（各波次的 Bechger 信度 %s 到 %s）
-    sprintf("\uff08\u5404\u6ce2\u6b21\u7684 Bechger \u4fe1\u5ea6 %s \u5230 %s\uff09", r2(min(m)), r2(max(m)))
+  # 和常用的 .70 比（Nunnally & Bernstein, 1994；在測驗資訊的名詞小辭典）
+  # 原文：，都低於常用的 | ，有的低於常用的
+  low <- if (length(m) > 0 && all(m < .70)) "\uff0c\u90fd\u4f4e\u65bc\u5e38\u7528\u7684 .70" else if (any(m < .70)) "\uff0c\u6709\u7684\u4f4e\u65bc\u5e38\u7528\u7684 .70" else ""
+  # 原文：（ | 信度 | ）
+  rng <- if (length(m) == 0) "" else if (length(m) == 1) sprintf("\uff08Bechger \u4fe1\u5ea6 %s%s\uff09", r2(m), low) else
+    # 原文：（各波次的 | 信度 | 到 | ）
+    sprintf("\uff08\u5404\u6ce2\u6b21\u7684 Bechger \u4fe1\u5ea6 %s \u5230 %s%s\uff09", r2(min(m)), r2(max(m)), low)
   # 5% 一級只在測驗資訊分頁提醒（很常見；這裡只列要小心的）
   issues <- unlist(kitsui_testinfo_issues(rl)[c("extreme", "few", "low")])
   if (length(issues) == 0) {
@@ -761,8 +766,11 @@ simple_split_ui <- function(ns, res) {
       suggest[[it]], multiple = TRUE
     )),
     shiny::tags$small(class = "kit-hint d-block",
-                      # 原文：已經先勾了差異最大的一題，波次是每一對標「注意」的波次都有的那一波。
-                      "\u5df2\u7d93\u5148\u52fe\u4e86\u5dee\u7570\u6700\u5927\u7684\u4e00\u984c\uff0c\u6ce2\u6b21\u662f\u6bcf\u4e00\u5c0d\u6a19\u300c\u6ce8\u610f\u300d\u7684\u6ce2\u6b21\u90fd\u6709\u7684\u90a3\u4e00\u6ce2\u3002",
+                      # 原文：已經先勾了 | ：可以分開估計的題裡，差異最大的一題（ | ）。
+                      if (length(first) > 0) sprintf("\u5df2\u7d93\u5148\u52fe\u4e86 %s\uff1a\u53ef\u4ee5\u5206\u958b\u4f30\u8a08\u7684\u984c\u88e1\uff0c\u5dee\u7570\u6700\u5927\u7684\u4e00\u984c\uff08%s logit\uff09\u3002", first,
+                                                       sprintf("%.2f", size[ok][which.max(size[ok])])),
+                      # 原文：波次是每一對標「注意」的波次都有的那一波。
+                      "\u6ce2\u6b21\u662f\u6bcf\u4e00\u5c0d\u6a19\u300c\u6ce8\u610f\u300d\u7684\u6ce2\u6b21\u90fd\u6709\u7684\u90a3\u4e00\u6ce2\u3002",
                       # 原文：一次處理一題：差異是相對的，最大的那一題分開後，其他題常常就通過了。
                       "\u4e00\u6b21\u8655\u7406\u4e00\u984c\uff1a\u5dee\u7570\u662f\u76f8\u5c0d\u7684\uff0c\u6700\u5927\u7684\u90a3\u4e00\u984c\u5206\u958b\u5f8c\uff0c\u5176\u4ed6\u984c\u5e38\u5e38\u5c31\u901a\u904e\u4e86\u3002"),
     # 原文：分開估計，重新計算
@@ -818,7 +826,7 @@ simple_tables <- function(res) {
         dplyr::rename(wave_1 = "group_1", wave_2 = "group_2")
     },
     waves = dplyr::rename(res$waves, ability_mean = "mean", ability_sd = "sd"),
-    test_info = res$reliability,
+    test_info = testinfo_csv(res$reliability),
     scores = kitsui_simple_wide(res$scores, res$prep$has_wave),
     scores_long = kitsui_display_names(res$scores),
     patterns = res$patterns,
@@ -950,12 +958,22 @@ SIMPLE_ZIP_FILES <- c(
   stability_steps.csv = "\u5171\u540c\u984c\u8de8\u6ce2\u7a69\u5b9a\u6027\uff1a\u6bcf\u4e00\u5c0d\u6ce2\u6b21\u3001\u6bcf\u500b\u6b65\u9a5f\u7684\u5dee\u7570",
   # 原文：各波次能力值的人數、平均、標準差
   waves.csv = "\u5404\u6ce2\u6b21\u80fd\u529b\u503c\u7684\u4eba\u6578\u3001\u5e73\u5747\u3001\u6a19\u6e96\u5dee",
-  # 原文：測驗資訊（每一波一列）：題數、人數、地板、天花板、α、ω、分離信度、Bechger 信度、SI 的誤差變異數
-  test_info.csv = "\u6e2c\u9a57\u8cc7\u8a0a\uff08\u6bcf\u4e00\u6ce2\u4e00\u5217\uff09\uff1a\u984c\u6578\u3001\u4eba\u6578\u3001\u5730\u677f\u3001\u5929\u82b1\u677f\u3001\u03b1\u3001\u03c9\u3001\u5206\u96e2\u4fe1\u5ea6\u3001Bechger \u4fe1\u5ea6\u3001SI \u7684\u8aa4\u5dee\u8b8a\u7570\u6578",
+  # 原文：測驗資訊（每一波一列）： | 題數、 | 人數、 | 、 | 是 | 分與滿分的比例（ | ）、
+  test_info.csv = paste0("\u6e2c\u9a57\u8cc7\u8a0a\uff08\u6bcf\u4e00\u6ce2\u4e00\u5217\uff09\uff1an_items \u984c\u6578\u3001n \u4eba\u6578\u3001floor\u3001ceiling \u662f 0 \u5206\u8207\u6eff\u5206\u7684\u6bd4\u4f8b\uff080.0275 = 2.8%\uff09\u3001",
+                         # 原文：、 | 、 | 、 | 信度、 | （ | 、 | 用的人數）、
+                         "alpha\u3001omega\u3001separation\u3001bechger \u4fe1\u5ea6\u3001n_complete\uff08\u03b1\u3001\u03c9 \u7528\u7684\u4eba\u6578\uff09\u3001",
+                         # 原文：、 | （模式估計的能力分布， | 信度用它算）、
+                         "latent_mean\u3001latent_sd\uff08\u6a21\u5f0f\u4f30\u8a08\u7684\u80fd\u529b\u5206\u5e03\uff0cBechger \u4fe1\u5ea6\u7528\u5b83\u7b97\uff09\u3001",
+                         # 原文：（能力值的變異數）、 | （ | 的誤差變異數）；小數四捨五入到第四位
+                         "var_wle\uff08\u80fd\u529b\u503c\u7684\u8b8a\u7570\u6578\uff09\u3001error_var\uff08SI \u7684\u8aa4\u5dee\u8b8a\u7570\u6578\uff09\uff1b\u5c0f\u6578\u56db\u6368\u4e94\u5165\u5230\u7b2c\u56db\u4f4d"),
   # 原文：每人一列的能力值（id、ability_t1…、ability_se_t1…）：跑 SEM、成長模式用這個
   scores.csv = "\u6bcf\u4eba\u4e00\u5217\u7684\u80fd\u529b\u503c\uff08id\u3001ability_t1\u2026\u3001ability_se_t1\u2026\uff09\uff1a\u8dd1 SEM\u3001\u6210\u9577\u6a21\u5f0f\u7528\u9019\u500b",
-  # 原文：一列一人一波的能力值（id、wave、time、ability、ability_se）：給多層次模式用
-  scores_long.csv = "\u4e00\u5217\u4e00\u4eba\u4e00\u6ce2\u7684\u80fd\u529b\u503c\uff08id\u3001wave\u3001time\u3001ability\u3001ability_se\uff09\uff1a\u7d66\u591a\u5c64\u6b21\u6a21\u5f0f\u7528",
+  # 原文：一列一人一波的能力值（ | 、 | 、 | 、 | 作答組合、 | 原始分數、
+  scores_long.csv = paste0("\u4e00\u5217\u4e00\u4eba\u4e00\u6ce2\u7684\u80fd\u529b\u503c\uff08id\u3001wave\u3001time\u3001pattern_id \u4f5c\u7b54\u7d44\u5408\u3001raw \u539f\u59cb\u5206\u6578\u3001",
+                           # 原文：滿分、 | 、 | ）：給多層次模式用。 | 是 | 、 | 、 | …；
+                           "raw_max \u6eff\u5206\u3001ability\u3001ability_se\uff09\uff1a\u7d66\u591a\u5c64\u6b21\u6a21\u5f0f\u7528\u3002time \u662f 1\u30012\u30013\u2026\uff1b",
+                           # 原文：成長模式的時間係數是 | − | （ | 、 | 、 | …）
+                           "\u6210\u9577\u6a21\u5f0f\u7684\u6642\u9593\u4fc2\u6578\u662f time \u2212 1\uff080\u30011\u30012\u2026\uff09"),
   # 原文：作答組合：每一種包含哪些題、哪些波次、幾列
   patterns.csv = "\u4f5c\u7b54\u7d44\u5408\uff1a\u6bcf\u4e00\u7a2e\u5305\u542b\u54ea\u4e9b\u984c\u3001\u54ea\u4e9b\u6ce2\u6b21\u3001\u5e7e\u5217",
   # 原文：分數對照表：每一種作答組合的原始分數 -> 能力值
@@ -1006,8 +1024,8 @@ simple_write_zip <- function(r, res, tables, demo, file) {
                },
                if (any(!is.na(res$reliability$error_var))) {
                  si <- kitsui_simple_si_method()
-                 # 原文：# 單指標信度校正（SI）的方法段落範本（用了 si.R 才貼）
-                 c("# \u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08SI\uff09\u7684\u65b9\u6cd5\u6bb5\u843d\u7bc4\u672c\uff08\u7528\u4e86 si.R \u624d\u8cbc\uff09", "",
+                 # 原文：單指標信度校正（ | ）的方法段落範本（用了 | 或 | 才貼）
+                 c("# \u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08SI\uff09\u7684\u65b9\u6cd5\u6bb5\u843d\u7bc4\u672c\uff08\u7528\u4e86 si.R \u6216 si_lgm.R \u624d\u8cbc\uff09", "",
                    # 原文：文獻：
                    paste0(si$zh, "\n"), paste0(si$en, "\n"), "\u6587\u737b\uff1a", "", si$refs, "")
                },

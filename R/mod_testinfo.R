@@ -47,7 +47,7 @@ mod_testinfo_server <- function(id, simple) {
                                                  \() shiny::req(simple())$validity, "structural_validity")
     # 原文：下載測驗資訊（CSV）
     output$dl_testinfo_ui <- render_download_csv(session, "dl_testinfo", "\u4e0b\u8f09\u6e2c\u9a57\u8cc7\u8a0a\uff08CSV\uff09",
-                                                 \() shiny::req(simple())$reliability, "test_info")
+                                                 \() testinfo_csv(shiny::req(simple())$reliability), "test_info")
   })
 }
 
@@ -74,42 +74,35 @@ testinfo_body_ui <- function(ns, res) {
     shiny::tags$div(class = "kit-table-scroll", shiny::tableOutput(ns("table"))),
     shiny::tags$div(class = "kit-downloads", ui_download(ns("dl_testinfo"))),
     shiny::tags$p(class = "kit-hint", paste0(
-      # 原文：n_items 是這一波有人作答的題數，n 是人數，floor、ceiling 是 0 分與滿分的比例。
-      "n_items \u662f\u9019\u4e00\u6ce2\u6709\u4eba\u4f5c\u7b54\u7684\u984c\u6578\uff0cn \u662f\u4eba\u6578\uff0cfloor\u3001ceiling \u662f 0 \u5206\u8207\u6eff\u5206\u7684\u6bd4\u4f8b\u3002",
-      # 原文：bechger 是論文要報的信度，alpha、omega、separation 只當參考；論文寫兩位小數（例如 .62）。
-      "bechger \u662f\u8ad6\u6587\u8981\u5831\u7684\u4fe1\u5ea6\uff0calpha\u3001omega\u3001separation \u53ea\u7576\u53c3\u8003\uff1b\u8ad6\u6587\u5beb\u5169\u4f4d\u5c0f\u6578\uff08\u4f8b\u5982 .62\uff09\u3002",
-      # 原文：最右邊兩欄給 SI 用（見下面）：var_wle 是這一波能力值（WLE）的變異數，error_var = (1 − bechger) × var_wle，
-      "\u6700\u53f3\u908a\u5169\u6b04\u7d66 SI \u7528\uff08\u898b\u4e0b\u9762\uff09\uff1avar_wle \u662f\u9019\u4e00\u6ce2\u80fd\u529b\u503c\uff08WLE\uff09\u7684\u8b8a\u7570\u6578\uff0cerror_var = (1 \u2212 bechger) \u00d7 var_wle\uff0c",
-      # 原文：寫到小數第四位是為了照抄進語法。
-      "\u5beb\u5230\u5c0f\u6578\u7b2c\u56db\u4f4d\u662f\u70ba\u4e86\u7167\u6284\u9032\u8a9e\u6cd5\u3002",
-      # 原文：下載的 CSV 另外有 n_complete（α、ω 用的人數）與 latent_mean、latent_sd：模式估計的能力分布，Bechger 信度用它算，
-      "\u4e0b\u8f09\u7684 CSV \u53e6\u5916\u6709 n_complete\uff08\u03b1\u3001\u03c9 \u7528\u7684\u4eba\u6578\uff09\u8207 latent_mean\u3001latent_sd\uff1a\u6a21\u5f0f\u4f30\u8a08\u7684\u80fd\u529b\u5206\u5e03\uff0cBechger \u4fe1\u5ea6\u7528\u5b83\u7b97\uff0c",
-      # 原文：所以和 WLE 的平均、標準差（waves.csv）不一樣。其他名詞見這一頁最下面的名詞小辭典。
-      "\u6240\u4ee5\u548c WLE \u7684\u5e73\u5747\u3001\u6a19\u6e96\u5dee\uff08waves.csv\uff09\u4e0d\u4e00\u6a23\u3002\u5176\u4ed6\u540d\u8a5e\u898b\u9019\u4e00\u9801\u6700\u4e0b\u9762\u7684\u540d\u8a5e\u5c0f\u8fad\u5178\u3002"
+      # 原文：是題數， | 是人數， | 、 | 是 | 分與滿分的比例。 | 是論文要報的信度，
+      "n_items \u662f\u984c\u6578\uff0cn \u662f\u4eba\u6578\uff0cfloor\u3001ceiling \u662f 0 \u5206\u8207\u6eff\u5206\u7684\u6bd4\u4f8b\u3002bechger \u662f\u8ad6\u6587\u8981\u5831\u7684\u4fe1\u5ea6\uff0c",
+      # 原文：、 | 、 | 只當參考；論文寫兩位小數（例如 | ）。 | 、 | 給 | 用（見下面）。
+      "alpha\u3001omega\u3001separation \u53ea\u7576\u53c3\u8003\uff1b\u8ad6\u6587\u5beb\u5169\u4f4d\u5c0f\u6578\uff08\u4f8b\u5982 .62\uff09\u3002var_wle\u3001error_var \u7d66 SI \u7528\uff08\u898b\u4e0b\u9762\uff09\u3002",
+      # 原文：各欄的意思見最下面的名詞小辭典。
+      "\u5404\u6b04\u7684\u610f\u601d\u898b\u6700\u4e0b\u9762\u7684\u540d\u8a5e\u5c0f\u8fad\u5178\u3002"
     )),
     validity_ui(ns, res$validity),
     # 原文：單指標信度校正（SI）
     shiny::h4("\u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08SI\uff09"),
     shiny::tags$p(class = "kit-hint", paste0(
-      # 原文：什麼時候要用：把能力值當預測變項放進迴歸或結構方程模式時，例如同一群人追蹤好幾波、
-      "\u4ec0\u9ebc\u6642\u5019\u8981\u7528\uff1a\u628a\u80fd\u529b\u503c\u7576\u9810\u6e2c\u8b8a\u9805\u653e\u9032\u8ff4\u6b78\u6216\u7d50\u69cb\u65b9\u7a0b\u6a21\u5f0f\u6642\uff0c\u4f8b\u5982\u540c\u4e00\u7fa4\u4eba\u8ffd\u8e64\u597d\u5e7e\u6ce2\u3001",
-      # 原文：用前一波的能力值預測後一波，或用能力值預測其他變項。能力值有測量誤差，不校正時係數會被低估。
-      "\u7528\u524d\u4e00\u6ce2\u7684\u80fd\u529b\u503c\u9810\u6e2c\u5f8c\u4e00\u6ce2\uff0c\u6216\u7528\u80fd\u529b\u503c\u9810\u6e2c\u5176\u4ed6\u8b8a\u9805\u3002\u80fd\u529b\u503c\u6709\u6e2c\u91cf\u8aa4\u5dee\uff0c\u4e0d\u6821\u6b63\u6642\u4fc2\u6578\u6703\u88ab\u4f4e\u4f30\u3002",
-      # 原文：只比較各波的平均時不需要 SI。要把 SI 放進成長模式，用下面的 si_lgm.R。
-      "\u53ea\u6bd4\u8f03\u5404\u6ce2\u7684\u5e73\u5747\u6642\u4e0d\u9700\u8981 SI\u3002\u8981\u628a SI \u653e\u9032\u6210\u9577\u6a21\u5f0f\uff0c\u7528\u4e0b\u9762\u7684 si_lgm.R\u3002"
+      # 原文：能力值有測量誤差，當預測變項時不校正，係數會被低估；只當依變項時不用校正。
+      "\u80fd\u529b\u503c\u6709\u6e2c\u91cf\u8aa4\u5dee\uff0c\u7576\u9810\u6e2c\u8b8a\u9805\u6642\u4e0d\u6821\u6b63\uff0c\u4fc2\u6578\u6703\u88ab\u4f4e\u4f30\uff1b\u53ea\u7576\u4f9d\u8b8a\u9805\u6642\u4e0d\u7528\u6821\u6b63\u3002",
+      # 原文：照你要做的分析選語法檔：
+      "\u7167\u4f60\u8981\u505a\u7684\u5206\u6790\u9078\u8a9e\u6cd5\u6a94\uff1a"
     )),
+    si_choice_ui(),
     shiny::tags$p(class = "kit-hint", paste0(
       # 原文：語法讀簡易模式下載的 scores.csv（每人一列），
       "\u8a9e\u6cd5\u8b80\u7c21\u6613\u6a21\u5f0f\u4e0b\u8f09\u7684 scores.csv\uff08\u6bcf\u4eba\u4e00\u5217\uff09\uff0c",
       # 原文：。
       testinfo_wave_map(rl), "\u3002"
     )),
-    if (si_ok) kitDesign::kit_code(kitsui_simple_si_code(rl, res$prep$has_wave), label = "si.R") else
+    if (si_ok) kitDesign::kit_code(kitsui_simple_si_code(rl, res$prep$has_wave, kitsui_simple_growth_avoid(rl)), label = "si.R") else
       # 原文：這一次的 Bechger 信度算不出來，所以沒有 SI 的語法。
       shiny::tags$p(class = "kit-hint", "\u9019\u4e00\u6b21\u7684 Bechger \u4fe1\u5ea6\u7b97\u4e0d\u51fa\u4f86\uff0c\u6240\u4ee5\u6c92\u6709 SI \u7684\u8a9e\u6cd5\u3002"),
     si_lgm_ui(rl),
-    # 原文：SI 的方法段落範本（用了 si.R 才貼）
-    kitDesign::kit_detail("SI \u7684\u65b9\u6cd5\u6bb5\u843d\u7bc4\u672c\uff08\u7528\u4e86 si.R \u624d\u8cbc\uff09", simple_method_ui(kitsui_simple_si_method())),
+    # 原文：的方法段落範本（用了 | 或 | 才貼）
+    kitDesign::kit_detail("SI \u7684\u65b9\u6cd5\u6bb5\u843d\u7bc4\u672c\uff08\u7528\u4e86 si.R \u6216 si_lgm.R \u624d\u8cbc\uff09", simple_method_ui(kitsui_simple_si_method())),
     # 原文：名詞小辭典
     kitDesign::kit_detail("\u540d\u8a5e\u5c0f\u8fad\u5178", simple_glossary_ui("testinfo"))
   )
@@ -164,22 +157,21 @@ testinfo_summary_ui <- function(rl) {
   shiny::tags$p(shiny::tags$strong("\u7e31\u8cab\u5206\u6790\uff1a"), if (!any(bad)) "\u6bcf\u4e00\u6ce2\u90fd\u53ef\u4ee5\u653e\u9032\u6210\u9577\u6a21\u5f0f\u3002" else paste0(
     # 原文：%s 可以放進成長模式； | 、
     if (any(!bad)) sprintf("%s \u53ef\u4ee5\u653e\u9032\u6210\u9577\u6a21\u5f0f\uff1b", paste(rl$wave[!bad], collapse = "\u3001")) else "",
-    # 原文：%s 不建議（%s，見下面的黃色提醒）。要保留也可以，論文裡要說明。
-    sprintf("%s \u4e0d\u5efa\u8b70\uff08%s\uff0c\u898b\u4e0b\u9762\u7684\u9ec3\u8272\u63d0\u9192\uff09\u3002\u8981\u4fdd\u7559\u4e5f\u53ef\u4ee5\uff0c\u8ad6\u6587\u88e1\u8981\u8aaa\u660e\u3002",
-            # 原文：、 | ；
-            paste(rl$wave[bad], collapse = "\u3001"), paste(avoid, collapse = "\uff1b"))))
+    # 原文：不建議（原因見下面的【要處理】）。要保留也可以，論文裡要說明。
+    sprintf("%s \u4e0d\u5efa\u8b70\uff08\u539f\u56e0\u898b\u4e0b\u9762\u7684\u3010\u8981\u8655\u7406\u3011\uff09\u3002\u8981\u4fdd\u7559\u4e5f\u53ef\u4ee5\uff0c\u8ad6\u6587\u88e1\u8981\u8aaa\u660e\u3002",
+            # 原文：、
+            paste(rl$wave[bad], collapse = "\u3001"))))
 }
 
-# 畫面上的表：比例寫成百分比；SI 用的 var_wle、error_var 放最右邊；bechger、var_wle、error_var 到小數第四位；沒有波次時不列 wave
+# 畫面上的表：比例寫成百分比；SI 用的 var_wle、error_var 放最右邊；信度與 SI 的欄到小數第四位；沒有波次時不列 wave
 testinfo_display <- function(rl) {
   d <- rl |>
     dplyr::mutate(floor = kitsui_pct(.data$floor), ceiling = kitsui_pct(.data$ceiling)) |>
     dplyr::select("wave", "n_items", "n", "floor", "ceiling", "bechger", "alpha", "omega", "separation",
                   "var_wle", "error_var")
   if (all(!nzchar(d$wave))) d$wave <- NULL
-  d$bechger <- kit_fixed(d$bechger, 4)
-  d$var_wle <- kit_fixed(d$var_wle, 4)
-  d$error_var <- kit_fixed(d$error_var, 4)
+  # 信度與 SI 的欄都寫到小數第四位（同一張表位數一致；論文寫兩位）
+  for (v in c("bechger", "alpha", "omega", "separation", "var_wle", "error_var")) d[[v]] <- kit_fixed(d[[v]], 4)
   d
 }
 
@@ -243,11 +235,12 @@ validity_display <- function(v) {
 }
 
 # Mplus 語法的收合區塊（簡易模式的成長模式）：same 是模式相同的 lavaan 檔名，short 是短欄名的例子
-mplus_detail_ui <- function(code, same = "growth.R", label = "growth_mplus.R", short = "T1") {
+mplus_detail_ui <- function(code, same = "growth.R", label = "growth_mplus.R", short = "T1", brief = FALSE) {
   kitDesign::kit_detail(
     # 原文：Mplus 語法（MplusAutomation）
     "Mplus \u8a9e\u6cd5\uff08MplusAutomation\uff09",
-    shiny::tags$p(class = "kit-hint", sprintf(paste0(
+    # 原文：和 | 相同的模式。 | 怎麼執行，見簡易模式的 | 。
+    if (brief) shiny::tags$p(class = "kit-hint", sprintf("\u548c %s \u76f8\u540c\u7684\u6a21\u5f0f\u3002Mplus \u600e\u9ebc\u57f7\u884c\uff0c\u898b\u7c21\u6613\u6a21\u5f0f\u7684 growth_mplus.R\u3002", same)) else shiny::tags$p(class = "kit-hint", sprintf(paste0(
       # 原文：Mplus 是要授權的付費軟體；沒有的話用上面的 %s 就好，模式相同。
       "Mplus \u662f\u8981\u6388\u6b0a\u7684\u4ed8\u8cbb\u8edf\u9ad4\uff1b\u6c92\u6709\u7684\u8a71\u7528\u4e0a\u9762\u7684 %s \u5c31\u597d\uff0c\u6a21\u5f0f\u76f8\u540c\u3002",
       # 原文：有 Mplus 時用 R 套件 MplusAutomation 執行：腳本把分數欄換成 %s 這樣的短名（Mplus 的欄名最多 8 個字），
@@ -267,16 +260,34 @@ si_lgm_ui <- function(rl) {
     # 原文：成長模式的例子（SI 放進潛在成長模式）
     shiny::tags$p(shiny::tags$strong("\u6210\u9577\u6a21\u5f0f\u7684\u4f8b\u5b50\uff08SI \u653e\u9032\u6f5b\u5728\u6210\u9577\u6a21\u5f0f\uff09")),
     shiny::tags$p(class = "kit-hint", paste0(
-      # 原文：每一波的能力值先當潛在變項 f 的唯一指標（誤差變異數固定為 error_var），再在 f1、f2… 上建截距 i 與斜率 s，
-      "\u6bcf\u4e00\u6ce2\u7684\u80fd\u529b\u503c\u5148\u7576\u6f5b\u5728\u8b8a\u9805 f \u7684\u552f\u4e00\u6307\u6a19\uff08\u8aa4\u5dee\u8b8a\u7570\u6578\u56fa\u5b9a\u70ba error_var\uff09\uff0c\u518d\u5728 f1\u3001f2\u2026 \u4e0a\u5efa\u622a\u8ddd i \u8207\u659c\u7387 s\uff0c",
-      # 原文：時間係數 0、1、2…。i、s 的估計和簡易模式的 growth.R 相同，
-      "\u6642\u9593\u4fc2\u6578 0\u30011\u30012\u2026\u3002i\u3001s \u7684\u4f30\u8a08\u548c\u7c21\u6613\u6a21\u5f0f\u7684 growth.R \u76f8\u540c\uff0c",
-      # 原文：差別是每一波的殘差分成固定的測量誤差與這一波特有的變動；
-      "\u5dee\u5225\u662f\u6bcf\u4e00\u6ce2\u7684\u6b98\u5dee\u5206\u6210\u56fa\u5b9a\u7684\u6e2c\u91cf\u8aa4\u5dee\u8207\u9019\u4e00\u6ce2\u7279\u6709\u7684\u8b8a\u52d5\uff1b",
-      # 原文：要用 i、s 或某一波的 f 預測其他變項時，在這個模式裡加。
-      "\u8981\u7528 i\u3001s \u6216\u67d0\u4e00\u6ce2\u7684 f \u9810\u6e2c\u5176\u4ed6\u8b8a\u9805\u6642\uff0c\u5728\u9019\u500b\u6a21\u5f0f\u88e1\u52a0\u3002")),
-    lgm_read_hint(),
+      # 原文：每一波的能力值先當潛在變項 | 的唯一指標（誤差變異數固定為 | ），
+      "\u6bcf\u4e00\u6ce2\u7684\u80fd\u529b\u503c\u5148\u7576\u6f5b\u5728\u8b8a\u9805 f \u7684\u552f\u4e00\u6307\u6a19\uff08\u8aa4\u5dee\u8b8a\u7570\u6578\u56fa\u5b9a\u70ba error_var\uff09\uff0c",
+      # 原文：再在 | 、 | …上建截距 | 與斜率 | ，時間係數 | 、 | 、 | …。
+      "\u518d\u5728 f1\u3001f2\u2026\u4e0a\u5efa\u622a\u8ddd i \u8207\u659c\u7387 s\uff0c\u6642\u9593\u4fc2\u6578 0\u30011\u30012\u2026\u3002",
+      # 原文：、 | 的估計和簡易模式的 | 相同；
+      "i\u3001s \u7684\u4f30\u8a08\u548c\u7c21\u6613\u6a21\u5f0f\u7684 growth.R \u76f8\u540c\uff1b",
+      # 原文：差別是每一波的殘差分成固定的測量誤差與這一波特有的變動，所以可以拿某一波的 | 當預測變項。
+      "\u5dee\u5225\u662f\u6bcf\u4e00\u6ce2\u7684\u6b98\u5dee\u5206\u6210\u56fa\u5b9a\u7684\u6e2c\u91cf\u8aa4\u5dee\u8207\u9019\u4e00\u6ce2\u7279\u6709\u7684\u8b8a\u52d5\uff0c\u6240\u4ee5\u53ef\u4ee5\u62ff\u67d0\u4e00\u6ce2\u7684 f \u7576\u9810\u6e2c\u8b8a\u9805\u3002",
+      # 原文：跑完怎麼看 | ，見簡易模式 | 上面的說明。
+      "\u8dd1\u5b8c\u600e\u9ebc\u770b summary()\uff0c\u898b\u7c21\u6613\u6a21\u5f0f growth.R \u4e0a\u9762\u7684\u8aaa\u660e\u3002")),
     kitDesign::kit_code(code, label = "si_lgm.R"),
-    mplus_detail_ui(kitsui_simple_si_lgm_mplus(rl, avoid), same = "si_lgm.R", label = "si_lgm_mplus.R")
+    mplus_detail_ui(kitsui_simple_si_lgm_mplus(rl, avoid), same = "si_lgm.R", label = "si_lgm_mplus.R", brief = TRUE)
   )
+}
+
+# SI 用哪個語法檔：照要做的分析選（growth.R、si.R、si_lgm.R）
+si_choice_ui <- function() {
+  shiny::tags$table(class = "table table-sm kit-table", shiny::tags$tbody(purrr::map(list(
+    # 原文：只看各波的平均或平均成長；用 | 、 | 預測其他變項 | （簡易模式），不用
+    c("\u53ea\u770b\u5404\u6ce2\u7684\u5e73\u5747\u6216\u5e73\u5747\u6210\u9577\uff1b\u7528 i\u3001s \u9810\u6e2c\u5176\u4ed6\u8b8a\u9805", "growth.R\uff08\u7c21\u6613\u6a21\u5f0f\uff09\uff0c\u4e0d\u7528 SI"),
+    # 原文：用前一波的能力值預測後一波，或用能力值預測其他變項
+    c("\u7528\u524d\u4e00\u6ce2\u7684\u80fd\u529b\u503c\u9810\u6e2c\u5f8c\u4e00\u6ce2\uff0c\u6216\u7528\u80fd\u529b\u503c\u9810\u6e2c\u5176\u4ed6\u8b8a\u9805", "si.R"),
+    # 原文：在成長模式裡，還要用某一波的分數當預測變項（例如 | ）
+    c("\u5728\u6210\u9577\u6a21\u5f0f\u88e1\uff0c\u9084\u8981\u7528\u67d0\u4e00\u6ce2\u7684\u5206\u6578\u7576\u9810\u6e2c\u8b8a\u9805\uff08\u4f8b\u5982 y ~ f2\uff09", "si_lgm.R")
+  ), \(r) shiny::tags$tr(shiny::tags$td(r[1]), shiny::tags$td(r[2])))))
+}
+
+# 下載的測驗資訊：小數四捨五入到第四位（畫面上的 floor、ceiling 是百分比，這裡是比例）
+testinfo_csv <- function(rl) {
+  dplyr::mutate(rl, dplyr::across(dplyr::where(is.double), \(x) round(x, 4)))
 }

@@ -994,13 +994,14 @@ kitsui_simple_stability_text <- function(st) {
                 kitsui_simple_p(st$lr$p))
   # 原文：無法判斷
   weak <- st$items$item_id[st$items$status == "\u7121\u6cd5\u5224\u65b7"]
+  weak_size <- sprintf("%.2f", st$items$max_abs_diff[match(weak, st$items$item_id)])
   weak_text <- if (length(weak) > 0) sprintf(paste0(
-    # 原文：%s 的差異達 0.43 logit，但不顯著，所以標「無法判斷」：資料不足以判斷，
-    "%s \u7684\u5dee\u7570\u9054 0.43 logit\uff0c\u4f46\u4e0d\u986f\u8457\uff0c\u6240\u4ee5\u6a19\u300c\u7121\u6cd5\u5224\u65b7\u300d\uff1a\u8cc7\u6599\u4e0d\u8db3\u4ee5\u5224\u65b7\uff0c",
+    # 原文：的差異超過 | ，但不顯著，所以標「無法判斷」：資料不足以判斷，
+    "%s\u7684\u5dee\u7570\u8d85\u904e 0.43 logit\uff0c\u4f46\u4e0d\u986f\u8457\uff0c\u6240\u4ee5\u6a19\u300c\u7121\u6cd5\u5224\u65b7\u300d\uff1a\u8cc7\u6599\u4e0d\u8db3\u4ee5\u5224\u65b7\uff0c",
     # 原文：不代表一定穩定，也不必處理。
     "\u4e0d\u4ee3\u8868\u4e00\u5b9a\u7a69\u5b9a\uff0c\u4e5f\u4e0d\u5fc5\u8655\u7406\u3002"
-  # 原文：、
-  ), paste(weak, collapse = "\u3001")) else ""
+  # 原文：（ | ） | 、
+  ), paste0(weak, "\uff08", weak_size, " logit\uff09", collapse = "\u3001")) else ""
   if (length(st$flagged) == 0) {
     # 原文：通過：沒有一題的差異同時達到 0.43 logit 而且顯著，
     return(paste0("\u901a\u904e\uff1a\u6c92\u6709\u4e00\u984c\u7684\u5dee\u7570\u540c\u6642\u9054\u5230 0.43 logit \u800c\u4e14\u986f\u8457\uff0c",
@@ -1079,6 +1080,7 @@ KITSUI_SIMPLE_REFS <- c(
                     # 原文：Psychometrika, 16(3), 297–334. https://doi.org/10.1007/BF02310555
                     "Psychometrika, 16(3), 297\u2013334. https://doi.org/10.1007/BF02310555"),
   mcdonald = "McDonald, R. P. (1999). Test theory: A unified treatment. Lawrence Erlbaum Associates.",
+  nunnally = "Nunnally, J. C., & Bernstein, I. H. (1994). Psychometric theory (3rd ed.). McGraw-Hill.",
   # 原文：Bechger, T. M., Maris, G., Verstralen, H. H. F. M., & Béguin, A. A. (2003). 
   bechger = paste0("Bechger, T. M., Maris, G., Verstralen, H. H. F. M., & B\u00e9guin, A. A. (2003). ",
                    "Using classical test theory in combination with item response theory. Applied ",
@@ -1279,8 +1281,12 @@ kitsui_simple_glossary <- function() {
            "\u5728\u6240\u6709\u53ef\u80fd\u7684\u4f5c\u7b54\u4e0b\uff0cWLE \u7684\u5e73\u5747\u662f\u4ed6\u7684\u771f\u5206\u6578 \\(T = E[\\hat{\\theta} \\mid \\theta]\\)\uff1b",
            # 原文：Bechger 信度是真分數的變異占 WLE 變異的比例。不需要重測資料：用題目參數和這一波估計的能力分布就能算出。
            "Bechger \u4fe1\u5ea6\u662f\u771f\u5206\u6578\u7684\u8b8a\u7570\u5360 WLE \u8b8a\u7570\u7684\u6bd4\u4f8b\u3002\u4e0d\u9700\u8981\u91cd\u6e2c\u8cc7\u6599\uff1a\u7528\u984c\u76ee\u53c3\u6578\u548c\u9019\u4e00\u6ce2\u4f30\u8a08\u7684\u80fd\u529b\u5206\u5e03\u5c31\u80fd\u7b97\u51fa\u3002",
-           # 原文：論文報這個。
-           "\u8ad6\u6587\u5831\u9019\u500b\u3002"),
+           # 原文：論文報這個。常見的參考是 | 以上適合比較團體、 | 以上才適合拿個人分數做決定
+           "\u8ad6\u6587\u5831\u9019\u500b\u3002\u5e38\u898b\u7684\u53c3\u8003\u662f .70 \u4ee5\u4e0a\u9069\u5408\u6bd4\u8f03\u5718\u9ad4\u3001.90 \u4ee5\u4e0a\u624d\u9069\u5408\u62ff\u500b\u4eba\u5206\u6578\u505a\u6c7a\u5b9a",
+           # 原文：（ | ）。比 | 低的波次，論文裡照樣報告並說明；
+           "\uff08Nunnally & Bernstein, 1994\uff09\u3002\u6bd4 .70 \u4f4e\u7684\u6ce2\u6b21\uff0c\u8ad6\u6587\u88e1\u7167\u6a23\u5831\u544a\u4e26\u8aaa\u660e\uff1b",
+           # 原文：能力值當預測變項時用 | 校正。
+           "\u80fd\u529b\u503c\u7576\u9810\u6e2c\u8b8a\u9805\u6642\u7528 SI \u6821\u6b63\u3002"),
     paste0("\\rho_B = \\frac{\\mathrm{Var}(E[\\hat{\\theta} \\mid \\theta])}",
            "{\\mathrm{Var}(E[\\hat{\\theta} \\mid \\theta]) + E[\\mathrm{Var}(\\hat{\\theta} \\mid \\theta)]}"),
     # 原文：分離信度（person separation reliability; Wright & Masters, 1982）
@@ -1406,7 +1412,7 @@ kitsui_simple_glossary <- function() {
 # 名詞小辭典裡放在「測驗資訊」分頁的名詞（其他的放在簡易模式）：每個名詞只在一頁
 KITSUI_TESTINFO_TERMS <- paste("floor and ceiling", "reliability of the WLE", "separation reliability",
                                "coefficient alpha", "omega total", "single-indicator", "latent growth",
-                               "full information", "Flora & Curran", "WLE、logit、SE", sep = "|")
+                               "full information", "Flora & Curran", "WLE\u3001logit\u3001SE", sep = "|")
 
 # 各波次作答哪些題（同一組題的波次放一起）；分開估計的題用新的題號（例如 emo3_G4）
 kitsui_simple_design_groups <- function(prep) {
@@ -1881,16 +1887,16 @@ kitsui_simple_growth_method <- function(n_waves = 4, times = seq_len(n_waves)) {
 #' @noRd
 kitsui_simple_si_method <- function() {
   list(
-    # 原文：為避免能力值的測量誤差使路徑係數產生偏誤（Cole & Preacher, 2014），以前一波能力值預測後一波時，
-    zh = paste0("\u70ba\u907f\u514d\u80fd\u529b\u503c\u7684\u6e2c\u91cf\u8aa4\u5dee\u4f7f\u8def\u5f91\u4fc2\u6578\u7522\u751f\u504f\u8aa4\uff08Cole & Preacher, 2014\uff09\uff0c\u4ee5\u524d\u4e00\u6ce2\u80fd\u529b\u503c\u9810\u6e2c\u5f8c\u4e00\u6ce2\u6642\uff0c",
-                # 原文：採用單指標信度校正（Savalei, 2019），信度為估計能力值的信度（Bechger et al., 2003），
-                "\u63a1\u7528\u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08Savalei, 2019\uff09\uff0c\u4fe1\u5ea6\u70ba\u4f30\u8a08\u80fd\u529b\u503c\u7684\u4fe1\u5ea6\uff08Bechger et al., 2003\uff09\uff0c",
-                # 原文：由題庫參數與該波的能力分布算出。
-                "\u7531\u984c\u5eab\u53c3\u6578\u8207\u8a72\u6ce2\u7684\u80fd\u529b\u5206\u5e03\u7b97\u51fa\u3002"),
+    # 原文：為避免能力值的測量誤差使路徑係數產生偏誤（ | ），以能力值當預測變項時
+    zh = paste0("\u70ba\u907f\u514d\u80fd\u529b\u503c\u7684\u6e2c\u91cf\u8aa4\u5dee\u4f7f\u8def\u5f91\u4fc2\u6578\u7522\u751f\u504f\u8aa4\uff08Cole & Preacher, 2014\uff09\uff0c\u4ee5\u80fd\u529b\u503c\u7576\u9810\u6e2c\u8b8a\u9805\u6642",
+                # 原文：（例如以前一波預測後一波），採用單指標信度校正（ | ），
+                "\uff08\u4f8b\u5982\u4ee5\u524d\u4e00\u6ce2\u9810\u6e2c\u5f8c\u4e00\u6ce2\uff09\uff0c\u63a1\u7528\u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08Savalei, 2019\uff09\uff0c",
+                # 原文：信度為估計能力值的信度（ | ），由題目參數與該波的能力分布算出。
+                "\u4fe1\u5ea6\u70ba\u4f30\u8a08\u80fd\u529b\u503c\u7684\u4fe1\u5ea6\uff08Bechger et al., 2003\uff09\uff0c\u7531\u984c\u76ee\u53c3\u6578\u8207\u8a72\u6ce2\u7684\u80fd\u529b\u5206\u5e03\u7b97\u51fa\u3002"),
     en = paste0("To keep the measurement error of the abilities from biasing the path coefficients (Cole & Preacher, ",
-                "2014), the single-indicator reliability correction (Savalei, 2019) was used when the ability in one ",
-                "wave predicted the next. The reliability was that of the estimated abilities (Bechger et al., 2003), ",
-                "computed from the item bank parameters and the ability distribution of each wave."),
+                "2014), the single-indicator reliability correction (Savalei, 2019) was used when an ability was a ",
+                "predictor (for example, one wave predicting the next). The reliability was that of the estimated abilities (Bechger et al., 2003), ",
+                "computed from the item parameters and the ability distribution of each wave."),
     refs = sort(unname(KITSUI_SIMPLE_REFS[c("cole", "savalei", "bechger")]))
   )
 }
@@ -1900,11 +1906,19 @@ kitsui_simple_si_method <- function() {
 #' @param rl res$reliability（time、bechger、var_wle、error_var）
 #' @param has_wave 有波次欄嗎（沒有時 scores.csv 的欄是 ability，不是 ability_t1）
 #' @noRd
-kitsui_simple_si_code <- function(rl, has_wave = TRUE) {
+kitsui_simple_si_code <- function(rl, has_wave = TRUE, avoid = character()) {
   rl <- rl[!is.na(rl$error_var), , drop = FALSE]
   cols <- if (has_wave) paste0("ability_t", rl$time) else "ability"
   f <- paste0("f", seq_along(cols))
   many <- length(cols) > 1
+  k <- match(names(avoid), cols)
+  k <- k[!is.na(k)]
+  how <- if (length(k) > 0) c(
+    # 原文：例如排除 | ：刪掉含 | 或 | 的每一行。
+    sprintf("# \u4f8b\u5982\u6392\u9664 %s\uff1a\u522a\u6389\u542b %s \u6216 %s \u7684\u6bcf\u4e00\u884c\u3002", cols[k[1]], cols[k[1]], f[k[1]]),
+    # 原文：排除中間的波次時，下一波改由前一個留下的波次預測。
+    if (any(k < length(cols))) "# \u6392\u9664\u4e2d\u9593\u7684\u6ce2\u6b21\u6642\uff0c\u4e0b\u4e00\u6ce2\u6539\u7531\u524d\u4e00\u500b\u7559\u4e0b\u7684\u6ce2\u6b21\u9810\u6e2c\u3002"
+  )
   paste(c(
     "library(lavaan)",
     # 原文：# scores.csv：一個人一列，每個波次一欄（ability_t1、ability_t2…）
@@ -1923,6 +1937,7 @@ kitsui_simple_si_code <- function(rl, has_wave = TRUE) {
     "# \u81ea\u5df1\u7b97\u7b2c\u4e00\u500b\u770b\u770b\uff1a",
     sprintf("(1 - %.4f) * var(scores$%s, na.rm = TRUE)", rl$bechger[1], cols[1]),
     "",
+    kitsui_avoid_comment(cols[k], how),
     # 原文：# 單指標信度校正（SI）：每一波的能力值是潛在變項 f 的唯一指標，
     "# \u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08SI\uff09\uff1a\u6bcf\u4e00\u6ce2\u7684\u80fd\u529b\u503c\u662f\u6f5b\u5728\u8b8a\u9805 f \u7684\u552f\u4e00\u6307\u6a19\uff0c",
     # 原文：# 負荷固定為 1，誤差變異數固定為上面的數字
@@ -1988,18 +2003,19 @@ kitsui_simple_growth_code <- function(n_waves = 4, times = seq_len(n_waves), avo
     # 原文：# scores.csv：一個人一列，每個波次一欄（ability_t1、ability_t2…）
     "# scores.csv\uff1a\u4e00\u500b\u4eba\u4e00\u5217\uff0c\u6bcf\u500b\u6ce2\u6b21\u4e00\u6b04\uff08ability_t1\u3001ability_t2\u2026\uff09",
     "scores <- readr::read_csv(\"scores.csv\")",
-    # 原文：# 潛在成長模式：i 是第一波的平均，s 是每一波的平均成長。
-    "# \u6f5b\u5728\u6210\u9577\u6a21\u5f0f\uff1ai \u662f\u7b2c\u4e00\u6ce2\u7684\u5e73\u5747\uff0cs \u662f\u6bcf\u4e00\u6ce2\u7684\u5e73\u5747\u6210\u9577\u3002",
+    # 原文：潛在成長模式：時間係數是 | 、 | 、 | …（ | 的 | 減 | ），
+    "# \u6f5b\u5728\u6210\u9577\u6a21\u5f0f\uff1a\u6642\u9593\u4fc2\u6578\u662f 0\u30011\u30012\u2026\uff08scores_long.csv \u7684 time \u6e1b 1\uff09\uff0c",
+    # 原文：所以 | 是第一波的平均， | 是每一波的平均成長。
+    "# \u6240\u4ee5 i \u662f\u7b2c\u4e00\u6ce2\u7684\u5e73\u5747\uff0cs \u662f\u6bcf\u4e00\u6ce2\u7684\u5e73\u5747\u6210\u9577\u3002",
     # 原文：# 各波的殘差已經包含測量誤差，i、s 不必再校正
     "# \u5404\u6ce2\u7684\u6b98\u5dee\u5df2\u7d93\u5305\u542b\u6e2c\u91cf\u8aa4\u5dee\uff0ci\u3001s \u4e0d\u5fc5\u518d\u6821\u6b63",
-    if (length(avoid) > 0) c(
-      # 原文：# 不建議放進縱貫模式的波次（見「測驗資訊」分頁）：
-      "# \u4e0d\u5efa\u8b70\u653e\u9032\u7e31\u8cab\u6a21\u5f0f\u7684\u6ce2\u6b21\uff08\u898b\u300c\u6e2c\u9a57\u8cc7\u8a0a\u300d\u5206\u9801\uff09\uff1a",
-      # 原文：：
-      sprintf("#   %s\uff1a%s", names(avoid), avoid),
-      # 原文：# 要排除時，把它從 i、s 兩行刪掉，並在論文裡說明；保留時也要說明。
-      "# \u8981\u6392\u9664\u6642\uff0c\u628a\u5b83\u5f9e i\u3001s \u5169\u884c\u522a\u6389\uff0c\u4e26\u5728\u8ad6\u6587\u88e1\u8aaa\u660e\uff1b\u4fdd\u7559\u6642\u4e5f\u8981\u8aaa\u660e\u3002"
-    ),
+    kitsui_avoid_comment(names(avoid), if (length(avoid) > 0) {
+      k <- match(names(avoid)[1], t)
+      # 原文：例如排除 | ：刪掉 | 、 | 兩行裡含 | 的那一項
+      c(sprintf("# \u4f8b\u5982\u6392\u9664 %s\uff1a\u522a\u6389 i\u3001s \u5169\u884c\u88e1\u542b %s \u7684\u90a3\u4e00\u9805", t[k], t[k]),
+        # 原文：（連同旁邊的 | ）。
+        "# \uff08\u9023\u540c\u65c1\u908a\u7684 +\uff09\u3002")
+    }),
     "model <- \"",
     "  i =~", load(rep(1, length(t))),
     "  s =~", load(times - 1),

@@ -223,7 +223,7 @@ test_that("方法描述有設計、數字、版本與文獻；文獻清單都有
   expect_false(grepl("；", zh))
   expect_false(grepl("\\. [a-z]", en))
   expect_true(all(grepl("Zwick|Masters|Warm|Kolen|Wright|Andersen|Holland|Rubin|Bechger", m$refs)))
-  expect_true(all(grepl("doi.org|Transactions|Press|Winston|Associates", KITSUI_SIMPLE_REFS)))
+  expect_true(all(grepl("doi.org|Transactions|Press|Winston|Associates|McGraw-Hill", KITSUI_SIMPLE_REFS)))
   # 名詞小辭典：公式是 LaTeX，引用的文獻都在清單裡
   g <- kitsui_simple_glossary()
   expect_true(all(c("部分計分模式（partial credit model, PCM; Masters, 1982）", "單指標信度校正（single-indicator reliability correction, SI; Savalei, 2019）") %in% g$term))
@@ -308,7 +308,8 @@ test_that("作答組合的波次照波次的順序；成長模式的程式照波
   expect_equal(unname(avoid), c("G2 2 題", "G4 滿分 25%"))
   expect_equal(names(avoid), c("ability_t2", "ability_t4"))
   ga <- kitsui_simple_growth_code(times = 1:4, avoid = avoid)
-  expect_match(ga, "#   ability_t4：G4 滿分 25%", fixed = TRUE)
+  expect_match(ga, "（原因見「測驗資訊」分頁）：ability_t2、ability_t4", fixed = TRUE)
+  expect_match(ga, "例如排除 ability_t2：刪掉 i、s 兩行裡含 ability_t2 的那一項", fixed = TRUE)
   expect_match(ga, "3*ability_t4", fixed = TRUE)
   expect_true(all(nchar(strsplit(ga, "\n")[[1]], type = "width") <= 70))
 })

@@ -37,9 +37,10 @@ test_that("示範資料：選好欄位、按開始計算，結果與下載都出
     expect_match(output$waves, "ability_mean")
     expect_match(output$basis$html, "Zwick")
     expect_match(output$glossary$html, "logit")
-    # 成長模式的語法跟著計分；G4 滿分 25% 寫在註解與一句提醒
+    # 成長模式的語法跟著計分；G4 寫在註解與一句提醒（原因只寫在提醒）
     expect_match(output$growth_code$html, "growth(model", fixed = TRUE)
-    expect_match(output$growth_code$html, "ability_t4：G4 滿分 25%", fixed = TRUE)
+    expect_match(output$growth_code$html, "（原因見「測驗資訊」分頁）：ability_t4", fixed = TRUE)
+    expect_match(output$growth_code$html, "但 G4 不建議放進縱貫模式", fixed = TRUE)
     expect_match(output$growth_code$html, "不建議放進縱貫模式", fixed = TRUE)
     expect_match(output$method$html, "Masters, 1982")
     expect_match(code_of(output$code), "kits_dif\\(X, group = waves")
@@ -138,8 +139,8 @@ test_that("測驗資訊分頁：還沒算時是說明；算好後有表、提醒
     html <- output$body$html
     for (s in c("測驗資訊", "地板或天花板超過 15%", "G4 滿分 25%", "單指標信度校正（SI）",
                 "ability_t4 ~~", "f4 ~ f3", "SI 的方法段落範本",
-                "ability_t1 是 G1、ability_t2 是 G2", "什麼時候要用",
-                "縱貫分析：", "G1、G2、G3 可以放進成長模式；G4 不建議", "【要處理】", "名詞小辭典",
+                "ability_t1 是 G1、ability_t2 是 G2", "照你要做的分析選語法檔", "y ~ f2",
+                "縱貫分析：", "G1、G2、G3 可以放進成長模式；G4 不建議（原因見下面的【要處理】）", "【要處理】", "名詞小辭典",
                 "論文要報的信度", "這不代表測驗壞掉", "TLI 大於 1 是正常的")) {
       expect_match(html, s, fixed = TRUE)
     }
@@ -221,8 +222,9 @@ test_that("名詞小辭典每個名詞只在一頁；簡易模式有 Mplus 語�
   expect_no_match(m, "D1")
   expect_match(m, 'modelout = "growth.inp"', fixed = TRUE)
   m4 <- kitsui_simple_growth_mplus(1:4, c(ability_t4 = "G4 滿分 25%"))
-  expect_match(m4, "#   T4（ability_t4）：G4 滿分 25%", fixed = TRUE)
-  expect_match(m4, "從 MODEL 和 usevariables 刪掉", fixed = TRUE)
+  expect_match(m4, "例如排除 T4（ability_t4）：刪掉 MODEL 裡的 T4@3", fixed = TRUE)
+  expect_match(m4, 'usevariables 裡的 "T4"', fixed = TRUE)
+  expect_true(all(nchar(strsplit(m4, "\n")[[1]], type = "width") <= 70))
   expect_match(m, "和 growth.R 相同", fixed = TRUE)
   expect_match(m, "scores[[\"ability_t4\"]]", fixed = TRUE)
   d <- testinfo_display(data.frame(wave = "G1", n_items = 5, n = 4, floor = 0, ceiling = .1, bechger = .61953,
@@ -246,7 +248,18 @@ test_that("SI 放進成長模式：si_lgm.R 的 i、s 和 growth.R 相同；Mplu
   code <- kitsui_simple_si_lgm_code(rl, kitsui_simple_growth_avoid(rl))
   expect_match(code, "f4 =~ 1*ability_t4", fixed = TRUE)
   expect_match(code, "ability_t2 ~~ 0.4500*ability_t2", fixed = TRUE)
-  expect_match(code, "#   ability_t4：G4 滿分 25%", fixed = TRUE)
+  expect_match(code, "例如排除 ability_t4：刪掉含 ability_t4 或 f4 的 4 行", fixed = TRUE)
+  expect_true(all(nchar(strsplit(code, "\n")[[1]], type = "width") <= 70))
+  # 照註解排除第 4 波：刪掉含 ability_t4 或 f4 的 4 行，再刪掉 i、s 裡含 f4 的那一項，模式照樣跑得動
+  lines <- strsplit(code, "\n")[[1]]
+  hit <- !startsWith(lines, "#") & grepl("ability_t4|f4", lines)
+  expect_equal(sum(hit & !grepl("^    ", lines)), 4)
+  cut <- gsub(" \\+ [0-9]+\\*f4", "", lines[!(hit & !grepl("^    ", lines))])
+  env4 <- new.env()
+  env4$scores <- scores
+  eval(parse(text = sub("scores <- readr::read_csv(\"scores.csv\")", "", paste(cut, collapse = "\n"), fixed = TRUE)), env4)
+  expect_true(lavaan::lavInspect(env4$fit_si_lgm, "converged"))
+  expect_false("ability_t4" %in% lavaan::lavNames(env4$fit_si_lgm))
   env <- new.env()
   env$scores <- scores
   eval(parse(text = sub("scores <- readr::read_csv(\"scores.csv\")", "", code, fixed = TRUE)), env)
@@ -259,10 +272,29 @@ test_that("SI 放進成長模式：si_lgm.R 的 i、s 和 growth.R 相同；Mplu
   expect_match(m, "T3@0.4500;", fixed = TRUE)
   expect_match(m, "[T1@0 T2@0 T3@0 T4@0];", fixed = TRUE)
   expect_match(m, "i s | f1@0 f2@1 f3@2 f4@3;", fixed = TRUE)
-  expect_match(m, "#   T4（ability_t4）：G4 滿分 25%", fixed = TRUE)
+  expect_match(m, "[ ] 裡的 T4@0、i s | 裡的 f4@3", fixed = TRUE)
+  expect_true(all(nchar(strsplit(m, "\n")[[1]], type = "width") <= 70))
   expect_null(kitsui_simple_si_lgm_code(rl[1:2, ]))
   html <- as.character(si_lgm_ui(rl))
   expect_match(html, "si_lgm.R", fixed = TRUE)
   expect_match(html, "si_lgm_mplus.R", fixed = TRUE)
-  expect_match(html, "沒有的話用上面的 si_lgm.R 就好", fixed = TRUE)
+  expect_match(html, "和 si_lgm.R 相同的模式。Mplus 怎麼執行，見簡易模式的 growth_mplus.R", fixed = TRUE)
+  expect_no_match(html, "Intercepts")
+})
+
+test_that("第四輪：si.R 有不建議的波次、CSV 到小數第四位、信度和 .70 比、SI 選檔表", {
+  rl <- data.frame(time = 1:4, wave = paste0("G", 1:4), bechger = c(.53, .6, .62, .66), var_wle = 1.3,
+                   error_var = c(.6, .5, .5, .45), n_items = 5, floor = 0, ceiling = c(.02, .03, .05, .25))
+  si <- kitsui_simple_si_code(rl, TRUE, kitsui_simple_growth_avoid(rl))
+  expect_match(si, "（原因見「測驗資訊」分頁）：ability_t4", fixed = TRUE)
+  expect_match(si, "例如排除 ability_t4：刪掉含 ability_t4 或 f4 的每一行。", fixed = TRUE)
+  expect_no_match(si, "排除中間的波次")
+  expect_true(all(nchar(strsplit(si, "\n")[[1]], type = "width") <= 70))
+  expect_equal(testinfo_csv(data.frame(ceiling = 0.027512345, n = 4L))$ceiling, 0.0275)
+  html <- as.character(simple_reliability_ui(list(reliability = rl)))
+  expect_match(html, "Bechger 信度 .53 到 .66，都低於常用的 .70", fixed = TRUE)
+  expect_match(as.character(si_choice_ui()), "si_lgm.R", fixed = TRUE)
+  expect_match(paste(kitsui_simple_si_method()$zh), "以能力值當預測變項時", fixed = TRUE)
+  expect_no_match(paste(kitsui_simple_si_method()$zh, kitsui_simple_si_method()$en), "題庫|item bank")
+  expect_true(any(grepl("Nunnally & Bernstein, 1994", kitsui_simple_glossary()$meaning, fixed = TRUE)))
 })

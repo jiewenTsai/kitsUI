@@ -13,6 +13,27 @@
   measurement error and a wave-specific part); the example is the base for predicting from i, s
   or a wave. Both files are in the zip.
 
+* Fourth student pass:
+  * The SI growth syntax said to delete three lines to drop a wave; lavaan then fails. Each
+    syntax file (growth.R, growth_mplus.R, si.R, si_lgm.R, si_lgm_mplus.R) now names the
+    exact lines and terms to delete, from one shared comment, and a test drops a wave that way
+    and refits. The reason a wave is not recommended (for example 滿分 25%) is written only on
+    the page, not in every file.
+  * The SI section starts with a small table: growth.R for means and for predicting from i and
+    s, si.R for one wave predicting the next or another variable, si_lgm.R for using a wave's
+    score as a predictor inside the growth model. The SI method paragraph covers both files and
+    says item parameters, not item bank parameters.
+  * The stability text gives each unclear item's largest difference (for example emo1 0.97
+    logit) instead of the cut-off, and the split hint names the pre-checked item and its
+    difference among the items that can be split.
+  * The Bechger range in simple mode says when it is below the common .70; the glossary adds
+    .70 for groups and .90 for decisions about a child (Nunnally & Bernstein, 1994).
+  * README: scores_long.csv lists pattern_id, raw and raw_max and says the growth time is
+    time − 1; test_info.csv lists every column. test_info.csv is rounded to four decimals, and
+    the 測驗資訊 table shows all reliabilities with four decimals.
+  * Shorter 測驗資訊 table note; the summary() reading hint and the Mplus licence note appear once
+    (in simple mode); code comments are wrapped by hand so no word is split.
+
 Changes from the paper on scale scores and reliability correction in longitudinal surveys (its
 frozen report); items 1, 2, 3, 5 and 6 of the change list of 2026-12-05.
 
