@@ -48,6 +48,21 @@ frozen report); items 1, 2, 3, 5 and 6 of the change list of 2026-12-05.
   * Simple mode's 「判斷依據與文獻」 lists only the item-stability rule and the limits; the other
     items repeated the 「怎麼看」 hints and the glossary. method.txt keeps the full list.
   * `bechger` and `error_var` in the 測驗資訊 table show four decimals.
+* Second student pass (high and medium):
+  * The glossary's separation entry says how it differs from Bechger (mean SE² as the error
+    variance); the Bechger entry drops its repeated sentence on squashed ends. 測驗資訊 gets a
+    short WLE/logit/SE entry. On the score-file path the glossary leaves out α and ω, and the SI
+    entry reads (1 − reliability), not (1 − Bechger).
+  * The 測驗資訊 table puts the SI columns last: `var_wle` (now on screen) and `error_var`, both
+    with four decimals; the note says the paper reports two. In test_info.csv the model-based
+    distribution is `latent_mean`, `latent_sd` (was `ability_mean`, `ability_sd`, which differed
+    from waves.csv with no explanation).
+  * The 「縱貫分析」 line alone says which waves to leave out; the yellow boxes below it no longer
+    repeat it. The score-file growth paragraph and lgm.R say once, briefly, why there is no
+    reliability correction; simple mode's growth paragraph drops its repeat.
+  * growth_mplus.R names the waves T1, T2… (no 「構面」), lists the waves not recommended with how
+    to drop them, and the growth method paragraph says what to change when Mplus is used. The
+    section title reads 「成長模式（lavaan／Mplus）」.
 * Simple mode has Mplus syntax for the growth model (growth_mplus.R, MplusAutomation), the same
   model as growth.R; it is in the page and in the zip. The Mplus note is one helper for both pages.
 * Score files:

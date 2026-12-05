@@ -402,13 +402,9 @@ scorefile_body_ui <- function(ns, s) {
         "%s \u5c11\u65bc 3 \u6ce2\uff0c\u7dda\u6027\u6210\u9577\u6a21\u5f0f\u81f3\u5c11\u8981 3 \u6ce2\uff0c\u6240\u4ee5\u6c92\u6709\u5b83\u7684\u6a21\u5f0f\u3002",
         # 原文：、
         paste(few, collapse = "\u3001"))),
-      shiny::tags$p(class = "kit-hint", paste0(
-        # 原文：每個構面一個模式：每一波的分數直接當觀察變項，殘差變異數自由估計。
-        "\u6bcf\u500b\u69cb\u9762\u4e00\u500b\u6a21\u5f0f\uff1a\u6bcf\u4e00\u6ce2\u7684\u5206\u6578\u76f4\u63a5\u7576\u89c0\u5bdf\u8b8a\u9805\uff0c\u6b98\u5dee\u8b8a\u7570\u6578\u81ea\u7531\u4f30\u8a08\u3002",
-        # 原文：分數放在成長模式裡當依變項時，測量誤差會進到每一波的殘差，截距與斜率不受影響，
-        "\u5206\u6578\u653e\u5728\u6210\u9577\u6a21\u5f0f\u88e1\u7576\u4f9d\u8b8a\u9805\u6642\uff0c\u6e2c\u91cf\u8aa4\u5dee\u6703\u9032\u5230\u6bcf\u4e00\u6ce2\u7684\u6b98\u5dee\uff0c\u622a\u8ddd\u8207\u659c\u7387\u4e0d\u53d7\u5f71\u97ff\uff0c",
-        # 原文：所以不需要校正（Bollen & Curran, 2006）。
-        "\u6240\u4ee5\u4e0d\u9700\u8981\u6821\u6b63\uff08Bollen & Curran, 2006\uff09\u3002")),
+      shiny::tags$p(class = "kit-hint",
+        # 原文：每個構面一個模式，每一波的分數直接當觀察變項，不做信度校正（為什麼見名詞小辭典的潛在成長模式）。
+        "\u6bcf\u500b\u69cb\u9762\u4e00\u500b\u6a21\u5f0f\uff0c\u6bcf\u4e00\u6ce2\u7684\u5206\u6578\u76f4\u63a5\u7576\u89c0\u5bdf\u8b8a\u9805\uff0c\u4e0d\u505a\u4fe1\u5ea6\u6821\u6b63\uff08\u70ba\u4ec0\u9ebc\u898b\u540d\u8a5e\u5c0f\u8fad\u5178\u7684\u6f5b\u5728\u6210\u9577\u6a21\u5f0f\uff09\u3002"),
       lgm_read_hint(),
       kitDesign::kit_code(kitsui_scorefile_lavaan(s$map, s$times, file, codes), label = "lgm.R"),
       mplus_detail_ui(kitsui_scorefile_mplus(s$map, s$times, file, codes), "lgm.R", "lgm_mplus.R"),
@@ -416,7 +412,7 @@ scorefile_body_ui <- function(ns, s) {
       kitDesign::kit_detail("\u65b9\u6cd5\u6bb5\u843d\u7bc4\u672c", simple_method_ui(kitsui_scorefile_method(s$times)))
     ),
     # 原文：名詞小辭典
-    kitDesign::kit_detail("\u540d\u8a5e\u5c0f\u8fad\u5178", simple_glossary_ui("testinfo"))
+    kitDesign::kit_detail("\u540d\u8a5e\u5c0f\u8fad\u5178", simple_glossary_ui("testinfo", drop = "coefficient alpha|omega total"))
   )
 }
 
@@ -449,10 +445,16 @@ testinfo_body_ui <- function(ns, res) {
     shiny::tags$p(class = "kit-hint", paste0(
       # 原文：n_items 是這一波有人作答的題數，n 是人數，floor、ceiling 是 0 分與滿分的比例。
       "n_items \u662f\u9019\u4e00\u6ce2\u6709\u4eba\u4f5c\u7b54\u7684\u984c\u6578\uff0cn \u662f\u4eba\u6578\uff0cfloor\u3001ceiling \u662f 0 \u5206\u8207\u6eff\u5206\u7684\u6bd4\u4f8b\u3002",
-      # 原文：bechger 是論文要報的信度，error_var 是 SI 用的誤差變異數（見下面）；alpha、omega、separation 只當參考。
-      "bechger \u662f\u8ad6\u6587\u8981\u5831\u7684\u4fe1\u5ea6\uff0cerror_var \u662f SI \u7528\u7684\u8aa4\u5dee\u8b8a\u7570\u6578\uff08\u898b\u4e0b\u9762\uff09\uff1balpha\u3001omega\u3001separation \u53ea\u7576\u53c3\u8003\u3002",
-      # 原文：下載的 CSV 另外有 n_complete、ability_mean、ability_sd 與 var_wle。每一欄的定義與公式在這一頁最下面的名詞小辭典。
-      "\u4e0b\u8f09\u7684 CSV \u53e6\u5916\u6709 n_complete\u3001ability_mean\u3001ability_sd \u8207 var_wle\u3002\u6bcf\u4e00\u6b04\u7684\u5b9a\u7fa9\u8207\u516c\u5f0f\u5728\u9019\u4e00\u9801\u6700\u4e0b\u9762\u7684\u540d\u8a5e\u5c0f\u8fad\u5178\u3002"
+      # 原文：bechger 是論文要報的信度，alpha、omega、separation 只當參考；論文寫兩位小數（例如 .62）。
+      "bechger \u662f\u8ad6\u6587\u8981\u5831\u7684\u4fe1\u5ea6\uff0calpha\u3001omega\u3001separation \u53ea\u7576\u53c3\u8003\uff1b\u8ad6\u6587\u5beb\u5169\u4f4d\u5c0f\u6578\uff08\u4f8b\u5982 .62\uff09\u3002",
+      # 原文：最右邊兩欄給 SI 用（見下面）：var_wle 是這一波能力值（WLE）的變異數，error_var = (1 − bechger) × var_wle，
+      "\u6700\u53f3\u908a\u5169\u6b04\u7d66 SI \u7528\uff08\u898b\u4e0b\u9762\uff09\uff1avar_wle \u662f\u9019\u4e00\u6ce2\u80fd\u529b\u503c\uff08WLE\uff09\u7684\u8b8a\u7570\u6578\uff0cerror_var = (1 \u2212 bechger) \u00d7 var_wle\uff0c",
+      # 原文：寫到小數第四位是為了照抄進語法。
+      "\u5beb\u5230\u5c0f\u6578\u7b2c\u56db\u4f4d\u662f\u70ba\u4e86\u7167\u6284\u9032\u8a9e\u6cd5\u3002",
+      # 原文：下載的 CSV 另外有 n_complete（α、ω 用的人數）與 latent_mean、latent_sd：模式估計的能力分布，Bechger 信度用它算，
+      "\u4e0b\u8f09\u7684 CSV \u53e6\u5916\u6709 n_complete\uff08\u03b1\u3001\u03c9 \u7528\u7684\u4eba\u6578\uff09\u8207 latent_mean\u3001latent_sd\uff1a\u6a21\u5f0f\u4f30\u8a08\u7684\u80fd\u529b\u5206\u5e03\uff0cBechger \u4fe1\u5ea6\u7528\u5b83\u7b97\uff0c",
+      # 原文：所以和 WLE 的平均、標準差（waves.csv）不一樣。其他名詞見這一頁最下面的名詞小辭典。
+      "\u6240\u4ee5\u548c WLE \u7684\u5e73\u5747\u3001\u6a19\u6e96\u5dee\uff08waves.csv\uff09\u4e0d\u4e00\u6a23\u3002\u5176\u4ed6\u540d\u8a5e\u898b\u9019\u4e00\u9801\u6700\u4e0b\u9762\u7684\u540d\u8a5e\u5c0f\u8fad\u5178\u3002"
     )),
     validity_ui(ns, res$validity),
     # 原文：單指標信度校正（SI）
@@ -493,8 +495,6 @@ testinfo_warning_ui <- function(rl) {
       "\u984c\u76ee\u5c0d\u9019\u4e9b\u6ce2\u6b21\u592a\u5bb9\u6613\uff08\u6216\u592a\u96e3\uff09\uff0c\u80fd\u529b\u503c\u5728\u90a3\u4e00\u7aef\u88ab\u58d3\u6241\uff08\u518d\u9ad8\u7684\u80fd\u529b\u4e5f\u53ea\u80fd\u62ff\u5230\u6eff\u5206\u90a3\u4e00\u500b\u80fd\u529b\u503c\uff09\u3002",
       # 原文：信度處理的是誤差，修不了壓扁：論文裡照樣報這些波次的信度並寫出滿分或 0 分的比例（方法描述已經寫好）。
       "\u4fe1\u5ea6\u8655\u7406\u7684\u662f\u8aa4\u5dee\uff0c\u4fee\u4e0d\u4e86\u58d3\u6241\uff1a\u8ad6\u6587\u88e1\u7167\u6a23\u5831\u9019\u4e9b\u6ce2\u6b21\u7684\u4fe1\u5ea6\u4e26\u5beb\u51fa\u6eff\u5206\u6216 0 \u5206\u7684\u6bd4\u4f8b\uff08\u65b9\u6cd5\u63cf\u8ff0\u5df2\u7d93\u5beb\u597d\uff09\u3002",
-      # 原文：這些波次不建議放進縱貫模式。
-      "\u9019\u4e9b\u6ce2\u6b21\u4e0d\u5efa\u8b70\u653e\u9032\u7e31\u8cab\u6a21\u5f0f\u3002",
       warn = TRUE
     ),
     if (length(issues$mild) > 0) kitDesign::kit_callout(
@@ -508,8 +508,8 @@ testinfo_warning_ui <- function(rl) {
       # 原文：題數少於 3 題： | 、 | 。
       # 原文：【要處理】題數少於 3 題：
       shiny::tags$strong("\u3010\u8981\u8655\u7406\u3011\u984c\u6578\u5c11\u65bc 3 \u984c\uff1a"), paste(issues$few, collapse = "\u3001"), "\u3002",
-      # 原文：分數只有很少幾種可能值，不建議放進縱貫模式。
-      "\u5206\u6578\u53ea\u6709\u5f88\u5c11\u5e7e\u7a2e\u53ef\u80fd\u503c\uff0c\u4e0d\u5efa\u8b70\u653e\u9032\u7e31\u8cab\u6a21\u5f0f\u3002",
+      # 原文：分數只有很少幾種可能值。
+      "\u5206\u6578\u53ea\u6709\u5f88\u5c11\u5e7e\u7a2e\u53ef\u80fd\u503c\u3002",
       warn = TRUE
     ),
     if (length(issues$low) > 0) kitDesign::kit_callout(
@@ -538,14 +538,15 @@ testinfo_summary_ui <- function(rl) {
             paste(rl$wave[bad], collapse = "\u3001"), paste(avoid, collapse = "\uff1b"))))
 }
 
-# 畫面上的表：比例寫成百分比；bechger、error_var 到小數第四位；沒有波次時不列 wave
+# 畫面上的表：比例寫成百分比；SI 用的 var_wle、error_var 放最右邊；bechger、var_wle、error_var 到小數第四位；沒有波次時不列 wave
 testinfo_display <- function(rl) {
   d <- rl |>
     dplyr::mutate(floor = kitsui_pct(.data$floor), ceiling = kitsui_pct(.data$ceiling)) |>
-    dplyr::select("wave", "n_items", "n", "floor", "ceiling", "bechger", "error_var", "alpha", "omega",
-                  "separation")
+    dplyr::select("wave", "n_items", "n", "floor", "ceiling", "bechger", "alpha", "omega", "separation",
+                  "var_wle", "error_var")
   if (all(!nzchar(d$wave))) d$wave <- NULL
   d$bechger <- kit_fixed(d$bechger, 4)
+  d$var_wle <- kit_fixed(d$var_wle, 4)
   d$error_var <- kit_fixed(d$error_var, 4)
   d
 }

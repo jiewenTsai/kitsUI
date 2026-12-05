@@ -222,10 +222,8 @@ kitsui_scorefile_lavaan <- function(map, times, file = "scores.csv", codes = num
     kitsui_scorefile_read_lines(file, map$score, codes),
     # 原文：# 潛在成長模式（LGM）：每一波的分數直接當觀察變項，
     "# \u6f5b\u5728\u6210\u9577\u6a21\u5f0f\uff08LGM\uff09\uff1a\u6bcf\u4e00\u6ce2\u7684\u5206\u6578\u76f4\u63a5\u7576\u89c0\u5bdf\u8b8a\u9805\uff0c",
-    # 原文：# 殘差變異數自由估計。測量誤差進到每一波的殘差，
-    "# \u6b98\u5dee\u8b8a\u7570\u6578\u81ea\u7531\u4f30\u8a08\u3002\u6e2c\u91cf\u8aa4\u5dee\u9032\u5230\u6bcf\u4e00\u6ce2\u7684\u6b98\u5dee\uff0c",
-    # 原文：# 截距與斜率不受影響，所以不做信度校正。
-    "# \u622a\u8ddd\u8207\u659c\u7387\u4e0d\u53d7\u5f71\u97ff\uff0c\u6240\u4ee5\u4e0d\u505a\u4fe1\u5ea6\u6821\u6b63\u3002",
+    # 原文：# 不做信度校正（測量誤差進到殘差）
+    "# \u4e0d\u505a\u4fe1\u5ea6\u6821\u6b63\uff08\u6e2c\u91cf\u8aa4\u5dee\u9032\u5230\u6b98\u5dee\uff09",
     # 原文：# i 是時間為 0 時的平均，s 是時間每增加 1 的平均成長。
     "# i \u662f\u6642\u9593\u70ba 0 \u6642\u7684\u5e73\u5747\uff0cs \u662f\u6642\u9593\u6bcf\u589e\u52a0 1 \u7684\u5e73\u5747\u6210\u9577\u3002",
     # 原文：# 某一波沒來的人用 FIML
@@ -249,28 +247,40 @@ kitsui_scorefile_short <- function(map) {
 #' 輸入檔與資料檔由 mplusModeler() 寫出（lgm_D1.inp），所以不用另外的 .dat 與列號對照
 #' @return 一段 R 腳本（lgm_mplus.R）
 #' @param same 腳本註解裡說「和哪個檔相同」；header 是第二行的註解（簡易模式用另一句）
+#' @param single 只有一份量表（簡易模式）：短欄名 T1、T2…，不寫構面；avoid 是不建議放進縱貫模式的波次（名字是分數欄）
 #' @noRd
 kitsui_scorefile_mplus <- function(map, times, file = "scores.csv", codes = numeric(), same = "lgm.R",
                                    # 原文：# 分數檔：每人一列，每個構面每一波一個能力值
-                                   header = "# \u5206\u6578\u6a94\uff1a\u6bcf\u4eba\u4e00\u5217\uff0c\u6bcf\u500b\u69cb\u9762\u6bcf\u4e00\u6ce2\u4e00\u500b\u80fd\u529b\u503c") {
-  short <- kitsui_scorefile_short(map)
+                                   header = "# \u5206\u6578\u6a94\uff1a\u6bcf\u4eba\u4e00\u5217\uff0c\u6bcf\u500b\u69cb\u9762\u6bcf\u4e00\u6ce2\u4e00\u500b\u80fd\u529b\u503c",
+                                   single = FALSE, avoid = character()) {
+  short <- if (single) sprintf("T%d", match(map$wave, unique(map$wave))) else kitsui_scorefile_short(map)
+  avoid <- avoid[names(avoid) %in% map$score]
   waves <- unique(map$wave)
   domains <- unique(map$domain)
   blocks <- purrr::map(kitsui_scorefile_lgm_domains(map), \(d) {
     k <- which(map$domain == d)
     t <- times[match(map$wave[k], waves)]
     obj <- make.names(d)
-    tag <- paste0("D", match(d, domains))
+    tag <- if (single) "growth" else paste0("D", match(d, domains))
     c(
-      sprintf("# %s: %s", tag, d),
+      if (!single) sprintf("# %s: %s", tag, d),
+      if (length(avoid) > 0) c(
+        # 原文：# 不建議放進縱貫模式的波次（見「測驗資訊」分頁）：
+        "# \u4e0d\u5efa\u8b70\u653e\u9032\u7e31\u8cab\u6a21\u5f0f\u7684\u6ce2\u6b21\uff08\u898b\u300c\u6e2c\u9a57\u8cc7\u8a0a\u300d\u5206\u9801\uff09\uff1a",
+        # 原文：：
+        sprintf("#   %s（%s）\uff1a%s", short[match(names(avoid), map$score)], names(avoid), avoid),
+        # 原文：# 要排除時，把它從 MODEL 和 usevariables 刪掉，並在論文裡說明；保留時也要說明。
+        "# \u8981\u6392\u9664\u6642\uff0c\u628a\u5b83\u5f9e MODEL \u548c usevariables \u522a\u6389\uff0c\u4e26\u5728\u8ad6\u6587\u88e1\u8aaa\u660e\uff1b\u4fdd\u7559\u6642\u4e5f\u8981\u8aaa\u660e\u3002"
+      ),
       sprintf("model_%s <- mplusObject(", obj),
-      sprintf("  TITLE = \"LGM of %s;\",", tag),
+      if (single) "  TITLE = \"LGM;\"," else sprintf("  TITLE = \"LGM of %s;\",", tag),
       sprintf("  MODEL = \"i s | %s;\",", paste0(short[k], "@", format_time(t), collapse = " ")),
       "  OUTPUT = \"STANDARDIZED;\",",
       sprintf("  usevariables = %s,", kitsui_r(short[k])),
       "  rdata = mplus_data",
       ")",
-      sprintf("fit_%s <- mplusModeler(model_%s, modelout = \"lgm_%s.inp\", run = 1L)", obj, obj, tag),
+      sprintf("fit_%s <- mplusModeler(model_%s, modelout = \"%s.inp\", run = 1L)", obj, obj,
+              if (single) tag else paste0("lgm_", tag)),
       ""
     )
   })
@@ -278,8 +288,10 @@ kitsui_scorefile_mplus <- function(map, times, file = "scores.csv", codes = nume
     "library(MplusAutomation)",
     header,
     kitsui_scorefile_read_lines(file, map$score, codes),
-    # 原文：# Mplus 的欄名最多 8 個字：D1T1 是第 1 個構面第 1 波
-    "# Mplus \u7684\u6b04\u540d\u6700\u591a 8 \u500b\u5b57\uff1aD1T1 \u662f\u7b2c 1 \u500b\u69cb\u9762\u7b2c 1 \u6ce2",
+    # 原文：# Mplus 的欄名最多 8 個字：T1 是第 1 波（ability_t1），T2 是第 2 波
+    if (single) "# Mplus \u7684\u6b04\u540d\u6700\u591a 8 \u500b\u5b57\uff1aT1 \u662f\u7b2c 1 \u6ce2\uff08ability_t1\uff09\uff0cT2 \u662f\u7b2c 2 \u6ce2" else
+      # 原文：# Mplus 的欄名最多 8 個字：D1T1 是第 1 個構面第 1 波
+      "# Mplus \u7684\u6b04\u540d\u6700\u591a 8 \u500b\u5b57\uff1aD1T1 \u662f\u7b2c 1 \u500b\u69cb\u9762\u7b2c 1 \u6ce2",
     "mplus_data <- data.frame(",
     sprintf("  %s = as.numeric(scores[[%s]])%s", short, vapply(map$score, kitsui_r, ""), c(rep(",", length(short) - 1), "")),
     ")",

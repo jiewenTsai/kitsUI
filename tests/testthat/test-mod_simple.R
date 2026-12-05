@@ -20,7 +20,7 @@ test_that("示範資料：選好欄位、按開始計算，結果與下載都出
     expect_match(output$status$html, "emo3")
     html <- output$results$html
     for (s in c("名詞小辭典", "1 題目", "題目參數（difficulty", "共同題跨波穩定性",
-                "2 每個人的能力值", "分數對照表（手算總分時查表）", "接下來：成長模式（lavaan）",
+                "2 每個人的能力值", "分數對照表（手算總分時查表）", "接下來：成長模式（lavaan／Mplus）",
                 "判斷依據與文獻", "怎麼看", "-wright\"", "-growth\"",
                 "分開估計（建議）", "計分時排除", "跑完看 summary()")) {
       expect_match(html, s, fixed = TRUE)
@@ -151,7 +151,7 @@ test_that("測驗資訊分頁：還沒算時是說明；算好後有表、提醒
     }
     d <- kit_test_dl_csv(output, session, "dl_testinfo")
     expect_equal(nrow(d), 4)
-    expect_true(all(c("bechger", "error_var", "ability_sd") %in% names(d)))
+    expect_true(all(c("bechger", "error_var", "var_wle", "latent_sd") %in% names(d)))
   })
 })
 
@@ -217,12 +217,17 @@ test_that("名詞小辭典每個名詞只在一頁；簡易模式有 Mplus 語�
   expect_match(b, "限制")
   expect_no_match(b, "信度、地板與天花板")
   m <- kitsui_simple_growth_mplus(1:4)
-  expect_match(m, "i s | D1T1@0 D1T2@1 D1T3@2 D1T4@3;", fixed = TRUE)
+  expect_match(m, "i s | T1@0 T2@1 T3@2 T4@3;", fixed = TRUE)
+  expect_no_match(m, "D1")
+  expect_match(m, 'modelout = "growth.inp"', fixed = TRUE)
+  m4 <- kitsui_simple_growth_mplus(1:4, c(ability_t4 = "G4 滿分 25%"))
+  expect_match(m4, "#   T4（ability_t4）：G4 滿分 25%", fixed = TRUE)
+  expect_match(m4, "從 MODEL 和 usevariables 刪掉", fixed = TRUE)
   expect_match(m, "和 growth.R 相同", fixed = TRUE)
   expect_match(m, "scores[[\"ability_t4\"]]", fixed = TRUE)
   d <- testinfo_display(data.frame(wave = "G1", n_items = 5, n = 4, floor = 0, ceiling = .1, bechger = .61953,
-                                   error_var = NA_real_, alpha = .6, omega = .6, separation = .5, time = 1))
+                                   error_var = NA_real_, var_wle = 1.30213, alpha = .6, omega = .6, separation = .5, time = 1))
   expect_equal(d$bechger, structure("0.6195", kit_right = TRUE))
   expect_true(is.na(d$error_var))
-  expect_equal(kit_table_align(d), "lrrllrrrrr")
+  expect_equal(kit_table_align(d), "lrrllrrrrrr")
 })

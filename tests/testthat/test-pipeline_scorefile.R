@@ -174,7 +174,7 @@ test_that("測驗資訊分頁：上傳分數檔，填信度與時間，表、語
                                                  k("time", "t1"), k("time", "t2"), k("time", "t3"))))
     html <- output$body$html
     for (s in c("沒有信度的格子", "lan t2", "lgm.R", "lgm_mplus.R", "s =~ 0*lan_t1_wle + 1*lan_t2_wle + 3*lan_t3_wle",
-                "所以不需要校正（Bollen &amp; Curran, 2006）", "方法段落範本")) {
+                "為什麼見名詞小辭典的潛在成長模式", "方法段落範本")) {
       expect_match(html, s, fixed = TRUE)
     }
     expect_false(grepl("用分離信度的格子", html, fixed = TRUE))

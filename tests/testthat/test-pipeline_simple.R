@@ -358,7 +358,7 @@ test_that("測驗資訊：題數、人數、地板、天花板、α、ω、分�
   rl <- res$reliability
   expect_equal(rl$wave, c("G1", "G2", "G3", "G4"))
   expect_named(rl, c("time", "wave", "n_items", "n", "floor", "ceiling", "alpha", "omega", "separation",
-                     "bechger", "n_complete", "ability_mean", "ability_sd", "var_wle", "error_var"))
+                     "bechger", "n_complete", "latent_mean", "latent_sd", "var_wle", "error_var"))
   expect_equal(rl$n_items, c(5, 5, 5, 4))
   expect_equal(rl$ceiling[4], 0.25)
   # α 和手算的一樣（G1、全部作答的人）
@@ -411,7 +411,8 @@ test_that("提醒的分級：超過 15% 是 extreme，超過 5% 到 15% 是 mild
   html <- as.character(testinfo_warning_ui(rl))
   expect_match(html, "滿分或 0 分超過 5%：</strong>\\s*G2 滿分 14.8%、G2 0 分 6%")
   expect_match(html, "斜率平均受影響較小", fixed = TRUE)
-  expect_match(html, "這些波次不建議放進縱貫模式", fixed = TRUE)
+  # 「不建議放進縱貫模式」只寫在最上面「縱貫分析：」那一行，框裡不再重複
+  expect_no_match(html, "不建議放進縱貫模式", fixed = TRUE)
   expect_match(html, "題數少於 3 題：</strong>\\s*G3 2 題")
   expect_match(html, "個別兒童的分數要小心解釋", fixed = TRUE)
   expect_false(grepl("SI 的結果也可能不可靠", html, fixed = TRUE))

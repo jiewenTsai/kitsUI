@@ -574,8 +574,8 @@ simple_results_ui <- function(ns, res) {
       kitDesign::kit_code_panel(ns("code"))
     ),
     if (multi) kitDesign::kit_detail(
-      # 原文：接下來：成長模式（lavaan）
-      "\u63a5\u4e0b\u4f86\uff1a\u6210\u9577\u6a21\u5f0f\uff08lavaan\uff09",
+      # 原文：接下來：成長模式（lavaan／Mplus）
+      "\u63a5\u4e0b\u4f86\uff1a\u6210\u9577\u6a21\u5f0f\uff08lavaan\uff0fMplus\uff09",
       shiny::tags$p(class = "kit-hint", paste0(
         # 原文：下載「每人一列的能力值」（scores.csv），用 lavaan 的潛在成長模式（growth()）分析。
         "\u4e0b\u8f09\u300c\u6bcf\u4eba\u4e00\u5217\u7684\u80fd\u529b\u503c\u300d\uff08scores.csv\uff09\uff0c\u7528 lavaan \u7684\u6f5b\u5728\u6210\u9577\u6a21\u5f0f\uff08growth()\uff09\u5206\u6790\u3002",
@@ -585,8 +585,8 @@ simple_results_ui <- function(ns, res) {
         "\u67d0\u4e00\u6ce2\u6c92\u4f86\u7684\u4eba\u7167\u6a23\u653e\u9032\u4f86\uff08missing = \"fiml\"\uff09\u3002\u80fd\u529b\u503c\u7684\u55ae\u4f4d\u662f logit\uff1a",
         # 原文：例如每一波平均成長 0.5 logit、各波的標準差約 1.2，就是每一波成長約 0.4 個標準差。
         "\u4f8b\u5982\u6bcf\u4e00\u6ce2\u5e73\u5747\u6210\u9577 0.5 logit\u3001\u5404\u6ce2\u7684\u6a19\u6e96\u5dee\u7d04 1.2\uff0c\u5c31\u662f\u6bcf\u4e00\u6ce2\u6210\u9577\u7d04 0.4 \u500b\u6a19\u6e96\u5dee\u3002",
-        # 原文：成長模式各波的殘差已經包含測量誤差；把能力值當預測變項時（例如前一波預測後一波），
-        "\u6210\u9577\u6a21\u5f0f\u5404\u6ce2\u7684\u6b98\u5dee\u5df2\u7d93\u5305\u542b\u6e2c\u91cf\u8aa4\u5dee\uff1b\u628a\u80fd\u529b\u503c\u7576\u9810\u6e2c\u8b8a\u9805\u6642\uff08\u4f8b\u5982\u524d\u4e00\u6ce2\u9810\u6e2c\u5f8c\u4e00\u6ce2\uff09\uff0c",
+        # 原文：把能力值當預測變項時（例如前一波預測後一波），
+        "\u628a\u80fd\u529b\u503c\u7576\u9810\u6e2c\u8b8a\u9805\u6642\uff08\u4f8b\u5982\u524d\u4e00\u6ce2\u9810\u6e2c\u5f8c\u4e00\u6ce2\uff09\uff0c",
         # 原文：用「測驗資訊」分頁的單指標信度校正（SI）語法。
         "\u7528\u300c\u6e2c\u9a57\u8cc7\u8a0a\u300d\u5206\u9801\u7684\u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08SI\uff09\u8a9e\u6cd5\u3002",
         # 原文：要加性別這類其他變項時，用 id 合併：
@@ -665,9 +665,9 @@ simple_growth_ui <- function(res, rl = res$reliability) {
       # 原文：要不要排除由你決定，論文裡要說明。 | 、
       "\u8981\u4e0d\u8981\u6392\u9664\u7531\u4f60\u6c7a\u5b9a\uff0c\u8ad6\u6587\u88e1\u8981\u8aaa\u660e\u3002"), paste(avoid, collapse = "\u3001"))),
     kitDesign::kit_code(kitsui_simple_growth_code(times = times, avoid = avoid), label = "growth.R"),
-    mplus_detail_ui(kitsui_simple_growth_mplus(times), "growth.R", "growth_mplus.R"),
-    # 原文：方法段落範本（用了 growth.R 才貼）
-    shiny::tags$p(shiny::tags$strong("\u65b9\u6cd5\u6bb5\u843d\u7bc4\u672c\uff08\u7528\u4e86 growth.R \u624d\u8cbc\uff09")),
+    mplus_detail_ui(kitsui_simple_growth_mplus(times, avoid), "growth.R", "growth_mplus.R"),
+    # 原文：方法段落範本（用了 growth.R 或 growth_mplus.R 才貼；用 Mplus 時，把「R 套件 lavaan（Rosseel, 2012）」換成「Mplus」）
+    shiny::tags$p(shiny::tags$strong("\u65b9\u6cd5\u6bb5\u843d\u7bc4\u672c\uff08\u7528\u4e86 growth.R \u6216 growth_mplus.R \u624d\u8cbc\uff1b\u7528 Mplus \u6642\uff0c\u628a\u300cR \u5957\u4ef6 lavaan\uff08Rosseel, 2012\uff09\u300d\u63db\u6210\u300cMplus\u300d\uff09")),
     simple_method_ui(kitsui_simple_growth_method(times = times))
   )
 }
@@ -911,9 +911,10 @@ simple_basis_ui <- function() {
 }
 
 # 名詞小辭典：每個名詞只放在一頁（page 是 simple 或 testinfo），最後一句指到另一頁
-simple_glossary_ui <- function(page = "simple") {
+simple_glossary_ui <- function(page = "simple", drop = NULL) {
   g <- kitsui_simple_glossary()
   g <- g[g$page == page, c("term", "meaning", "formula")]
+  if (!is.null(drop)) g <- g[!grepl(drop, g$term), ]
   # 原文：信度、地板與天花板、SI、成長模式、結構效度的名詞在「測驗資訊」分頁的名詞小辭典。
   other <- if (page == "simple") "\u4fe1\u5ea6\u3001\u5730\u677f\u8207\u5929\u82b1\u677f\u3001SI\u3001\u6210\u9577\u6a21\u5f0f\u3001\u7d50\u69cb\u6548\u5ea6\u7684\u540d\u8a5e\u5728\u300c\u6e2c\u9a57\u8cc7\u8a0a\u300d\u5206\u9801\u7684\u540d\u8a5e\u5c0f\u8fad\u5178\u3002" else
     # 原文：模式、能力值、題目適配、跨波穩定性的名詞在「簡易模式」分頁的名詞小辭典。
@@ -994,8 +995,8 @@ simple_write_zip <- function(r, res, tables, demo, file) {
                "# \u65b9\u6cd5\u63cf\u8ff0\u5f15\u7528\u7684\u6587\u737b\uff08\u8cbc\u65b9\u6cd5\u63cf\u8ff0\u6642\uff0c\u53c3\u8003\u6587\u737b\u5217\u9019\u4e9b\uff09", "", m$refs, "",
                if (length(res$prep$waves) > 1) {
                  g <- kitsui_simple_growth_method(times = sort(unique(res$scores$time)))
-                 # 原文：# 成長模式的方法段落範本（用了 growth.R 才貼）
-                 c("# \u6210\u9577\u6a21\u5f0f\u7684\u65b9\u6cd5\u6bb5\u843d\u7bc4\u672c\uff08\u7528\u4e86 growth.R \u624d\u8cbc\uff09", "",
+                 # 原文：# 成長模式的方法段落範本（用了 growth.R 或 growth_mplus.R 才貼；用 Mplus 時，把「R 套件 lavaan（Rosseel, 2012）」換成「Mplus」）
+                 c("# \u6210\u9577\u6a21\u5f0f\u7684\u65b9\u6cd5\u6bb5\u843d\u7bc4\u672c\uff08\u7528\u4e86 growth.R \u6216 growth_mplus.R \u624d\u8cbc\uff1b\u7528 Mplus \u6642\uff0c\u628a\u300cR \u5957\u4ef6 lavaan\uff08Rosseel, 2012\uff09\u300d\u63db\u6210\u300cMplus\u300d\uff09", "",
                    # 原文：文獻：
                    paste0(g$zh, "\n"), paste0(g$en, "\n"), "\u6587\u737b\uff1a", "", g$refs, "")
                },
@@ -1016,7 +1017,7 @@ simple_write_zip <- function(r, res, tables, demo, file) {
   writeLines(kitsui_simple_growth_code(times = sort(unique(res$scores$time)),
                                        avoid = kitsui_simple_growth_avoid(res$reliability)), file.path(dir, "growth.R"),
              useBytes = TRUE)
-  writeLines(kitsui_simple_growth_mplus(sort(unique(res$scores$time))), file.path(dir, "growth_mplus.R"), useBytes = TRUE)
+  writeLines(kitsui_simple_growth_mplus(sort(unique(res$scores$time)), kitsui_simple_growth_avoid(res$reliability)), file.path(dir, "growth_mplus.R"), useBytes = TRUE)
   if (any(!is.na(res$reliability$error_var))) {
     writeLines(kitsui_simple_si_code(res$reliability, res$prep$has_wave), file.path(dir, "si.R"), useBytes = TRUE)
   }
