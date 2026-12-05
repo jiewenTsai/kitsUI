@@ -53,7 +53,7 @@ test_that("示範資料：選好欄位、按開始計算，結果與下載都出
     expect_setequal(zip::zip_list(zipfile)$filename,
                     c("items.csv", "fit.csv", "stability.csv", "stability_steps.csv",
                       "waves.csv", "test_info.csv", "scores.csv", "scores_long.csv", "patterns.csv", "table.csv", "method.txt",
-                      "code.R", "growth.R", "growth_mplus.R", "si.R", "emo_demo.csv", "README.txt"))
+                      "code.R", "growth.R", "growth_mplus.R", "si.R", "si_lgm.R", "si_lgm_mplus.R", "emo_demo.csv", "README.txt"))
     # 計分時排除 emo3：能力值換了，題目參數不變
     before <- kit_test_dl_csv(output, session, "dl_scores")$ability_t4
     session$setInputs(score_mode = "exclude", exclude = "emo3")
@@ -230,4 +230,39 @@ test_that("名詞小辭典每個名詞只在一頁；簡易模式有 Mplus 語�
   expect_equal(d$bechger, structure("0.6195", kit_right = TRUE))
   expect_true(is.na(d$error_var))
   expect_equal(kit_table_align(d), "lrrllrrrrrr")
+})
+
+test_that("Mplus 的說明寫 T1，和語法一樣", {
+  expect_match(as.character(mplus_detail_ui("x", "growth.R", "growth_mplus.R", short = "T1")), "換成 T1 這樣的短名", fixed = TRUE)
+})
+
+test_that("SI 放進成長模式：si_lgm.R 的 i、s 和 growth.R 相同；Mplus 版相同的模式；測驗資訊頁有兩個", {
+  set.seed(1)
+  n <- 300; i <- rnorm(n); s <- rnorm(n, .5, .3)
+  scores <- as.data.frame(sapply(0:3, \(t) i + s * t + rnorm(n, 0, .8)))
+  names(scores) <- paste0("ability_t", 1:4)
+  rl <- data.frame(time = 1:4, wave = paste0("G", 1:4), error_var = rep(.45, 4), n_items = 5, floor = 0,
+                   ceiling = c(.02, .03, .05, .25))
+  code <- kitsui_simple_si_lgm_code(rl, kitsui_simple_growth_avoid(rl))
+  expect_match(code, "f4 =~ 1*ability_t4", fixed = TRUE)
+  expect_match(code, "ability_t2 ~~ 0.4500*ability_t2", fixed = TRUE)
+  expect_match(code, "#   ability_t4：G4 滿分 25%", fixed = TRUE)
+  env <- new.env()
+  env$scores <- scores
+  eval(parse(text = sub("scores <- readr::read_csv(\"scores.csv\")", "", code, fixed = TRUE)), env)
+  plain <- lavaan::growth("i =~ 1*ability_t1 + 1*ability_t2 + 1*ability_t3 + 1*ability_t4
+                           s =~ 0*ability_t1 + 1*ability_t2 + 2*ability_t3 + 3*ability_t4", data = scores, missing = "fiml")
+  pick <- \(f) { p <- lavaan::parameterEstimates(f); p$est[p$lhs %in% c("i", "s") & p$op %in% c("~1", "~~")] }
+  expect_equal(pick(env$fit_si_lgm), pick(plain), tolerance = 1e-4)
+  m <- kitsui_simple_si_lgm_mplus(rl, kitsui_simple_growth_avoid(rl))
+  expect_match(m, "f1 BY T1@1;", fixed = TRUE)
+  expect_match(m, "T3@0.4500;", fixed = TRUE)
+  expect_match(m, "[T1@0 T2@0 T3@0 T4@0];", fixed = TRUE)
+  expect_match(m, "i s | f1@0 f2@1 f3@2 f4@3;", fixed = TRUE)
+  expect_match(m, "#   T4（ability_t4）：G4 滿分 25%", fixed = TRUE)
+  expect_null(kitsui_simple_si_lgm_code(rl[1:2, ]))
+  html <- as.character(si_lgm_ui(rl))
+  expect_match(html, "si_lgm.R", fixed = TRUE)
+  expect_match(html, "si_lgm_mplus.R", fixed = TRUE)
+  expect_match(html, "沒有的話用上面的 si_lgm.R 就好", fixed = TRUE)
 })

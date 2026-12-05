@@ -1,5 +1,18 @@
 # kitsUI 0.9.9
 
+* 測驗資訊 no longer takes a score file (one ability and SE per domain and wave). The Bechger
+  reliability, the one to report, needs the item parameters and the item responses, so a score
+  file could only offer typed-in reliabilities; the tab now shows the simple-mode result only.
+  The Mplus growth syntax lives on in simple mode (growth_mplus.R). The EAP glossary entry goes
+  with it. The READMEs no longer call the Bechger reliability a retest correlation.
+
+* 測驗資訊's SI section adds a growth-model example: si_lgm.R (lavaan) puts each wave's ability
+  as the single indicator of a latent f with the error variance fixed at `error_var`, and builds
+  the intercept i and slope s on f1, f2…; si_lgm_mplus.R is the same model in Mplus. The i and s
+  estimates equal those of growth.R (SI only splits each wave's residual into the fixed
+  measurement error and a wave-specific part); the example is the base for predicting from i, s
+  or a wave. Both files are in the zip.
+
 Changes from the paper on scale scores and reliability correction in longitudinal surveys (its
 frozen report); items 1, 2, 3, 5 and 6 of the change list of 2026-12-05.
 
@@ -17,12 +30,6 @@ frozen report); items 1, 2, 3, 5 and 6 of the change list of 2026-12-05.
   the column note and both method paragraphs now say that it is computed from the item parameters
   and the estimated ability distribution of the wave, with no retest data needed.
 * Fixes from a usability test with a student reader (simple mode and 測驗資訊):
-  * Score files: a blank time cell says which default it took; times that repeat or do not
-    increase stop the growth syntax, the method paragraph and the syntax files in the zip until
-    fixed. A reliability outside 0 to 1 is reported next to the table and listed as `invalid`
-    (not `none`). The reliability row reads "<domain> 的信度" with an example value, the hint says
-    where to get the Bechger reliability, and a note asks to check the share of 0 and perfect
-    scores, which a score file cannot show.
   * Simple mode: the wave-order hint now says the growth model codes time 0, 1, 2…, as the
     syntax does. growth.R and its method paragraph follow the scored waves (a wave left with no
     item after an exclusion is named and dropped), and waves above 15% or with fewer than 3
@@ -35,7 +42,7 @@ frozen report); items 1, 2, 3, 5 and 6 of the change list of 2026-12-05.
   * Item stability: a large but not significant difference is now 「無法判斷」, not 「通過」;
     the plot legend is explained in Chinese.
   * Growth syntax says what to read in `summary()`, and the Mplus part says Mplus needs a
-    license (lgm.R gives the same model).
+    license (growth.R gives the same model).
 * One explanation per thing (a second usability pass):
   * The glossary is split: reliability, floor and ceiling, SI (with `error_var`), growth model,
     FIML, structural validity and EAP are only on 測驗資訊; model, ability, item fit and item
@@ -51,35 +58,20 @@ frozen report); items 1, 2, 3, 5 and 6 of the change list of 2026-12-05.
 * Second student pass (high and medium):
   * The glossary's separation entry says how it differs from Bechger (mean SE² as the error
     variance); the Bechger entry drops its repeated sentence on squashed ends. 測驗資訊 gets a
-    short WLE/logit/SE entry. On the score-file path the glossary leaves out α and ω, and the SI
-    entry reads (1 − reliability), not (1 − Bechger).
+    short WLE/logit/SE entry.
   * The 測驗資訊 table puts the SI columns last: `var_wle` (now on screen) and `error_var`, both
     with four decimals; the note says the paper reports two. In test_info.csv the model-based
     distribution is `latent_mean`, `latent_sd` (was `ability_mean`, `ability_sd`, which differed
     from waves.csv with no explanation).
   * The 「縱貫分析」 line alone says which waves to leave out; the yellow boxes below it no longer
-    repeat it. The score-file growth paragraph and lgm.R say once, briefly, why there is no
-    reliability correction; simple mode's growth paragraph drops its repeat.
+    repeat it. Simple mode's growth paragraph drops its repeat of why there is no
+    reliability correction.
   * growth_mplus.R names the waves T1, T2… (no 「構面」), lists the waves not recommended with how
     to drop them, and the growth method paragraph says what to change when Mplus is used. The
     section title reads 「成長模式（lavaan／Mplus）」.
+* The Mplus note in simple mode says the short names are T1…, as the syntax uses (it said D1T1).
 * Simple mode has Mplus syntax for the growth model (growth_mplus.R, MplusAutomation), the same
   model as growth.R; it is in the page and in the zip. The Mplus note is one helper for both pages.
-* Score files:
-  * A blank reliability cell stays blank (source `none`, no `error_var`): the separation
-    reliability is no longer filled in, because it is far too low when many children have 0 or
-    a perfect score, and correcting with it overcorrects. The separation column stays as a
-    reference. The note at the top lists the cells without reliability.
-  * The latent growth model has no single-indicator reliability correction: each wave's score is
-    an observed variable with a free residual variance (measurement error goes into the residuals;
-    the intercept and slope are not affected; Bollen & Curran, 2006). It no longer needs any
-    reliability. The lavaan script is `lgm.R` (`growth()`, FIML).
-  * Mplus: an MplusAutomation script (`lgm_mplus.R`, `mplusObject()` and `mplusModeler()`) that
-    passes the data from R, with short column names (D1T1, ...) made in the script. It replaces
-    the `.inp` files, `scores_mplus.dat` and `id_map.csv`.
-  * Both scripts set the missing-value codes to NA after reading the file.
-  * The method paragraph describes the model without reliability correction.
-
 # kitsUI 0.9.8
 
 * Simple mode is faster on large data; the results are unchanged.

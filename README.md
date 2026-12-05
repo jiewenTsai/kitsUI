@@ -59,17 +59,15 @@ lavaan code for a latent growth model, with a method paragraph to paste), and �
 (Glossary; each term with its English name, abbreviation, reference and formula).
 
 The tab 「測驗資訊」 (Test information), next to the simple mode, shows the result of the last run,
-one row per wave: items, persons, the shares of zero and perfect scores (floor and ceiling; noted
-above 15%), Cronbach's α, McDonald's ω, the person separation reliability, and the reliability of the WLE
-itself (Bechger et al., 2003; its retest correlation, `bechger` of `kits::kits_marginal_rel()`;
-the one to report). It also gives the lavaan code for the single-indicator reliability correction
-(SI), with each error variance fixed at (1 − Bechger reliability) × Var(WLE), and a method
-paragraph. With only a score file (one row per
-person, one ability per domain and wave, WLE or EAP, with or without an SE), the same tab lets you
-pick the id column, the missing-value codes and, row by row, the domain, wave, score column and SE
-column (filled in first from the column names); it computes the SI error variances from
-reliabilities you type in (the separation reliability when left empty) and writes a
-latent growth model with SI at every wave for each domain, in lavaan and Mplus.
+one row per wave: items, persons, the shares of zero and perfect scores (floor and ceiling; a note
+above 5%, a warning above 15%), the reliability of the WLE (Bechger et al., 2003; `bechger` of
+`kits::kits_marginal_rel()`, computed from the item parameters and the estimated ability
+distribution of the wave, with no retest data; the one to report), and, as references only,
+Cronbach's α, McDonald's ω and the person separation reliability. It also gives the lavaan code
+for the single-indicator reliability correction (SI), with each error variance fixed at
+(1 − Bechger reliability) × Var(WLE), and a method paragraph. The Bechger reliability needs the
+item parameters and the item responses, so the tab takes only the simple-mode result, not a score
+file with abilities and SEs.
 
 To compute the abilities, set 「計算能力值時用哪些題」 (Items used for the abilities) in part 2 to
 「全部的題都算」 (All items, the default) or 「排除某些題」 (Exclude some items), for example a common

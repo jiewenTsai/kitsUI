@@ -1310,8 +1310,8 @@ kitsui_simple_glossary <- function() {
     paste0("\u80fd\u529b\u503c\u542b\u6709\u8aa4\u5dee\uff0c\u7576\u9810\u6e2c\u8b8a\u9805\u653e\u9032\u8ff4\u6b78\u6216\u7d50\u69cb\u65b9\u7a0b\u6a21\u5f0f\uff08structural equation modeling, SEM\uff09\u6642\uff0c",
            # 原文：係數會被低估（Cole & Preacher, 2014）。SI 把每一波的能力值當作潛在變項的唯一指標，
            "\u4fc2\u6578\u6703\u88ab\u4f4e\u4f30\uff08Cole & Preacher, 2014\uff09\u3002SI \u628a\u6bcf\u4e00\u6ce2\u7684\u80fd\u529b\u503c\u7576\u4f5c\u6f5b\u5728\u8b8a\u9805\u7684\u552f\u4e00\u6307\u6a19\uff0c",
-           # 原文：負荷固定為 1，誤差變異數固定為（1 − 信度）× 能力值的變異數，就是表裡的 error_var 欄。
-           "\u8ca0\u8377\u56fa\u5b9a\u70ba 1\uff0c\u8aa4\u5dee\u8b8a\u7570\u6578\u56fa\u5b9a\u70ba\uff081 \u2212 \u4fe1\u5ea6\uff09\u00d7 \u80fd\u529b\u503c\u7684\u8b8a\u7570\u6578\uff0c\u5c31\u662f\u8868\u88e1\u7684 error_var \u6b04\u3002"),
+           # 原文：負荷固定為 1，誤差變異數固定為（1 − Bechger 信度）× 能力值的變異數，就是表裡的 error_var 欄。
+           "\u8ca0\u8377\u56fa\u5b9a\u70ba 1\uff0c\u8aa4\u5dee\u8b8a\u7570\u6578\u56fa\u5b9a\u70ba\uff081 \u2212 Bechger \u4fe1\u5ea6\uff09\u00d7 \u80fd\u529b\u503c\u7684\u8b8a\u7570\u6578\uff0c\u5c31\u662f\u8868\u88e1\u7684 error_var \u6b04\u3002"),
     "\\mathrm{Var}(e) = (1 - \\rho_B)\\,\\mathrm{Var}(\\hat{\\theta}^{WLE})",
     # 原文：未加權與加權適配均方（outfit and infit mean square; Wright & Masters, 1982）
     "\u672a\u52a0\u6b0a\u8207\u52a0\u6b0a\u9069\u914d\u5747\u65b9\uff08outfit and infit mean square; Wright & Masters, 1982\uff09",
@@ -1398,13 +1398,6 @@ kitsui_simple_glossary <- function() {
     "\u80fd\u529b\u503c\u7684\u55ae\u4f4d\u8207\u6a19\u6e96\u8aa4\uff08WLE\u3001logit\u3001SE\uff09",
     # 原文：表裡的能力值是 WLE（每個人每一波一個值），單位是 logit；SE 是它的標準誤，題目少、滿分或 0 分時比較大。完整的定義在簡易模式的名詞小辭典。
     "\u8868\u88e1\u7684\u80fd\u529b\u503c\u662f WLE\uff08\u6bcf\u500b\u4eba\u6bcf\u4e00\u6ce2\u4e00\u500b\u503c\uff09\uff0c\u55ae\u4f4d\u662f logit\uff1bSE \u662f\u5b83\u7684\u6a19\u6e96\u8aa4\uff0c\u984c\u76ee\u5c11\u3001\u6eff\u5206\u6216 0 \u5206\u6642\u6bd4\u8f03\u5927\u3002\u5b8c\u6574\u7684\u5b9a\u7fa9\u5728\u7c21\u6613\u6a21\u5f0f\u7684\u540d\u8a5e\u5c0f\u8fad\u5178\u3002",
-    NA,
-    # 原文：EAP（expected a posteriori）
-    "EAP\uff08expected a posteriori\uff09",
-    # 原文：另一種能力值：往平均縮，縮多少看信度。各波信度不同時，各波的平均被縮的程度不同，
-    paste0("\u53e6\u4e00\u7a2e\u80fd\u529b\u503c\uff1a\u5f80\u5e73\u5747\u7e2e\uff0c\u7e2e\u591a\u5c11\u770b\u4fe1\u5ea6\u3002\u5404\u6ce2\u4fe1\u5ea6\u4e0d\u540c\u6642\uff0c\u5404\u6ce2\u7684\u5e73\u5747\u88ab\u7e2e\u7684\u7a0b\u5ea6\u4e0d\u540c\uff0c",
-           # 原文：成長的平均與斜率會被扭曲，所以縱貫分析建議用 WLE。
-           "\u6210\u9577\u7684\u5e73\u5747\u8207\u659c\u7387\u6703\u88ab\u626d\u66f2\uff0c\u6240\u4ee5\u7e31\u8cab\u5206\u6790\u5efa\u8b70\u7528 WLE\u3002"),
     NA
   ) |>
     dplyr::mutate(page = ifelse(grepl(KITSUI_TESTINFO_TERMS, .data$term), "testinfo", "simple"))
@@ -1413,7 +1406,7 @@ kitsui_simple_glossary <- function() {
 # 名詞小辭典裡放在「測驗資訊」分頁的名詞（其他的放在簡易模式）：每個名詞只在一頁
 KITSUI_TESTINFO_TERMS <- paste("floor and ceiling", "reliability of the WLE", "separation reliability",
                                "coefficient alpha", "omega total", "single-indicator", "latent growth",
-                               "full information", "Flora & Curran", "expected a posteriori", "WLE、logit、SE", sep = "|")
+                               "full information", "Flora & Curran", "WLE、logit、SE", sep = "|")
 
 # 各波次作答哪些題（同一組題的波次放一起）；分開估計的題用新的題號（例如 emo3_G4）
 kitsui_simple_design_groups <- function(prep) {
@@ -1980,17 +1973,6 @@ kitsui_simple_growth_avoid <- function(rl) {
   ), collapse = "\u3001"))
   keep <- nzchar(why)
   stats::setNames(paste0(name, why)[keep], paste0("ability_t", rl$time)[keep])
-}
-
-#' 簡易模式的 Mplus 成長模式語法（MplusAutomation）：和 growth.R 相同的模式、相同的時間係數；
-#' 只有一份量表，所以短欄名是 T1、T2…；avoid 同 growth.R，寫在註解裡
-#' @noRd
-kitsui_simple_growth_mplus <- function(times, avoid = character()) {
-  map <- data.frame(domain = "ability", wave = as.character(times), score = paste0("ability_t", times))
-  kitsui_scorefile_mplus(map, times - 1, "scores.csv", same = "growth.R",
-                         # 原文：# scores.csv：簡易模式下載的能力值，每人一列
-                         header = "# scores.csv\uff1a\u7c21\u6613\u6a21\u5f0f\u4e0b\u8f09\u7684\u80fd\u529b\u503c\uff0c\u6bcf\u4eba\u4e00\u5217",
-                         single = TRUE, avoid = avoid)
 }
 
 #' 接成長模式的例子：lavaan 的潛在成長模式（下載的 scores.csv）

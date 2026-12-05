@@ -554,8 +554,8 @@ simple_results_ui <- function(ns, res) {
     shiny::tags$small(class = "kit-hint d-block",
                       # 原文：zip 裡有每一張結果表（CSV，含測驗資訊 test_info.csv）、方法描述與文獻（method.txt）、
                       "zip \u88e1\u6709\u6bcf\u4e00\u5f35\u7d50\u679c\u8868\uff08CSV\uff0c\u542b\u6e2c\u9a57\u8cc7\u8a0a test_info.csv\uff09\u3001\u65b9\u6cd5\u63cf\u8ff0\u8207\u6587\u737b\uff08method.txt\uff09\u3001",
-                      # 原文：重現結果的 R 程式（code.R）、成長模式的例子（growth.R，Mplus 版是 growth_mplus.R）、SI 的語法（si.R），
-                      "\u91cd\u73fe\u7d50\u679c\u7684 R \u7a0b\u5f0f\uff08code.R\uff09\u3001\u6210\u9577\u6a21\u5f0f\u7684\u4f8b\u5b50\uff08growth.R\uff0cMplus \u7248\u662f growth_mplus.R\uff09\u3001SI \u7684\u8a9e\u6cd5\uff08si.R\uff09\uff0c",
+                      # 原文：重現結果的 R 程式（code.R）、成長模式的例子（growth.R，Mplus 版是 growth_mplus.R）、SI 的語法（si.R；放進成長模式的是 si_lgm.R 與 si_lgm_mplus.R），
+                      "\u91cd\u73fe\u7d50\u679c\u7684 R \u7a0b\u5f0f\uff08code.R\uff09\u3001\u6210\u9577\u6a21\u5f0f\u7684\u4f8b\u5b50\uff08growth.R\uff0cMplus \u7248\u662f growth_mplus.R\uff09\u3001SI \u7684\u8a9e\u6cd5\uff08si.R\uff1b\u653e\u9032\u6210\u9577\u6a21\u5f0f\u7684\u662f si_lgm.R \u8207 si_lgm_mplus.R\uff09\uff0c",
                       # 原文：以及說明每個檔案的 README.txt；用示範資料時也附上 emo_demo.csv。
                       "\u4ee5\u53ca\u8aaa\u660e\u6bcf\u500b\u6a94\u6848\u7684 README.txt\uff1b\u7528\u793a\u7bc4\u8cc7\u6599\u6642\u4e5f\u9644\u4e0a emo_demo.csv\u3002"),
     kitDesign::kit_details_row(
@@ -665,7 +665,7 @@ simple_growth_ui <- function(res, rl = res$reliability) {
       # 原文：要不要排除由你決定，論文裡要說明。 | 、
       "\u8981\u4e0d\u8981\u6392\u9664\u7531\u4f60\u6c7a\u5b9a\uff0c\u8ad6\u6587\u88e1\u8981\u8aaa\u660e\u3002"), paste(avoid, collapse = "\u3001"))),
     kitDesign::kit_code(kitsui_simple_growth_code(times = times, avoid = avoid), label = "growth.R"),
-    mplus_detail_ui(kitsui_simple_growth_mplus(times, avoid), "growth.R", "growth_mplus.R"),
+    mplus_detail_ui(kitsui_simple_growth_mplus(times, avoid), "growth.R", "growth_mplus.R", short = "T1"),
     # 原文：方法段落範本（用了 growth.R 或 growth_mplus.R 才貼；用 Mplus 時，把「R 套件 lavaan（Rosseel, 2012）」換成「Mplus」）
     shiny::tags$p(shiny::tags$strong("\u65b9\u6cd5\u6bb5\u843d\u7bc4\u672c\uff08\u7528\u4e86 growth.R \u6216 growth_mplus.R \u624d\u8cbc\uff1b\u7528 Mplus \u6642\uff0c\u628a\u300cR \u5957\u4ef6 lavaan\uff08Rosseel, 2012\uff09\u300d\u63db\u6210\u300cMplus\u300d\uff09")),
     simple_method_ui(kitsui_simple_growth_method(times = times))
@@ -970,6 +970,10 @@ SIMPLE_ZIP_FILES <- c(
   growth_mplus.R = "\u548c growth.R \u76f8\u540c\u7684\u6210\u9577\u6a21\u5f0f\uff0c\u7528 Mplus\uff08MplusAutomation\uff09\u8dd1",
   # 原文：單指標信度校正（SI）的 lavaan 語法（誤差變異數是測驗資訊的 error_var）
   si.R = "\u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08SI\uff09\u7684 lavaan \u8a9e\u6cd5\uff08\u8aa4\u5dee\u8b8a\u7570\u6578\u662f\u6e2c\u9a57\u8cc7\u8a0a\u7684 error_var\uff09",
+  # 原文：單指標信度校正（SI）放進潛在成長模式的 lavaan 語法
+  si_lgm.R = "\u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08SI\uff09\u653e\u9032\u6f5b\u5728\u6210\u9577\u6a21\u5f0f\u7684 lavaan \u8a9e\u6cd5",
+  # 原文：和 si_lgm.R 相同的模式，用 Mplus（MplusAutomation）跑
+  si_lgm_mplus.R = "\u548c si_lgm.R \u76f8\u540c\u7684\u6a21\u5f0f\uff0c\u7528 Mplus\uff08MplusAutomation\uff09\u8dd1",
   # 原文：示範資料（用示範資料時才有）
   emo_demo.csv = "\u793a\u7bc4\u8cc7\u6599\uff08\u7528\u793a\u7bc4\u8cc7\u6599\u6642\u624d\u6709\uff09",
   # 原文：這個說明
@@ -1020,6 +1024,12 @@ simple_write_zip <- function(r, res, tables, demo, file) {
   writeLines(kitsui_simple_growth_mplus(sort(unique(res$scores$time)), kitsui_simple_growth_avoid(res$reliability)), file.path(dir, "growth_mplus.R"), useBytes = TRUE)
   if (any(!is.na(res$reliability$error_var))) {
     writeLines(kitsui_simple_si_code(res$reliability, res$prep$has_wave), file.path(dir, "si.R"), useBytes = TRUE)
+    si_lgm <- kitsui_simple_si_lgm_code(res$reliability, kitsui_simple_growth_avoid(res$reliability))
+    if (!is.null(si_lgm)) {
+      writeLines(si_lgm, file.path(dir, "si_lgm.R"), useBytes = TRUE)
+      writeLines(kitsui_simple_si_lgm_mplus(res$reliability, kitsui_simple_growth_avoid(res$reliability)),
+                 file.path(dir, "si_lgm_mplus.R"), useBytes = TRUE)
+    }
   }
   files <- c(list.files(dir), "README.txt")
   # 原文：kitsUI 簡易模式的結果 | ：

@@ -2988,7 +2988,7 @@
       "checksum": "78ba46cada47f00a81b9e9a1bdb42b3f"
     },
     ".Rbuildignore": {
-      "checksum": "d231ed87a0568ece8ccb9a47717c1f9b"
+      "checksum": "799b0497b92b03f4a2e34aaa510e0f40"
     },
     "app.R": {
       "checksum": "a88997c1027ddd8ceaa5e0b0204884b6"
@@ -3102,7 +3102,7 @@
       "checksum": "c5cfd36d75fc8e0fa559bb0c54745623"
     },
     "NEWS.md": {
-      "checksum": "ae616c62c1e6a26907c53ab98ca92906"
+      "checksum": "9099a3110403613bfd5a2336dc220e40"
     },
     "R/_disable_autoload.R": {
       "checksum": "b91376190cebf9415e20074975167885"
@@ -3144,10 +3144,10 @@
       "checksum": "e8e749a6a113e4b9e24ba7570fa50caa"
     },
     "R/mod_simple.R": {
-      "checksum": "bb8fd2c70f221c41fb0c615030f79dac"
+      "checksum": "35bdf6797b75f7173ead02b02c2092fe"
     },
     "R/mod_testinfo.R": {
-      "checksum": "fdb9e7b36d56d21274ab8bfc3d949353"
+      "checksum": "fbaf3539c91ad9b856e6db514404bdb4"
     },
     "R/pipeline_bank.R": {
       "checksum": "aeef8a1c3194f8694155f85074d69f60"
@@ -3173,14 +3173,14 @@
     "R/pipeline_round.R": {
       "checksum": "be7134d491d61eb2114941c5e981a176"
     },
+    "R/pipeline_mplus.R": {
+      "checksum": "d660bece77c1b075d937e637adf27d07"
+    },
     "R/pipeline_score.R": {
       "checksum": "d9eb6b93e4c4cb63088bcea598008e2b"
     },
-    "R/pipeline_scorefile.R": {
-      "checksum": "5f15dc09d33d6e17f252caaad6a4fa5f"
-    },
     "R/pipeline_simple.R": {
-      "checksum": "51cc459e4e651c713bd1a387b2668f7c"
+      "checksum": "0a131ed9fbbebbaa28f2b149a23cf707"
     },
     "R/pipeline_status.R": {
       "checksum": "9e6056000f61c56fd39a7370fe785747"
@@ -3198,10 +3198,10 @@
       "checksum": "a67f0e8342f84e415c862b6cb3e4e812"
     },
     "README.md": {
-      "checksum": "ec6122f153d8316144d1db236f852718"
+      "checksum": "a5700070816ad0d7e79f934a0359843a"
     },
     "README.zh-TW.md": {
-      "checksum": "2c6e073d38ab5dbaa6c2adbedc488c7d"
+      "checksum": "88768881051b180e40e02e23a4553b88"
     }
   },
   "users": null
