@@ -240,7 +240,7 @@ kitsui_log_zh <- function(id, en, item_id, scale) {
 # 原文：偏移 %s 題（已判斷 %s 題）；可固定 %s 題
 kitsui_counts_zh <- function(h) sprintf("\u504f\u79fb %s \u984c\uff08\u5df2\u5224\u65b7 %s \u984c\uff09\uff1b\u53ef\u56fa\u5b9a %s \u984c", h[2], h[3], h[4])
 
-#' 不能判斷偏移的原因（kitsui_drift_unjudged() 的英文 -> 中文）
+#' 不能判斷偏移的原因（kits 紀錄裡的英文 -> 中文）
 #' @noRd
 kitsui_unjudged_zh <- function(why) {
   if (why == "fewer than 2 items of this round can be calibrated freely") {
