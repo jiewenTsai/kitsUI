@@ -185,26 +185,30 @@ kitsui_fixed_bad_lines <- function(bad) {
 }
 
 # 偏移把關圖：每一種狀態的點（顏色在 kit_chart_role()：固定藍、偏移朱紅、其他原因固定綠、
-# 不判斷灰）；unjudged 是沒有判斷的步驟（上下的人不夠），不管是哪一題
+# 不判斷灰；shape 是 ggplot2 的點形：圓、叉、菱形、方、空心圓）；unjudged 是沒有判斷的步驟
+# （上下的人不夠），不管是哪一題
 KITSUI_DRIFT_LOOKS <- list(
-  fixed = list(col = kit_chart_role("fixed"), symbol = "circle"),
-  moved = list(col = kit_chart_role("moved"), symbol = "x"),
-  kept = list(col = kit_chart_role("kept"), symbol = "diamond"),
-  other = list(col = kit_chart_role("other"), symbol = "square"),
-  unjudged = list(col = kit_chart_role("unjudged"), symbol = "circle-open",
+  fixed = list(col = kit_chart_role("fixed"), shape = 16),
+  moved = list(col = kit_chart_role("moved"), shape = 4),
+  kept = list(col = kit_chart_role("kept"), shape = 18),
+  other = list(col = kit_chart_role("other"), shape = 15),
+  unjudged = list(col = kit_chart_role("unjudged"), shape = 1,
                   name = "Step not judged (too few people above/below)")
 )
 
-#' 偏移把關圖：kits 的 autoplot(drift)（新的門檻對題庫的門檻、連結線），點改成 kitsUI 的狀態上色，
-#' 加上灰色帶子（判斷用的線 ± cut 個殘差標準差；帶子外的步驟被拿掉）
+#' 偏移把關圖（ggplot）：新的門檻對題庫的門檻；kits 的 autoplot(drift) 的那條最後的線，
+#' 點照 kitsUI 的狀態上色，加上灰色帶子（判斷用的線 ± cut 個殘差標準差；帶子外的步驟被拿掉）
 #'
-#' 沒有判斷的步驟（上下的人不夠）另外畫成灰色空心圓：它們在帶子外也不算偏移。
+#' 畫面上用 kitsui_plotly() 轉成 plotly（點的 text 是滑鼠提示：題號、步驟、兩個門檻、離判斷線多遠）；
+#' 下載是同一張圖的 PNG。
+#' 沒有判斷的步驟（上下的人不夠）畫成灰色空心圓：它們在帶子外也不算偏移。
 #' 帶子用 kits::algo_screen() 重算（和 kits_drift() 的判斷相同）；算出來和 drift 的判斷
 #' 不一樣時不畫帶子。
 #' @param status kitsui_item_status()（key、status、kind）
 #' @noRd
 kitsui_drift_plot <- function(drift, status) {
-  p <- kitsui_plotly(ggplot2::autoplot(drift, type = "scatter"))
+  # kits 的最後那條線（x、y、name）：照 kits 的算法與圖例的字
+  line <- as.data.frame(ggplot2::autoplot(drift, type = "scatter")$layers[[1]]$data)
   pts <- as.data.frame(drift$points)
   at <- match(pts$item_id, status$key)
   pts$kind <- dplyr::coalesce(status$kind[at], "other")
@@ -214,54 +218,54 @@ kitsui_drift_plot <- function(drift, status) {
   jd <- kitsui_drift_judging(drift)
   pts$dist <- NA_real_
   if (!is.null(jd)) pts$dist[pts$judged %in% TRUE] <- jd$points$resid_judging
-  q <- plotly::plot_ly()
+  not_judged <- dplyr::if_else(pts$judged %in% TRUE, "",
+                               "<br>Step not judged (too few people above/below)")
+  dist <- if (is.null(jd)) "" else dplyr::if_else(
+    is.na(pts$dist), "",
+    sprintf("<br>Distance from judging line: %.2f (limit %.2f)", abs(pts$dist), jd$limit)
+  )
+  pts$hover <- sprintf(
+    "%s step %d<br>%s<br>Bank threshold (fixed value): %.2f<br>Free trial threshold: %.2f%s%s",
+    pts$item_id, as.integer(pts$item_score), pts$status, pts$thr_ref, pts$thr_new, dist, not_judged
+  )
+  looks <- intersect(names(KITSUI_DRIFT_LOOKS), unique(pts$look))
+  names_of <- vapply(looks, \(k) KITSUI_DRIFT_LOOKS[[k]]$name %||% pts$status[pts$look == k][1], "")
+  pts$legend <- factor(unname(names_of[pts$look]), levels = unique(unname(names_of)))
+  cols <- stats::setNames(vapply(looks, \(k) KITSUI_DRIFT_LOOKS[[k]]$col, ""), names_of)
+  shapes <- stats::setNames(vapply(looks, \(k) KITSUI_DRIFT_LOOKS[[k]]$shape, 1), names_of)
+  # 線：kits 的最後那條線（實線）；有帶子時加上判斷用的線（虛線，帶子的中線，拿掉偏移的步驟之前）
+  lines <- data.frame(x = line$x, y = line$y, name = as.character(line$name))
   band <- kitsui_drift_band(drift, pts)
   if (!is.null(band)) {
-    q <- plotly::add_trace(
-      q, x = band$x, y = band$y, type = "scatter", mode = "lines", fill = "toself",
-      fillcolor = "rgba(127,127,127,0.18)", line = list(width = 0), hoverinfo = "skip",
-      name = sprintf("Grey band: judging line \u00b1 %s SD", band$cut)
-    )
-    # 帶子的中線：判斷偏移用的線（拿掉偏移的步驟之前）；實線是拿掉之後的線
-    q <- plotly::add_trace(
-      q, x = band$ends, y = band$mid, type = "scatter", mode = "lines", hoverinfo = "skip",
-      line = list(color = "rgba(90,90,90,0.9)", width = 1.5, dash = "dash"),
-      name = "Judging line (all judged steps)"
-    )
+    lines <- rbind(lines, data.frame(x = band$ends, y = band$mid, name = "Judging line (all judged steps)"))
   }
-  for (k in intersect(names(KITSUI_DRIFT_LOOKS), unique(pts$look))) {
-    s <- pts[pts$look == k, ]
-    not_judged <- dplyr::if_else(s$judged %in% TRUE, "",
-                                 "<br>Step not judged (too few people above/below)")
-    dist <- if (is.null(jd)) "" else dplyr::if_else(
-      is.na(s$dist), "",
-      sprintf("<br>Distance from judging line: %.2f (limit %.2f)", abs(s$dist), jd$limit)
-    )
-    hover <- sprintf(
-      "%s step %d<br>%s<br>Bank threshold (fixed value): %.2f<br>Free trial threshold: %.2f%s%s",
-      s$item_id, as.integer(s$item_score), s$status, s$thr_ref, s$thr_new, dist, not_judged
-    )
-    look <- KITSUI_DRIFT_LOOKS[[k]]
-    q <- plotly::add_markers(q, x = s$thr_new, y = s$thr_ref, name = look$name %||% s$status[1],
-                             marker = list(color = look$col, symbol = look$symbol, size = 8),
-                             hovertext = hover, hoverinfo = "text")
+  lines$name <- factor(lines$name, levels = unique(lines$name))
+  g <- ggplot2::ggplot()
+  if (!is.null(band)) {
+    shade <- data.frame(x = band$x, y = band$y,
+                        name = sprintf("Grey band: judging line \u00b1 %s SD", band$cut))
+    g <- g +
+      ggplot2::geom_polygon(ggplot2::aes(.data$x, .data$y, fill = .data$name), data = shade, alpha = 0.18) +
+      ggplot2::scale_fill_manual(values = stats::setNames(kitDesign::kit_chart_neutral(), shade$name[1]),
+                                 name = NULL)
   }
-  mine <- plotly::plotly_build(q)$x$data
-  lines <- purrr::keep(p$x$data, \(tr) identical(tr$mode, "lines"))
-  # 帶子在最下面，線其次，點在最上面
-  is_band <- purrr::map_lgl(mine, \(tr) {
-    identical(tr$fill, "toself") || identical(tr$mode, "lines")
-  })
-  p$x$data <- c(mine[is_band], lines, mine[!is_band])
-  # 軸與標題寫清楚：點是固定之前的試算，不是固定之後的參數（圖上的字都用英文）
-  plotly::layout(
-    p,
-    title = list(text = "Drift check before fixing"),
-    xaxis = list(title = list(
-      text = "Threshold, free trial this round (before fixing, own scale)"
-    )),
-    yaxis = list(title = list(text = "Bank threshold (fixed value)"))
-  )
+  # 點的 text 是 plotly 的滑鼠提示（ggplot2 不認得 text，靜態圖不畫它）
+  dots <- suppressWarnings(ggplot2::geom_point(
+    ggplot2::aes(.data$thr_new, .data$thr_ref, colour = .data$legend, shape = .data$legend, text = .data$hover),
+    data = pts, size = 2.5
+  ))
+  # 帶子在最下面，線其次，點在最上面；軸與標題寫清楚：點是固定之前的試算，不是固定之後的參數
+  g +
+    ggplot2::geom_line(ggplot2::aes(.data$x, .data$y, linetype = .data$name, group = .data$name),
+                       data = lines, colour = KITSUI_GG_INK, linewidth = 0.6) +
+    dots +
+    ggplot2::scale_colour_manual(values = cols, name = NULL) +
+    ggplot2::scale_shape_manual(values = shapes, name = NULL) +
+    ggplot2::scale_linetype_manual(values = stats::setNames(c("solid", "dashed")[seq_len(nlevels(lines$name))],
+                                                            levels(lines$name)), name = NULL) +
+    ggplot2::labs(title = "Drift check before fixing",
+                  x = "Threshold, free trial this round (before fixing, own scale)",
+                  y = "Bank threshold (fixed value)")
 }
 
 #' 灰色帶子的四個角：判斷用的線（全部判斷的步驟的 mean/sigma）± cut 個殘差標準差

@@ -379,10 +379,10 @@ kitsui_vertical_table <- function(v, earlier, label) {
     dplyr::arrange(.data$cohort, .data$wave_m, .data$source == "this")
 }
 
-#' 一個版本的垂直連結圖：中位數，線段是 P25 到 P75，顏色是世代
+#' 一個版本的垂直連結圖（ggplot）：中位數，線段是 P25 到 P75，顏色是世代
 #'
 #' 只有這一回合時就是 autoplot(kits_vertical(), type = "median")。有之前回合的點時，用同一張圖畫
-#' 全部的列（x 軸是波次，因為摘要沒有實際月齡）：之前回合的點是空心、較淡，滑鼠移上去看回合。
+#' 全部的列（x 軸是波次，因為摘要沒有實際月齡）：之前回合的點畫成空心，圖下面寫一句說明。
 #' @param v kitsui_verticals() 的一個版本
 #' @noRd
 kitsui_vertical_plot <- function(v) {
@@ -392,18 +392,17 @@ kitsui_vertical_plot <- function(v) {
   if (unit != "months" && !is.null(tab)) tab$age_med <- NA_real_
   if (unit == "months" && (is.null(tab) || !any(tab$source == "earlier"))) {
     ticks <- kitsui_vertical_ticks(as.data.frame(v$vertical)$wave_m)
-    return(kitsui_vertical_axis(kitsui_plotly(ggplot2::autoplot(v$vertical, type = "median", age_ticks = ticks))))
+    return(kitsui_vertical_axis(ggplot2::autoplot(v$vertical, type = "median", age_ticks = ticks)))
   }
   keep <- c("cohort", "wave_m", "n", "median", "P25", "P75")
   obj <- as.data.frame(tab[keep])
   # 點畫在實際月齡的中位數；沒有的列（舊的固定檔）退回名義月齡
   obj$age_med <- kitsui_vertical_age(tab)
   obj <- structure(obj, class = class(v$vertical), scale = attr(v$vertical, "scale"))
-  p <- kitsui_plotly(ggplot2::autoplot(obj, type = "median", age_ticks = kitsui_vertical_ticks(tab$wave_m)))
-  p <- kitsui_vertical_axis(p, unit)
+  g <- ggplot2::autoplot(obj, type = "median", age_ticks = kitsui_vertical_ticks(tab$wave_m))
+  g <- kitsui_vertical_axis(g, unit)
   x <- if (kitsui_vertical_actual(tab)) as.numeric(tab$age_med) else tab$wave_m
-  p$x$data <- lapply(p$x$data, \(tr) kitsui_vertical_marks(tr, tab, x))
-  p
+  kitsui_vertical_marks(g, tab, x)
 }
 
 # 點的 x：實際月齡的中位數。一張圖只用一種月齡：有一列沒有實際月齡（0.3.11 以前的固定檔、
@@ -427,15 +426,14 @@ KITSUI_AGE_AXIS <- c(
   "Wave (months)" = "Age (months; nominal age of each wave)"
 )
 # 波次的單位不是月時，名義月齡的軸寫成 "Wave (years)" 或 "Wave (wave number)"
-kitsui_vertical_axis <- function(p, unit = "months") {
-  title <- p$x$layout$xaxis$title %||% p$x$layoutAttrs[[1]]$xaxis$title
-  if (is.list(title)) title <- title$text
-  if (!is.character(title) || !title %in% names(KITSUI_AGE_AXIS)) return(p)
+kitsui_vertical_axis <- function(g, unit = "months") {
+  title <- g$labels$x
+  if (!is.character(title) || length(title) != 1 || !title %in% names(KITSUI_AGE_AXIS)) return(g)
   text <- unname(KITSUI_AGE_AXIS[title])
   if (unit != "months" && title == "Wave (months)") {
     text <- paste0("Wave (", kitsui_wave_unit_en(unit), ")")
   }
-  plotly::layout(p, xaxis = list(title = text))
+  g + ggplot2::labs(x = text)
 }
 
 # x 軸的刻度（也是格線）：圖上有的每一個波次。kits 預設的刻度只到 96 個月，
@@ -444,22 +442,18 @@ kitsui_vertical_ticks <- function(waves) {
   sort(unique(waves[is.finite(waves)]))
 }
 
-# 一個世代的點：之前回合的點空心、較淡，滑鼠移上去多一行回合。只改畫點的 trace，
-# 而且點的 x 要和 tab 裡這個世代的列一一對上（順序相同），對不上就不改
+# 之前回合的點：在 kits 畫的點上面蓋一個白底的空心點（同世代的顏色與形狀：圓、方輪流），
+# 圖下面寫一句說明。沒有之前回合的點時不變
 # @param x tab 每一列的 x（實際月齡的中位數，或名義月齡）
-kitsui_vertical_marks <- function(tr, tab, x) {
-  if (!is.character(tr$name) || !grepl("markers", tr$mode %||% "")) return(tr)
-  at <- tab$cohort %in% tr$name
-  rows <- tab[at, ]
-  if (nrow(rows) == 0 || nrow(rows) != length(tr$x) ||
-      !isTRUE(all.equal(as.numeric(tr$x), as.numeric(x[at])))) return(tr)
-  old <- rows$source == "earlier"
-  symbol <- tr$marker$symbol %||% "circle"
-  tr$marker$symbol <- paste0(sub("-open$", "", symbol), ifelse(old, "-open", ""))
-  tr$marker$opacity <- ifelse(old, 0.6, 1)
-  tr$text <- paste0(tr$text %||% "", ifelse(
-    old, paste0("<br />Earlier round (fixed file): ", rows$round),
-    paste0("<br />This round: ", rows$round)
-  ))
-  tr
+kitsui_vertical_marks <- function(g, tab, x) {
+  old <- tab$source %in% "earlier"
+  if (!any(old)) return(g)
+  cohorts <- unique(as.character(tab$cohort))
+  d <- data.frame(x = x[old], y = tab$median[old], cohort = factor(tab$cohort[old], levels = cohorts))
+  d <- d[is.finite(d$x) & is.finite(d$y), , drop = FALSE]
+  open <- c(21, 22)[(match(as.character(d$cohort), cohorts) - 1) %% 2 + 1]
+  g +
+    ggplot2::geom_point(ggplot2::aes(.data$x, .data$y, colour = .data$cohort), data = d, shape = open,
+                        fill = "#FFFFFF", size = 2.5, stroke = 1, inherit.aes = FALSE, show.legend = FALSE) +
+    ggplot2::labs(caption = "Hollow points: earlier rounds (from the fixed file)")
 }

@@ -1,13 +1,6 @@
 # 各分頁共用、kitsUI 自己的小元件：檢查結果、表格、下載鈕、到 kitJoin
 # （說明框、提示框、狀態框、按鈕、細節列、用 R 怎麼做都用 kitDesign 的 kit_*()）
 
-#' 找不到 pandoc 時，頁面最上方的提醒
-#' @noRd
-kit_pandoc_notice <- function() {
-  kitDesign::kit_callout(KIT_PANDOC_MISSING, warn = TRUE, class = "kit-pandoc-notice",
-                         role = "alert")
-}
-
 #' 還沒有這一回合的題目校準：提醒，並連到 ②（按了切換分頁的是 input$go_items）
 #' @noRd
 ui_go_items <- function(ns) {
@@ -226,21 +219,19 @@ download_csv_ui <- function(session, id, label, table_fun, name,
   download_button_ui(session, id, label, name, "csv", write, class = class)
 }
 
-#' 下載鈕：plotly 圖存成單一 html（要 pandoc）
+#' 下載鈕：圖存成 PNG（kitsui_save_png()，和畫面同一張 ggplot）
 #'
-#' 找不到 pandoc 時，按鈕換成不能按的鈕與一句說明。
 #' 圖畫不出來時（req()、validate() 停下來或出錯）先不畫按鈕；在 renderUI() 裡讀圖，
 #' 圖畫得出來時按鈕自己出現。按下載時還是存不了：kitDesign 的下載跳出一次紅色通知（plot_save()）。
 #' @inheritParams download_csv_ui
-#' @param plot_fun 傳回 plotly 圖的函式（或 reactive）
+#' @param plot_fun 傳回 ggplot 的函式（或 reactive）
 #' @noRd
 download_plot_ui <- function(session, id, label, plot_fun, name) {
   if (is.function(plot_fun) && inherits(tryCatch(plot_fun(), error = \(e) e), "error")) {
     return(NULL)
   }
-  if (!kit_pandoc_ok()) return(ui_download_off(label, KIT_PANDOC_MISSING))
   write <- \(file) plot_save(plot_fun, file)
-  download_button_ui(session, id, label, name, "html", write)
+  download_button_ui(session, id, label, name, "png", write)
 }
 
 #' 放在 ui_download(ns(id)) 的位置：output[[paste0(id, "_ui")]] <- render_download_csv(...)
@@ -267,34 +258,21 @@ download_button_ui <- function(session, id, label, name, ext, content,
   kitDesign::kit_download_button(session, id, label, paste0(base, ".", ext), content, class = class)
 }
 
-#' 不能下載時：不能按的鈕與一句說明（例如找不到 pandoc）
-#' @noRd
-ui_download_off <- function(label, why) {
-  shiny::tags$span(
-    class = "kit-download-off",
-    shiny::tags$button(type = "button", class = paste("btn", kitDesign::kit_btn_class()),
-                       disabled = NA, shiny::icon("download"), label),
-    shiny::tags$small(class = "kit-hint kit-warn-text", why)
-  )
-}
-
-#' 存一張圖（kitsui_save_html()）；不行時用 kit_abort() 停下來
+#' 存一張圖（kitsui_save_png()）；不行時用 kit_abort() 停下來
 #'
 #' 通知由 kitDesign 的下載跳（一次）；圖畫不出來時說的是 validate() 的原因。
-#' @param p plotly 圖，或傳回它的函式
-#' @param pandoc_ok 找得到 pandoc 嗎
+#' @param p ggplot，或傳回它的函式
 #' @noRd
-plot_save <- function(p, file, pandoc_ok = kit_pandoc_ok()) {
-  if (!pandoc_ok) kitDesign::kit_abort(KIT_PANDOC_MISSING)
+plot_save <- function(p, file) {
   if (is.function(p)) p <- tryCatch(p(), error = \(e) e)
   if (inherits(p, "error") || is.null(p)) {
     why <- if (inherits(p, "error")) trimws(conditionMessage(p)) else ""
     # 原文：這張圖還沒有內容。請先完成這一頁的步驟。
     kitDesign::kit_abort(if (nzchar(why)) why else "\u9019\u5f35\u5716\u9084\u6c92\u6709\u5167\u5bb9\u3002\u8acb\u5148\u5b8c\u6210\u9019\u4e00\u9801\u7684\u6b65\u9a5f\u3002")
   }
-  out <- tryCatch(kitsui_save_html(p, file), error = \(e) e)
-  # 原文：存圖檔（HTML）
-  if (inherits(out, "error")) kitDesign::kit_abort(kit_error_text(out, "\u5b58\u5716\u6a94\uff08HTML\uff09"))
+  out <- tryCatch(kitsui_save_png(p, file), error = \(e) e)
+  # 原文：存圖檔（PNG）
+  if (inherits(out, "error")) kitDesign::kit_abort(kit_error_text(out, "\u5b58\u5716\u6a94\uff08PNG\uff09"))
   invisible(file)
 }
 

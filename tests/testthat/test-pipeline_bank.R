@@ -158,27 +158,19 @@ test_that("垂直連結圖：單位不是月時 x 軸是波次與單位；沒有
   two <- two_cohorts_linked()
   vs <- kitsui_verticals(two$round, two$df, two$fixed, "lan")
   expect_equal(vs$none$wave_unit, "months")
-  p <- plotly::plotly_build(kitsui_vertical_plot(vs$internal))
-  title <- \(p) {
-    t <- p$x$layout$xaxis$title
-    if (is.list(t)) t$text else t
-  }
-  expect_match(title(p), "^Age \\(months")
+  title <- \(p) p$labels$x
+  expect_match(title(kitsui_vertical_plot(vs$internal)), "^Age \\(months")
   fx <- two$fixed
   fx$version$wave_unit <- "years"
   vy <- kitsui_verticals(two$round, two$df, fx, "lan")
-  py <- plotly::plotly_build(kitsui_vertical_plot(vy$internal))
-  expect_equal(title(py), "Wave (years)")
+  expect_equal(title(kitsui_vertical_plot(vy$internal)), "Wave (years)")
   cap <- vertical_caption("internal", vy$internal)
   expect_match(cap, "同一年各世代的年齡不同")
   expect_no_match(cap, "應該靠在一起")
   expect_match(vertical_caption("internal", vs$internal), "同一個月齡兩個世代的點應該靠在一起")
   # ① 的作答設計圖：kits 寫 "Wave (months)" 的軸照單位改
-  rp <- plot(kitsui_resp(two$df, "lan M03"))
-  axis_titles <- \(p) {
-    b <- plotly::plotly_build(p)$x$layout
-    vapply(c("xaxis", "yaxis"), \(a) { t <- b[[a]]$title; if (is.list(t)) t$text %||% "" else t %||% "" }, "")
-  }
+  rp <- ggplot2::autoplot(kitsui_resp(two$df, "lan M03"))
+  axis_titles <- \(p) c(p$labels$x %||% "", p$labels$y %||% "")
   expect_true("Wave (months)" %in% axis_titles(rp))
   expect_identical(kitsui_wave_axis(rp, "months"), rp)
   yr <- axis_titles(kitsui_wave_axis(rp, "years"))

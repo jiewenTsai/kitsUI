@@ -251,10 +251,10 @@ mod_simple_server <- function(id) {
       shiny::req(length(p$problems) == 0)
       kitsui_simple_design(p)
     }, digits = 0)
-    output$design_plot <- plotly::renderPlotly({
+    output$design_plot <- kitsui_render_plot(\() {
       p <- shiny::req(prep())
       shiny::req(length(p$problems) == 0)
-      simple_design_plot(p)
+      kitsui_static(simple_design_plot(p))
     })
 
     kitDesign::kit_run_gate(session, output, missing = shiny::reactive({
@@ -390,9 +390,10 @@ mod_simple_server <- function(id) {
     output$scores <- kit_table(utils::head(quick_tables()$scores, 10))
     output$patterns <- kit_table(quick_tables()$patterns, digits = 0)
     output$table <- kit_table(tables()$table)
-    output$stability_plot <- plotly::renderPlotly(simple_stability_plot(res()$stability))
-    output$wright <- plotly::renderPlotly(simple_wright_plot(scored()))
-    output$growth <- plotly::renderPlotly(simple_growth_plot(scored()))
+    # 靜態圖（看整體就好；數字在旁邊的表）
+    output$stability_plot <- kitsui_render_plot(\() kitsui_static(simple_stability_plot(res()$stability)))
+    output$wright <- kitsui_render_plot(\() kitsui_static(simple_wright_plot(scored())))
+    output$growth <- kitsui_render_plot(\() kitsui_static(simple_growth_plot(scored())))
     output$reliability_note <- shiny::renderUI(simple_reliability_note(scored()$exclude, kitsui_simple_lost_waves(scored())))
     # 成長模式的語法跟著計分（排除題目後整波沒有能力值的波次不放）；不建議放進縱貫模式的波次寫在註解
     output$growth_code <- shiny::renderUI(simple_growth_ui(scored(), res()$reliability))
@@ -477,7 +478,7 @@ simple_design_ui <- function(ns, p) {
                     "\u984f\u8272\uff08\u5716\u4f8b\u7684 Pass\uff09\u662f\u5f97\u5206\u9ad8\u65bc\u6700\u4f4e\u5206\u7684\u4eba\u7684\u6bd4\u4f8b\uff0c\u8d8a\u6df1\u8d8a\u591a\u4eba\uff1b\u984c\u540d\u592a\u9577\u6642\u5716\u4e0a\u53ea\u5beb\u524d 7 \u500b\u5b57\u3002",
                     # 原文：共同題（每一波都有的題）把各波次接在同一把尺上，最好至少 3 題。
                     "\u5171\u540c\u984c\uff08\u6bcf\u4e00\u6ce2\u90fd\u6709\u7684\u984c\uff09\u628a\u5404\u6ce2\u6b21\u63a5\u5728\u540c\u4e00\u628a\u5c3a\u4e0a\uff0c\u6700\u597d\u81f3\u5c11 3 \u984c\u3002"),
-      plotly::plotlyOutput(ns("design_plot"), height = simple_plot_height(waves, extra = 160)),
+      shiny::plotOutput(ns("design_plot"), height = simple_plot_height(waves, extra = 160)),
       # 原文：每一格的列數
       kitDesign::kit_detail("\u6bcf\u4e00\u683c\u7684\u5217\u6578", shiny::tags$div(class = "kit-table-scroll",
                                                        shiny::tableOutput(ns("design")))),
@@ -510,7 +511,7 @@ simple_results_ui <- function(ns, res) {
              "\u4e0b\u9762\u7684\u8868\u662f\u984c\u76ee\u9069\u914d\uff1ainfit\u3001outfit \u5728 0.6\u20131.4 \u4e4b\u9593\u7b97\u9069\u914d\uff08Wright & Linacre, 1994\uff09\uff1b",
              # 原文：flag 不是 ok 的題，看看題意是否不清楚或和其他題測的不一樣。
              "flag \u4e0d\u662f ok \u7684\u984c\uff0c\u770b\u770b\u984c\u610f\u662f\u5426\u4e0d\u6e05\u695a\u6216\u548c\u5176\u4ed6\u984c\u6e2c\u7684\u4e0d\u4e00\u6a23\u3002"),
-      plotly::plotlyOutput(ns("wright"), height = "380px"),
+      shiny::plotOutput(ns("wright"), height = "380px"),
       simple_reverse_hint(res),
       scroll("fit"),
       shiny::tags$small(class = "kit-hint d-block",
@@ -549,7 +550,7 @@ simple_results_ui <- function(ns, res) {
              "\u6eff\u5206\u6216\u96f6\u5206\u7684\u4eba\u7279\u5225\u5927\u3002\u67d0\u4e00\u6ce2\u6c92\u4f86\u7684\u4eba\u90a3\u4e00\u6b04\u662f\u7a7a\u767d\u3002\u5404\u6ce2\u6b21\u505a\u7684\u984c\u4e0d\u4e00\u6a23\u4e5f\u5728\u540c\u4e00\u628a\u5c3a\u4e0a\uff0c",
              # 原文：這張表可以直接拿去跑 SEM（例如 lavaan、Mplus）。畫面只列前 10 人，全部請下載。
              "\u9019\u5f35\u8868\u53ef\u4ee5\u76f4\u63a5\u62ff\u53bb\u8dd1 SEM\uff08\u4f8b\u5982 lavaan\u3001Mplus\uff09\u3002\u756b\u9762\u53ea\u5217\u524d 10 \u4eba\uff0c\u5168\u90e8\u8acb\u4e0b\u8f09\u3002"),
-      if (multi) plotly::plotlyOutput(ns("growth"), height = "320px"),
+      if (multi) shiny::plotOutput(ns("growth"), height = "320px"),
       simple_reliability_ui(res),
       shiny::uiOutput(ns("reliability_note")),
       simple_exclude_ui(ns, res),
@@ -647,7 +648,7 @@ simple_stability_ui <- function(ns, res) {
   shiny::tagList(
     # 原文：共同題跨波穩定性
     shiny::h5("\u5171\u540c\u984c\u8de8\u6ce2\u7a69\u5b9a\u6027"),
-    plotly::plotlyOutput(ns("stability_plot"), height = simple_plot_height(nrow(st$items))),
+    shiny::plotOutput(ns("stability_plot"), height = simple_plot_height(nrow(st$items))),
     shiny::tags$small(class = "kit-hint d-block",
                       # 原文：圖例：pass 是「通過」，check 是「注意」，unclear 是「無法判斷」（差異大但不顯著）。
                       "\u5716\u4f8b\uff1apass \u662f\u300c\u901a\u904e\u300d\uff0ccheck \u662f\u300c\u6ce8\u610f\u300d\uff0cunclear \u662f\u300c\u7121\u6cd5\u5224\u65b7\u300d\uff08\u5dee\u7570\u5927\u4f46\u4e0d\u986f\u8457\uff09\u3002"),
@@ -894,25 +895,23 @@ simple_tables <- function(res) {
   )
 }
 
-# 每一題最大的差異，和 0.43 logit 的線（圖上的字用英文）
+# 每一題最大的差異，和 0.43 logit 的線（靜態圖；圖上的字用英文）
 simple_stability_plot <- function(st) {
   shiny::req(st)
   d <- st$items |>
     # 原文：通過 | 注意 | 無法判斷
     dplyr::mutate(status = c("\u901a\u904e" = "pass", "\u6ce8\u610f" = "check", "\u7121\u6cd5\u5224\u65b7" = "unclear")[.data$status],
                   item_id = unname(simple_plot_labels(.data$item_id)[.data$item_id]))
+  # 第一題在最上面
+  d$item_id <- factor(d$item_id, levels = rev(unique(d$item_id)))
   cols <- kitDesign::kit_chart_colors()
-  plotly::plot_ly(d, x = ~max_abs_diff, y = ~item_id, color = ~status, type = "bar",
-                  orientation = "h", colors = c(pass = cols[[1]], check = cols[[2]], unclear = cols[[3]])) |>
-    plotly::layout(
-      xaxis = list(title = "largest |difference| between two waves (logit)"),
-      yaxis = list(title = "", autorange = "reversed"),
-      shapes = list(list(type = "line", x0 = KITSUI_SIMPLE_DIF_SIZE, x1 = KITSUI_SIMPLE_DIF_SIZE,
-                         y0 = 0, y1 = 1, yref = "paper", line = list(dash = "dash"))),
-      annotations = list(list(x = KITSUI_SIMPLE_DIF_SIZE, y = 1, yref = "paper",
-                              text = "0.43 (ETS A)", showarrow = FALSE, yanchor = "bottom"))
-    ) |>
-    kitDesign::kit_plotly_style()
+  ggplot2::ggplot(d, ggplot2::aes(.data$max_abs_diff, .data$item_id, fill = .data$status)) +
+    ggplot2::geom_col(width = 0.7) +
+    ggplot2::geom_vline(xintercept = KITSUI_SIMPLE_DIF_SIZE, linetype = "dashed", colour = KITSUI_GG_INK) +
+    ggplot2::annotate("text", x = KITSUI_SIMPLE_DIF_SIZE, y = Inf, label = "0.43 (ETS A)", hjust = -0.05,
+                      vjust = 1.2, size = 3.5, colour = KITSUI_GG_INK) +
+    ggplot2::scale_fill_manual(values = c(pass = cols[[1]], check = cols[[2]], unclear = cols[[3]]), name = NULL) +
+    ggplot2::labs(x = "largest |difference| between two waves (logit)", y = NULL)
 }
 
 # 圖上的題名：太長（例如整句中文題目）會把圖的座標軸擠壞，取前 7 個字加「…」；
@@ -923,7 +922,7 @@ simple_plot_labels <- function(items) {
   stats::setNames(make.unique(short, sep = ""), items)
 }
 
-# 設計圖：kits 的 autoplot(kits_resp())，y 軸換成波次的名稱（圖上的字用英文）
+# 設計圖：kits 的 autoplot(kits_resp())，y 軸換成波次的名稱（靜態圖；圖上的字用英文）
 simple_design_plot <- function(p) {
   waves <- if (p$has_wave) p$waves else "all"
   time <- if (p$has_wave) p$persons$time else rep(1L, nrow(p$X))
@@ -931,10 +930,11 @@ simple_design_plot <- function(p) {
   colnames(X) <- simple_plot_labels(colnames(X))[colnames(X)]
   resp <- kits::kits_resp(X, persons = tibble::tibble(visit_id = rownames(X), wave_m = time))
   # kits 的 y 軸是波次（照 wave_m 排）；這裡的 wave_m 是第幾波，換成波次的名稱
-  g <- ggplot2::autoplot(resp) +
-    ggplot2::scale_y_discrete(labels = waves[sort(unique(time))]) +
-    ggplot2::labs(y = "Wave", title = "Design: the items of each wave (colour = share scoring 1 or more)")
-  kitsui_plotly(g)
+  kitsui_design_look(
+    ggplot2::autoplot(resp) +
+      ggplot2::scale_y_discrete(labels = waves[sort(unique(time))]) +
+      ggplot2::labs(y = "Wave", title = "Design: the items of each wave (colour = share scoring 1 or more)")
+  )
 }
 
 # Wright map：kits 的 autoplot(item, type = "wright")，能力值是每一列（一人一波）
@@ -942,7 +942,7 @@ simple_wright_plot <- function(res) {
   item <- res$item
   lab <- simple_plot_labels(unique(item$thresholds$item_id))
   item$thresholds$item_id <- unname(lab[item$thresholds$item_id])
-  kitsui_wright_legend(kitsui_plotly(ggplot2::autoplot(item, type = "wright", scores = res$scores)))
+  kitsui_wright_static(ggplot2::autoplot(item, type = "wright", scores = res$scores))
 }
 
 # 各波次能力值的中位數與 P25、P75：kits 的 autoplot(kits_vertical(), type = "median")
@@ -952,12 +952,11 @@ simple_growth_plot <- function(res) {
   s <- res$scores
   v <- kits::kits_vertical(data.frame(theta = s$theta, wave_m = s$time))
   # x 軸換成波次的名稱（kits 的 x 尺度換掉，ggplot2 會說「已經有 x 尺度」，不必顯示）
-  g <- suppressMessages(
+  suppressMessages(
     ggplot2::autoplot(v, type = "median", age_ticks = seq_along(waves)) +
       ggplot2::scale_x_continuous(breaks = seq_along(waves), labels = waves) +
       ggplot2::labs(x = "Wave", y = "ability (logit)", title = "Ability of each wave: median (bars = P25 to P75)")
   )
-  kitsui_plotly(g)
 }
 
 # 判斷依據：跨波穩定性的判斷規則、限制與文獻

@@ -41,9 +41,7 @@ kit_test_dl_csv <- function(output, session, id) {
   readr::read_csv(kit_test_dl_file(output, session, id), show_col_types = FALSE)
 }
 
-# 測試時用 Quarto 附的 pandoc（有裝 Quarto 時），圖才能存成 html
-kit_test_local_pandoc <- function(frame = parent.frame()) {
-  pandoc <- "/opt/quarto/bin/tools/x86_64"
-  if (dir.exists(pandoc)) withr::local_envvar(RSTUDIO_PANDOC = pandoc, .local_envir = frame)
-  invisible(kit_pandoc_ok())
+# 下載的圖是 PNG 嗎（檔頭的 8 個位元組）
+is_png <- function(path) {
+  identical(readBin(path, "raw", 8), as.raw(c(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)))
 }

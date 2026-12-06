@@ -43,7 +43,7 @@ test_that("示範資料：預設什麼都不勾，只有中性的提示（不是
     expect_match(output$next_step$html, "下一步：題目校準 →")
     expect_match(code_of(output$code), "kits_resp")
     session$setInputs(design_scale = "lan M03")
-    expect_s3_class(design_plot(), "plotly")
+    expect_true(inherits(design_plot(), "ggplot"))
   })
 })
 
@@ -205,11 +205,9 @@ test_that("作答設計：換一個列數相同的新檔案時重新整理（不
     expect_null(output$design_dl)
     session$setInputs(waves = "M03 3", design_scale = "lan M03")
     ra <- design_resp()
-    expect_match(output$design_dl$html, "下載作答設計圖（HTML）")
-    if (kit_pandoc_ok()) {
-      href <- kit_link_attr(output$design_dl$html, session$ns("dl_design"), "href")
-      expect_match(href, "/design_lan_M03\\.html\\?")
-    }
+    expect_match(output$design_dl$html, "下載作答設計圖（PNG）")
+    href <- kit_link_attr(output$design_dl$html, session$ns("dl_design"), "href")
+    expect_match(href, "/design_lan_M03\\.png\\?")
     session$setInputs(file = upload_input(pb, "b.csv"))
     rb <- design_resp()
     expect_equal(nrow(checked()$df), nrow(a))
@@ -218,7 +216,7 @@ test_that("作答設計：換一個列數相同的新檔案時重新整理（不
   })
 })
 
-test_that("下載的檔名：responses_<名稱>.csv、design_<量尺>.html", {
+test_that("下載的檔名：responses_<名稱>.csv、design_<量尺>.png", {
   shiny::testServer(mod_data_server, args = list(goto = \(tab) NULL), {
     session$setInputs(source = "demo", domains = "lan", waves = "M03 3", round_label = "",
                       design_scale = "lan M03")
@@ -238,7 +236,7 @@ test_that("下載的檔名：responses_<名稱>.csv、design_<量尺>.html", {
     session$setInputs(round_label = "R7")
     expect_match(output$dl_data_ui$html, 'download="responses_R7.csv"')
     expect_equal(kit_test_download_name(session, "dl_data"), "responses_R7.csv")
-    if (kit_pandoc_ok()) expect_match(output$design_dl$html, 'download="design_lan_M03.html"')
+    expect_match(output$design_dl$html, 'download="design_lan_M03.png"')
   })
 })
 
@@ -453,11 +451,12 @@ test_that("頁面：「加一個新的波次」預設收起來；欄位表只有
   expect_false(grepl("（csv）|（html）|固定集|漂移|人次", html))
 })
 
-# 作答設計圖上一題各波次的通過比例：從滑鼠提示讀（"Item: lana01<br />...<br />pass: 0.157"）
+# 作答設計圖上一題各波次的通過比例：從圖的資料讀（pass 欄），取到三位
 design_pass <- function(p, item) {
-  txt <- unlist(lapply(plotly::plotly_build(p)$x$data, \(tr) as.character(tr$text)))
-  txt <- txt[!is.na(txt) & grepl(paste0(": ", item, "<br />"), txt, fixed = TRUE)]
-  sort(as.numeric(sub("^.*pass: ([0-9.]+).*$", "\\1", txt)))
+  d <- as.data.frame(p$data)
+  col <- names(d)[vapply(d, \(x) any(as.character(x) == item, na.rm = TRUE), NA)][1]
+  v <- d$pass[as.character(d[[col]]) == item]
+  sort(round(v[!is.na(v)], 3))
 }
 
 test_that("作答設計圖：通過比例照固定檔的通過步驟；有不是 1 的題時一句說明", {

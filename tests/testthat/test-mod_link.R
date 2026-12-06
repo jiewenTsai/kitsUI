@@ -120,8 +120,6 @@ test_that("舊的固定檔沒有各波次摘要：一個世代的回合說明摘
 
 test_that("借用另一世代題庫的回合（只有 M03 60 個月）：垂直連結畫得出之前回合兩個世代的點", {
   skip_on_cran()
-  # 垂直連結圖的下載（HTML）要 pandoc
-  withr::local_envvar(RSTUDIO_PANDOC = "/opt/quarto/bin/tools/x86_64")
   b <- borrow_chain()
   args <- link_args(b$r2, b$df2, b$fixed)
   shiny::testServer(mod_link_server, args = args, {
@@ -135,13 +133,12 @@ test_that("借用另一世代題庫的回合（只有 M03 60 個月）：垂直�
     expect_setequal(tab$cohort[tab$source == "earlier"], c("M03", "M36"))
     expect_match(output$vertical_body$html, "vertical_internal_plot")
     html <- output$vertical_internal_dl_ui$html
-    expect_match(html, "下載這張垂直連結圖（HTML）")
+    expect_match(html, "下載這張垂直連結圖（PNG）")
     expect_match(kit_link_attr(html, session$ns("vertical_internal_dl"), "href"),
-                 "/vertical_motor_internal\\.html\\?")
+                 "/vertical_motor_internal\\.png\\?")
     res <- kit_test_download(session, "vertical_internal_dl")
-    expect_equal(res$status, 200)
-    expect_equal(res$content_type, "text/html; charset=UTF-8")
-    expect_true(file.exists(res$content$file))
+    expect_equal(res$status %||% 200, 200)
+    expect_true(is_png(res$content$file))
   })
 })
 
@@ -181,7 +178,6 @@ test_that("錨題不到 3 個時不能做外部連結，顯示錨題數與 kits 
 
 test_that("兩個世代都在這一回合時可以做獨立檢核；下載連結圖", {
   skip_on_cran()
-  withr::local_envvar(RSTUDIO_PANDOC = "/opt/quarto/bin/tools/x86_64")
   both <- both_cohorts()
   args <- link_args(both$round, both$df, kitsui_fixed_empty())
   shiny::testServer(mod_link_server, args = args, {
@@ -197,7 +193,7 @@ test_that("兩個世代都在這一回合時可以做獨立檢核；下載連結
     expect_false(grepl("空心", body))
     expect_match(body, "還沒有內部連結")
     expect_true(file.exists(kit_test_dl_file(output, session, "vertical_none_dl")))
-    expect_equal(kit_test_download_name(session, "vertical_none_dl"), "vertical_lan_none.html")
+    expect_equal(kit_test_download_name(session, "vertical_none_dl"), "vertical_lan_none.png")
     session$setInputs(make_internal = 1)
     expect_s3_class(vertical()$internal$vertical, "kits_vertical")
     expect_equal(vertical()$internal$scale, "lan M03")
@@ -223,8 +219,9 @@ test_that("兩個世代都在這一回合時可以做獨立檢核；下載連結
     expect_match(html, "<details>")
     expect_match(output$check_print, "same-age groups")
     expect_true(file.exists(kit_test_dl_file(output, session, "internal_plot_dl")))
-    expect_equal(kit_test_download_name(session, "internal_plot_dl"), "link_lan_M36.html")
-    expect_match(output$internal_plot_dl_ui$html, "下載內部連結圖（HTML）")
+    expect_equal(kit_test_download_name(session, "internal_plot_dl"), "link_lan_M36.png")
+    expect_match(output$internal_plot_dl_ui$html, "下載內部連結圖（PNG）")
+    expect_true(is_png(kit_test_dl_file(output, session, "internal_plot_dl")))
     points <- kit_test_dl_file(output, session, "internal_points_dl")
     expect_gt(nrow(readr::read_csv(points, show_col_types = FALSE)), 0)
     expect_equal(kit_test_download_name(session, "internal_points_dl"), "link_lan_M36_points.csv")

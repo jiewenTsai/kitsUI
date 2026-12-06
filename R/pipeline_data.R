@@ -48,19 +48,15 @@ kitsui_wave_unit_en <- function(unit = "months") {
   switch(unit, years = "years", waves = "wave number", "months")
 }
 
-#' kits 的圖（plotly）上寫著 "Wave (months)" 的軸，照波次單位改成 "Wave (years)" 等（例如 ① 的作答設計圖）
+#' kits 的圖（ggplot）上寫著 "Wave (months)" 的軸，照波次單位改成 "Wave (years)" 等（例如 ① 的作答設計圖）
 #' @noRd
-kitsui_wave_axis <- function(p, unit = "months") {
-  if (unit == "months") return(p)
+kitsui_wave_axis <- function(g, unit = "months") {
+  if (unit == "months") return(g)
   new <- paste0("Wave (", kitsui_wave_unit_en(unit), ")")
-  for (ax in c("xaxis", "yaxis")) {
-    title <- p$x$layout[[ax]]$title %||% p$x$layoutAttrs[[1]][[ax]]$title
-    if (is.list(title)) title <- title$text
-    if (identical(title, "Wave (months)")) {
-      p <- do.call(plotly::layout, c(list(p), stats::setNames(list(list(title = new)), ax)))
-    }
+  for (ax in c("x", "y")) {
+    if (identical(g$labels[[ax]], "Wave (months)")) g <- g + do.call(ggplot2::labs, stats::setNames(list(new), ax))
   }
-  p
+  g
 }
 
 # 資料一定要有的欄位（資料約定）

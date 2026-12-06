@@ -412,28 +412,34 @@ mod_items_server <- function(id, data, goto) {
           "\u9019\u500b\u91cf\u5c3a\u6c92\u6709\u984c\u5eab\uff0c\u662f\u81ea\u7531\u6821\u6e96\uff0c\u6c92\u6709\u504f\u79fb\u628a\u95dc\u5716\u3002"
         }))
       }
-      # 依類別上色的圖（分數、波次）換成 KIT 的類別色（kit_chart_categorical()）
+      # 靜態圖照 kits 的 autoplot()；偏移把關圖是 kitsUI 的 ggplot（畫面上轉成 plotly）
       # 原文：畫圖中…
-      p <- shiny::withProgress(message = "\u756b\u5716\u4e2d\u2026", value = 0.5, tryCatch(switch(
+      p <- shiny::withProgress(message = "\u756b\u5716\u4e2d\u2026", value = 0.5, tryCatch(kitsui_gg_check(switch(
         type,
-        wright = kitsui_wright_legend(kitsui_plotly(ggplot2::autoplot(x$item, type = "wright", scores = scores()))),
-        observed = kit_chart_categorical(
-          kitsui_plotly(ggplot2::autoplot(x$item, type = "observed", data = x$X, group = "wave",
-                                          persons = persons(), scores = scores(), items = shown())),
-          skip = "Model"
-        ),
+        wright = kitsui_wright_static(ggplot2::autoplot(x$item, type = "wright", scores = scores())),
+        observed = ggplot2::autoplot(x$item, type = "observed", data = x$X, group = "wave",
+                                     persons = persons(), scores = scores(), items = shown()),
         fit = items_fit_plot(x$item$itemfit),
         drift = kitsui_drift_plot(x$drift, status()$tab),
-        kit_chart_categorical(kitsui_plotly(ggplot2::autoplot(x$item, type = "category", items = shown())))
-      ), error = \(e) e))
+        ggplot2::autoplot(x$item, type = "category", items = shown())
+      )), error = \(e) e))
       if (inherits(p, "error")) {
         # 原文：這張圖畫不出來。請換一種圖或別的量尺；R 的原文：
         shiny::validate("\u9019\u5f35\u5716\u756b\u4e0d\u51fa\u4f86\u3002\u8acb\u63db\u4e00\u7a2e\u5716\u6216\u5225\u7684\u91cf\u5c3a\uff1bR \u7684\u539f\u6587\uff1a", conditionMessage(p))
       }
       # 圖的字照 kits 的英文（資料與題號不動）；最後套上 KIT 的樣子
-      kitDesign::kit_plotly_style(p)
+      kitsui_static(p)
     })
-    output$plot <- plotly::renderPlotly(plot_obj())
+    # 偏移把關圖要用滑鼠看是哪一題：plotly；其他是靜態圖（兩個輸出照圖的種類顯示一個）
+    is_drift <- \() identical(input$plot_type, "drift")
+    output$plot <- kitsui_render_plot(\() {
+      shiny::req(!is_drift())
+      plot_obj()
+    })
+    output$plot_drift <- plotly::renderPlotly({
+      shiny::req(is_drift())
+      kitDesign::kit_plotly_style(kitsui_plotly(plot_obj()))
+    })
 
     # 檔名跟著量尺、圖的種類（還沒選圖時是第一種）與畫的題
     name <- \(what) \() paste0(what, "_", sel()$scale)
@@ -447,8 +453,8 @@ mod_items_server <- function(id, data, goto) {
       output[[paste0(id, "_ui")]] <- render_download_csv(session, id, label, table_fun, file)
     }
     output$dl_plot_ui <- render_download_plot(
-      # 原文：下載這張圖（HTML，畫的是上面選的題）
-      session, "dl_plot", "\u4e0b\u8f09\u9019\u5f35\u5716\uff08HTML\uff0c\u756b\u7684\u662f\u4e0a\u9762\u9078\u7684\u984c\uff09", plot_obj, plot_name
+      # 原文：下載這張圖（PNG，畫的是上面選的題）
+      session, "dl_plot", "\u4e0b\u8f09\u9019\u5f35\u5716\uff08PNG\uff0c\u756b\u7684\u662f\u4e0a\u9762\u9078\u7684\u984c\uff09", plot_obj, plot_name
     )
     # 原文：下載題目參數（CSV）
     csv_dl("dl_coef", "\u4e0b\u8f09\u984c\u76ee\u53c3\u6578\uff08CSV\uff09", coef_csv, name("item_coef"))
@@ -531,7 +537,10 @@ items_result_ui <- function(ns, sc, pick, n_rows = length(sc), has_attention = T
     shiny::uiOutput(ns("plot_help")),
     shiny::uiOutput(ns("plot_items_ui")),
     shiny::uiOutput(ns("plot_note")),
-    plotly::plotlyOutput(ns("plot"), height = "520px"),
+    # 偏移把關圖是 plotly（看每一點是哪一題），其他是靜態圖
+    shiny::conditionalPanel("input.plot_type != 'drift'", ns = ns, shiny::plotOutput(ns("plot"), height = "520px")),
+    shiny::conditionalPanel("input.plot_type == 'drift'", ns = ns,
+                            plotly::plotlyOutput(ns("plot_drift"), height = "520px")),
     dl(ns("dl_plot")),
     kitDesign::kit_details_row(
       kitDesign::kit_detail(
@@ -1414,30 +1423,36 @@ items_picker_ui <- function(ns, ids, shown) {
 
 #' 適配度圖：infit 與 outfit 各自上色（kits 的圖用整題的 flag，infit 好好的也會是橘色）
 #'
-#' 用 kits 的 autoplot()：只留 infit（outfit 設成 NA）畫一次，只留 outfit 畫一次，再把點放在一起。
-#' 圖例是「infit: ok」「outfit: underfit」這樣，顏色只看那個統計量。
+#' 用 kits 的 autoplot()：只留 infit（outfit 設成 NA）算一次，只留 outfit 算一次，flag 就只看那個統計量；
+#' 兩張圖的點放在同一張圖。圖例是「infit: ok」「outfit: underfit」這樣；標題、軸、範圍的帶子照 kits。
 #' @param itemfit kits_item()$itemfit
+#' @param range 合理的範圍（和 kits 的 autoplot() 預設一樣）
 #' @noRd
-items_fit_plot <- function(itemfit) {
+items_fit_plot <- function(itemfit, range = c(0.6, 1.4)) {
   one <- \(keep) {
     x <- itemfit
     x[[setdiff(c("infit", "outfit"), keep)]] <- NA_real_
-    p <- kitsui_plotly(ggplot2::autoplot(x, type = keep))
-    # 有名字的是點（灰色的範圍帶子沒有名字）；名字前面加上統計量
-    p$x$data <- lapply(p$x$data, \(tr) {
-      if (!is.character(tr$name) || !nzchar(tr$name)) return(tr)
-      # 名字後面的統計量（形狀的圖例）拿掉，改放在前面：infit: ok
-      flag <- sub(paste0(" · ", keep, "$"), "", tr$name)
-      tr$name <- tr$legendgroup <- paste0(keep, ": ", flag)
-      tr
-    })
-    p
+    ggplot2::autoplot(x, type = keep, range = range)
   }
-  p <- one("infit")
-  out <- one("outfit")$x$data
-  named <- vapply(out, \(tr) is.character(tr$name) && nzchar(tr$name), NA)
-  p$x$data <- c(p$x$data, out[named])
-  p
+  gi <- one("infit")
+  go <- one("outfit")
+  d <- rbind(as.data.frame(gi$data), as.data.frame(go$data))
+  d$flag <- as.character(d$flag)
+  d$stat <- as.character(d$stat)
+  grid <- expand.grid(flag = c("underfit", "overfit", "ok"), stat = c("infit", "outfit"), stringsAsFactors = FALSE)
+  grid <- grid[paste(grid$stat, grid$flag) %in% paste(d$stat, d$flag), , drop = FALSE]
+  lab <- paste0(grid$stat, ": ", grid$flag)
+  d$legend <- factor(paste0(d$stat, ": ", d$flag), levels = lab)
+  cols <- c(underfit = kit_chart_role("moved"), overfit = kit_chart_role("fixed"), ok = kitDesign::kit_chart_neutral())
+  ggplot2::ggplot(d, ggplot2::aes(.data$item_id, .data$value)) +
+    ggplot2::annotate("rect", xmin = -Inf, xmax = Inf, ymin = range[1], ymax = range[2],
+                      fill = kitDesign::kit_chart_neutral(), alpha = 0.15) +
+    ggplot2::geom_point(ggplot2::aes(colour = .data$legend, shape = .data$legend), size = 2.5) +
+    ggplot2::scale_colour_manual(values = stats::setNames(unname(cols[grid$flag]), lab), name = NULL) +
+    ggplot2::scale_shape_manual(values = stats::setNames(ifelse(grid$stat == "infit", 16, 15), lab), name = NULL) +
+    ggplot2::scale_x_discrete(drop = FALSE) +
+    ggplot2::labs(x = gi$labels$x, y = gi$labels$y, title = gi$labels$title) +
+    ggplot2::theme(axis.text.x = ggplot2::element_text(angle = 90, hjust = 1, vjust = 0.5))
 }
 
 #' 「固定了哪些題」：兩句話（題數、核對）、不是固定的題的表，全部固定的題收在 <details> 裡

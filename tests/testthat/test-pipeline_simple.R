@@ -348,10 +348,11 @@ test_that("成長模式的程式能跑（lavaan）", {
 test_that("Wright map 的圖例照圖上的高低：Person-waves 最上面，Step 2 在 Step 1 上面", {
   res <- kitsui_simple_run(demo_prep())
   w <- simple_wright_plot(res)
-  rank <- vapply(w$x$data, \(t) t$legendrank, numeric(1))
-  names(rank) <- vapply(w$x$data, \(t) t$name, "")
-  expect_lt(rank[["Person-waves"]], rank[["Step 2"]])
-  expect_lt(rank[["Step 2"]], rank[["Step 1"]])
+  expect_s3_class(w, "patchwork")
+  # 步驟的圖例倒過來排（Step 2 在 Step 1 上面，和圖上的高低一樣）
+  rev <- vapply(kitsui_gg_parts(w), \(p) isTRUE(p$guides$guides$shape$params$reverse), NA)
+  expect_true(any(rev))
+  expect_silent(kitsui_gg_check(kitsui_static(w)))
 })
 
 test_that("測驗資訊：題數、人數、地板、天花板、α、ω、分離信度、Bechger 信度，每一波一列", {

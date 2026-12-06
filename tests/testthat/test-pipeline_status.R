@@ -125,36 +125,42 @@ test_that("最大差的寫法", {
 test_that("偏移把關圖：點照狀態上色，帶子外的步驟就是 kits 拿掉的步驟", {
   x <- chain_status("24")
   drift <- x$round$drift[["lan M03"]]
-  p <- kitsui_drift_plot(drift, x$tab)
+  g <- kitsui_drift_plot(drift, x$tab)
+  expect_true(inherits(g, "ggplot"))
+  # 畫面上轉成 plotly（滑鼠看每一點是哪一題）
+  p <- kitsui_plotly(g)
   expect_s3_class(p, "plotly")
-  names <- purrr::map_chr(p$x$data, \(tr) as.character(tr$name)[1])
-  expect_match(names[1], "Grey band")
-  # 帶子的中線（判斷用的虛線），然後是 kits 拿掉偏移步驟之後的線
-  expect_match(names[2], "Judging line")
-  expect_identical(p$x$data[[2]]$line$dash, "dash")
-  expect_match(names[3], "Final line")
+  names <- purrr::map_chr(p$x$data, \(tr) as.character(tr$name %||% "")[1])
+  expect_true(any(grepl("Grey band", names)))
+  # 帶子的中線（判斷用的虛線）與 kits 拿掉偏移步驟之後的線（實線）
+  judging <- p$x$data[[grep("Judging line", names)[1]]]
+  expect_identical(judging$line$dash, "dash")
+  expect_true(any(grepl("Final line", names)))
   expect_true(all(c("Fixed (bank value)", "Drifted -> new version",
                     "Step not judged (too few people above/below)") %in%
                     names))
-  # 沒有判斷的步驟：hover 寫題的狀態（例如 lana03 步驟上下的人不夠，固定在題庫的值）
+  # 沒有判斷的步驟：提示寫題的狀態（例如 lana03 步驟上下的人不夠，固定在題庫的值）
   open <- p$x$data[[match("Step not judged (too few people above/below)", names)]]
-  expect_true(any(grepl("^lana03 step 1<br>Fixed \\(not judged, bank value\\)", open$hovertext)))
-  expect_true(all(grepl("Step not judged", open$hovertext)))
+  expect_true(any(grepl("^lana03 step 1<br>Fixed \\(not judged, bank value\\)", open$text)))
+  expect_true(all(grepl("Step not judged", open$text)))
   moved <- p$x$data[[match("Drifted -> new version", names)]]
-  expect_true(all(grepl("^lana05 step", moved$hovertext)))
-  expect_match(moved$hovertext[1], "Bank threshold \\(fixed value\\)")
-  expect_match(moved$hovertext[1], "Free trial threshold")
+  expect_true(all(grepl("^lana05 step", moved$text)))
+  expect_match(moved$text[1], "Bank threshold \\(fixed value\\)")
+  expect_match(moved$text[1], "Free trial threshold")
   # 判斷的步驟寫離判斷用的線多遠與界線；沒有判斷的步驟不寫
-  expect_true(any(grepl("Distance from judging line: [0-9.]+ \\(limit [0-9.]+\\)", moved$hovertext)))
-  expect_false(any(grepl("Distance from judging line", open$hovertext)))
+  expect_true(any(grepl("Distance from judging line: [0-9.]+ \\(limit [0-9.]+\\)", moved$text)))
+  expect_false(any(grepl("Distance from judging line", open$text)))
+  # 線與帶子沒有提示
+  expect_true(identical(judging$hoverinfo, "skip"))
   # 軸與標題說清楚：點是固定之前的試算
-  lay <- plotly::plotly_build(p)$x$layout
-  expect_match(lay$title$text, "Drift check before fixing")
-  expect_match(lay$xaxis$title$text, "free trial this round \\(before fixing")
-  expect_match(lay$yaxis$title$text, "Bank threshold \\(fixed value\\)")
+  expect_match(g$labels$title, "Drift check before fixing")
+  expect_match(g$labels$x, "free trial this round \\(before fixing")
+  expect_match(g$labels$y, "Bank threshold \\(fixed value\\)")
+  # 靜態也畫得出來（下載的 PNG）
+  expect_silent(kitsui_gg_check(kitsui_static(g)))
   # 圖上的字都是英文（題號等使用者的資料除外）
-  txt <- c(unlist(lay[c("title", "xaxis", "yaxis")]), names,
-           unlist(purrr::map(p$x$data, "hovertext")))
+  txt <- c(unlist(g$labels[c("title", "x", "y")]), names,
+           unlist(purrr::map(p$x$data, "text")))
   expect_false(any(grepl("[\u3000-\u9fff]", txt)))
   # 帶子：判斷的步驟在帶子外 <=> 被拿掉
   pts <- as.data.frame(drift$points)

@@ -405,6 +405,21 @@ link_next_text <- function(fixed, ready, d) {
   paste0("\u56fa\u5b9a\u6a94\u88e1\u6709 ", n, " \u689d\u9023\u7d50\u3002", na, left %||% "", "\u4e0b\u4e00\u6b65\u662f\u8a55\u5206\u3002")
 }
 
+#' 連結圖（ggplot）：kits 的 autoplot(link)，每一點加上滑鼠提示（題號:步驟、兩個量尺上的值、留下或拿掉）
+#'
+#' 提示放在一層看不見的點（text 美學，ggplot2 不認得，靜態圖不畫它）；kitsui_plotly() 轉成 plotly 時用。
+#' @noRd
+kitsui_link_plot <- function(link) {
+  pts <- as.data.frame(link$points)
+  pts$hover <- sprintf("%s<br>From: %.2f<br>To: %.2f<br>%s", pts$id, pts$from, pts$to,
+                       ifelse(pts$dropped %in% TRUE, "Dropped", "Kept"))
+  tips <- suppressWarnings(ggplot2::geom_point(
+    ggplot2::aes(.data$from, .data$to, text = .data$hover), data = pts,
+    alpha = 0, size = 3, inherit.aes = FALSE, show.legend = FALSE
+  ))
+  ggplot2::autoplot(link) + tips
+}
+
 #' 一條連結的輸出：圖、下載圖與點（key 是 "internal" 或 "d"）
 #' @param link reactive：kits_link；name reactive：下載的檔名（畫按鈕時讀，變了按鈕重畫）
 #' @noRd
@@ -412,12 +427,13 @@ link_outputs <- function(output, session, key, link, name) {
   out <- \(x) paste0(key, "_", x)
   # 原文：外部連結 | 內部連結
   kind <- if (key == "d") "\u5916\u90e8\u9023\u7d50" else "\u5167\u90e8\u9023\u7d50"
-  # 畫面與下載的 HTML 是同一張圖：kits 的 autoplot() 轉成 plotly，套上 KIT 的樣子
-  p <- shiny::reactive(kitDesign::kit_plotly_style(kitsui_plotly(ggplot2::autoplot(shiny::req(link())))))
-  output[[out("plot")]] <- plotly::renderPlotly(p())
+  # 畫面與下載的 PNG 是同一張圖：kits 的 autoplot() 加上每一點的滑鼠提示（題號與步驟）；
+  # 畫面上轉成 plotly，套上 KIT 的樣子
+  g <- shiny::reactive(kitsui_static(kitsui_link_plot(shiny::req(link()))))
+  output[[out("plot")]] <- plotly::renderPlotly(kitDesign::kit_plotly_style(kitsui_plotly(g())))
   output[[out("plot_dl_ui")]] <- render_download_plot(
-    # 原文：下載 | 圖（HTML）
-    session, out("plot_dl"), paste0("\u4e0b\u8f09", kind, "\u5716\uff08HTML\uff09"), p, name
+    # 原文：下載 | 圖（PNG）
+    session, out("plot_dl"), paste0("\u4e0b\u8f09", kind, "\u5716\uff08PNG\uff09"), g, name
   )
   output[[out("points_dl_ui")]] <- render_download_csv(
     # 原文：下載 | 的點（CSV）
@@ -438,16 +454,16 @@ link_outputs <- function(output, session, key, link, name) {
 vertical_outputs <- function(output, session, stage, vertical, domain) {
   force(stage)
   id <- \(x) paste0("vertical_", stage, "_", x)
+  # 靜態圖；世代依序取 kits 的類別色（三個分頁的世代順序相同，同一個世代同一個顏色）
   p <- shiny::reactive({
     v <- vertical()[[stage]]
     shiny::req(v$vertical)
-    # 世代依序取 KIT 的類別色（三個分頁同一個世代同一個顏色）
-    kitDesign::kit_plotly_style(kit_chart_categorical(kitsui_vertical_plot(v)))
+    kitsui_static(kitsui_gg_check(kitsui_vertical_plot(v)))
   })
-  output[[id("plot")]] <- plotly::renderPlotly(p())
+  output[[id("plot")]] <- kitsui_render_plot(p)
   output[[id("dl_ui")]] <- render_download_plot(
-    # 原文：下載這張垂直連結圖（HTML）
-    session, id("dl"), "\u4e0b\u8f09\u9019\u5f35\u5782\u76f4\u9023\u7d50\u5716\uff08HTML\uff09", p,
+    # 原文：下載這張垂直連結圖（PNG）
+    session, id("dl"), "\u4e0b\u8f09\u9019\u5f35\u5782\u76f4\u9023\u7d50\u5716\uff08PNG\uff09", p,
     \() paste0("vertical_", domain(), "_", stage)
   )
 }
@@ -666,8 +682,9 @@ link_coef_table <- function(tab) {
 }
 
 #' 圖的位置：圖還沒畫好時，底下先顯示一句「正在畫」（畫好後被圖蓋住）
+#' @param static 靜態圖（垂直連結圖）；FALSE 是 plotly（連結圖，滑鼠看每一點是哪一題）
 #' @noRd
-link_plot_box <- function(id, wait, height = "420px") {
+link_plot_box <- function(id, wait, height = "420px", static = FALSE) {
   shiny::tags$div(
     style = "position: relative;",
     shiny::tags$div(
@@ -677,7 +694,7 @@ link_plot_box <- function(id, wait, height = "420px") {
     ),
     shiny::tags$div(
       style = "position: relative; z-index: 1;",
-      plotly::plotlyOutput(id, height = height)
+      if (static) shiny::plotOutput(id, height = height) else plotly::plotlyOutput(id, height = height)
     )
   )
 }
@@ -824,7 +841,7 @@ vertical_tab_ui <- function(ns, stage, v) {
   shiny::tagList(
     shiny::tags$p(class = "kit-hint kit-tab-caption", vertical_caption(stage, v)),
     # 原文：正在畫垂直連結圖…
-    link_plot_box(id("plot"), "\u6b63\u5728\u756b\u5782\u76f4\u9023\u7d50\u5716\u2026", "460px"),
+    link_plot_box(id("plot"), "\u6b63\u5728\u756b\u5782\u76f4\u9023\u7d50\u5716\u2026", "460px", static = TRUE),
     if (!is.null(v$note)) kitDesign::kit_callout(v$note, warn = TRUE),
     if (!is.null(kitsui_vertical_dropped_note(v$vertical, v$wave_unit %||% "months"))) {
       shiny::tags$p(class = "kit-hint",

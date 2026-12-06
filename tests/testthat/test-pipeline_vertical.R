@@ -60,16 +60,25 @@ test_that("摘要和 kits_vertical() 的 n、P25、中位數、P75 完全相同�
   expect_identical(ws$age_med, kv$age_med)
 })
 
+# 圖上每一層的 x（點、線段）
+vertical_xs <- function(g) {
+  b <- ggplot2::ggplot_build(g)
+  x <- unlist(lapply(b$data, \(d) d$x))
+  unique(x[is.finite(x)])
+}
+
+# 圖的 x 軸刻度（kits 的 age_ticks）
+vertical_breaks <- function(g) unlist(g$scales$get_scales("x")$breaks)
+
 test_that("垂直圖畫在實際月齡的中位數；有一回合沒有實際月齡時，整張用名義月齡（不混用）", {
   r8 <- round8()
   lk <- linked()
   v <- kitsui_verticals(r8$round, r8$df, lk$fixed, "lan")$external
   tab <- v$table
   expect_true(all(is.finite(tab$age_med)))
-  built <- plotly::plotly_build(kitsui_vertical_plot(v))$x
-  xs <- unlist(purrr::map(purrr::keep(built$data, \(tr) tr$name %in% c("M03", "M36")), "x"))
-  expect_setequal(round(xs, 8), round(tab$age_med, 8))
-  expect_equal(built$layout$xaxis$title, "Age (months; median actual age of each wave)")
+  g <- kitsui_vertical_plot(v)
+  expect_setequal(round(vertical_xs(g), 8), round(unique(tab$age_med), 8))
+  expect_equal(g$labels$x, "Age (months; median actual age of each wave)")
   expect_match(vertical_caption("external", v), "x 軸是實際月齡")
   # 舊的固定檔（0.3.11 以前）：之前回合沒有 age_med，整張圖退回名義月齡，軸與說明寫出來
   old_fixed <- lk$fixed
@@ -79,10 +88,9 @@ test_that("垂直圖畫在實際月齡的中位數；有一回合沒有實際月
   expect_true(all(is.finite(t2$age_med[t2$source == "this"])))
   expect_true(all(is.na(kitsui_vertical_age(t2))))
   expect_false(kitsui_vertical_actual(t2))
-  built2 <- plotly::plotly_build(kitsui_vertical_plot(w))$x
-  xs2 <- unlist(purrr::map(purrr::keep(built2$data, \(tr) tr$name %in% c("M03", "M36")), "x"))
-  expect_setequal(xs2, t2$wave_m)
-  expect_equal(built2$layout$xaxis$title, "Age (months; nominal age of each wave)")
+  g2 <- kitsui_vertical_plot(w)
+  expect_setequal(vertical_xs(g2), unique(t2$wave_m))
+  expect_equal(g2$labels$x, "Age (months; nominal age of each wave)")
   expect_match(vertical_caption("external", w), "x 軸是名義月齡")
   expect_match(vertical_caption("external", w), "沒有實際月齡（kitsUI 0.3.11 以前做的）")
   # 全部都沒有實際月齡：整張用名義月齡
@@ -126,7 +134,7 @@ test_that("兩個世代的垂直連結三個版本：未連結、內部連結後
   expect_setequal(v$none$vertical$cohort, c("M03", "M36"))
   # 第一個回合：沒有之前回合的點，圖和 plot(kits_vertical()) 相同
   expect_true(all(v$none$table$source == "this"))
-  expect_s3_class(kitsui_vertical_plot(v$none), "plotly")
+  expect_true(inherits(kitsui_vertical_plot(v$none), "ggplot"))
   expect_null(v$internal$vertical)
   expect_match(v$internal$why, "lan M36 還沒有內部連結")
   expect_match(v$external$why, "lan M36 還沒有內部連結")
@@ -181,29 +189,28 @@ test_that("這一回合只有一個世代：之前回合的點（固定檔的摘
   expect_equal(tab$median[tab$source == "earlier"], as.vector(d03), tolerance = 1e-10)
   # 這一回合的點：和 kits_vertical() 相同
   expect_equal(tab$median[tab$source == "this"], v$external$vertical$median)
-  # 圖：之前回合的點是空心、較淡，滑鼠移上去看回合
+  # 圖：之前回合的點蓋上白底的空心點（只有 M03 之前回合的點），圖下面一句說明
   p <- kitsui_vertical_plot(v$external)
-  expect_s3_class(p, "plotly")
-  built <- plotly::plotly_build(p)$x$data
-  m03 <- purrr::keep(built, \(tr) identical(tr$name, "M03"))[[1]]
-  expect_true(all(grepl("-open$", m03$marker$symbol)))
-  expect_true(all(m03$marker$opacity < 1))
-  expect_match(m03$hovertext[1], "Earlier round \\(fixed file\\): 3")
-  m36 <- purrr::keep(built, \(tr) identical(tr$name, "M36"))[[1]]
-  expect_false(any(grepl("-open$", m36$marker$symbol)))
-  expect_match(m36$hovertext[1], "This round: r8")
+  expect_true(inherits(p, "ggplot"))
+  b <- ggplot2::ggplot_build(p)
+  hollow <- b$data[[length(b$data)]]
+  expect_true(all(hollow$shape %in% c(21, 22)))
+  expect_true(all(hollow$fill == "#FFFFFF"))
+  expect_equal(nrow(hollow), sum(tab$source == "earlier"))
+  expect_equal(p$labels$caption, "Hollow points: earlier rounds (from the fixed file)")
   # x 軸的刻度（格線）是圖上的每一個波次
-  lay <- plotly::plotly_build(p)$x$layout
-  expect_equal(unlist(lay$xaxis$tickvals), sort(unique(tab$wave_m)))
+  expect_equal(vertical_breaks(p), sort(unique(tab$wave_m)))
   # 96 個月以後的波次也有刻度（kits 預設的刻度只到 96）
   late <- v$external
   late$table$wave_m[late$table$source == "this"] <- c(108, 120)
-  lay <- plotly::plotly_build(kitsui_vertical_plot(late))$x$layout
-  expect_true(all(c(108, 120) %in% unlist(lay$xaxis$tickvals)))
+  expect_true(all(c(108, 120) %in% vertical_breaks(kitsui_vertical_plot(late))))
   expect_equal(kitsui_vertical_ticks(c(132, 3, NA, 108, 3)), c(3, 108, 132))
+  expect_silent(kitsui_gg_check(kitsui_static(p)))
   # 還沒有連結時：未連結畫得出來，內部連結後說明原因
   plain <- kitsui_verticals(r8$round, r8$df, r8$round$fixed, "lan")
-  expect_s3_class(kitsui_vertical_plot(plain$none), "plotly")
+  expect_true(inherits(kitsui_vertical_plot(plain$none), "ggplot"))
+  # 只有這一回合的點：沒有空心點，也沒有說明
+  expect_null(kitsui_vertical_plot(plain$none)$labels$caption)
   expect_match(plain$internal$why, "lan M36 還沒有內部連結")
   # motor：只有一個世代、沒有之前的點：只畫未連結
   one <- kitsui_verticals(r8$round, r8$df, lk$fixed, "motor")
@@ -231,14 +238,12 @@ test_that("借用另一世代題庫（M03 60 個月用 motor M36 的題庫）：
   expect_equal(tab$wave_m[tab$source == "this"], 60)
   expect_setequal(tab$cohort[tab$source == "earlier"], c("M03", "M36"))
   expect_equal(v$internal$scale, "motor M03")
-  expect_s3_class(kitsui_vertical_plot(v$internal), "plotly")
+  expect_true(inherits(kitsui_vertical_plot(v$internal), "ggplot"))
   # 未連結：借用 motor M36 題庫的 M03 60 個月另成一條線，不和 M03 自己量尺的波次連在一起
   none <- v$none$table
   expect_equal(none$cohort[none$source == "this"], "M03 (motor M36 bank)")
   expect_setequal(none$cohort[none$source == "earlier"], c("M03", "M36"))
-  built <- plotly::plotly_build(kitsui_vertical_plot(v$none))$x$data
-  names <- purrr::map_chr(built, \(tr) as.character(tr$name %||% NA)[1])
-  expect_true("M03 (motor M36 bank)" %in% names)
+  expect_true("M03 (motor M36 bank)" %in% as.character(kitsui_vertical_plot(v$none)$data$cohort))
   expect_match(vertical_caption("none", v$none), "另成一條線")
   # 換算後在同一把尺上：同一個世代仍是一條線
   expect_false(any(kitsui_vertical_borrowed(v$external$table$cohort)))
@@ -281,7 +286,7 @@ test_that("第一個回合、只有一個世代（幾個波次）：照樣畫未
   expect_true(all(v$none$vertical$median <= v$none$vertical$P75))
   expect_true(all(v$none$table$source == "this"))
   expect_equal(v$none$from, "motor M03")
-  expect_s3_class(kitsui_vertical_plot(v$none), "plotly")
+  expect_true(inherits(kitsui_vertical_plot(v$none), "ggplot"))
   expect_match(vertical_caption("none", v$none), "一個世代，在自己校準的量尺上（motor M03）")
   # 說明：下面是未連結的圖，連結要另一個世代或之前回合的點
   why <- v$none$alone

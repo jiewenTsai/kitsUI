@@ -8,7 +8,6 @@ items_data <- function(df, fixed = kitsui_fixed_empty(), label = "3") {
 }
 
 test_that("示範資料跑一回合：回傳 items，圖、表、程式都出得來", {
-  pandoc_ok <- kit_test_local_pandoc()
   d <- items_data(kitsui_demo("M03", 3, "lan"))
   shiny::testServer(mod_items_server, args = list(data = shiny::reactive(d), goto = \(tab) NULL), {
     expect_null(session$getReturned()())
@@ -29,7 +28,7 @@ test_that("示範資料跑一回合：回傳 items，圖、表、程式都出得
     expect_match(output$fit, "lana01")
     for (type in c("category", "wright", "fit", "observed")) {
       session$setInputs(plot_type = type)
-      expect_s3_class(plot_obj(), "plotly")
+      expect_true(inherits(plot_obj(), c("ggplot", "patchwork")))
     }
     expect_match(code_of(output$code), "kits_item\\(X, scale")
     expect_match(code_of(output$code), "kits version")
@@ -62,16 +61,10 @@ test_that("示範資料跑一回合：回傳 items，圖、表、程式都出得
     readr::write_excel_csv(coef_csv(), old)
     expect_equal(file_bytes(kit_test_dl_file(output, session, "dl_coef")), file_bytes(old))
     expect_equal(kit_test_download_name(session, "dl_log"), "round_log_3.csv")
-    # 圖存成 html 要 pandoc：按鈕的檔名跟著圖的種類
-    if (pandoc_ok) {
-      expect_match(output$dl_plot_ui$html, 'download="item_lan_M03_observed_1-6.html"')
-      res <- kit_test_download(session, "dl_plot")
-      expect_equal(res$content_type, "text/html; charset=UTF-8")
-      expect_match(paste(readLines(res$content$file, n = 5), collapse = ""), "<!DOCTYPE html>",
-                   ignore.case = TRUE)
-    } else {
-      expect_match(output$dl_plot_ui$html, "找不到 pandoc")
-    }
+    # 圖存成 PNG：按鈕的檔名跟著圖的種類
+    expect_match(output$dl_plot_ui$html, 'download="item_lan_M03_observed_1-6.png"')
+    res <- kit_test_download(session, "dl_plot")
+    expect_true(is_png(res$content$file))
   })
 })
 
@@ -327,17 +320,20 @@ test_that("選題：預設前 9 題，換頁、自己選；圖上面說畫了哪
     session$setInputs(plot_items = plot_ids()[10:18])
     expect_equal(download_name(plot_name), "item_sim_M03_category_10-18")
     # 換了題：下載鈕重畫，檔名是畫的題（按下載時寫的也是這張圖）
-    if (kit_pandoc_ok()) {
-      expect_match(output$dl_plot_ui$html, 'download="item_sim_M03_category_10-18.html"')
-    }
+    expect_match(output$dl_plot_ui$html, 'download="item_sim_M03_category_10-18.png"')
     expect_match(output$plot_note$html, "第 10–18 題")
-    p <- plot_obj()
-    titles <- unlist(purrr::map(p$x$layout$annotations, "text"))
+    # 圖上的每一格是畫的題
+    facets <- \(p) {
+      lay <- ggplot2::ggplot_build(p)$layout$layout
+      unlist(lapply(lay[setdiff(names(lay), c("PANEL", "ROW", "COL", "SCALE_X", "SCALE_Y"))], as.character))
+    }
+    titles <- facets(plot_obj())
     expect_true(plot_ids()[10] %in% titles)
     expect_false(plot_ids()[1] %in% titles)
     session$setInputs(plot_type = "observed")
     expect_equal(download_name(plot_name), "item_sim_M03_observed_10-18")
-    expect_s3_class(plot_obj(), "plotly")
+    expect_true(inherits(plot_obj(), "ggplot"))
+    expect_true(plot_ids()[10] %in% facets(plot_obj()))
     session$setInputs(plot_type = "fit")
     expect_null(output$plot_items_ui)
     expect_equal(download_name(plot_name), "item_sim_M03_fit")
@@ -348,12 +344,12 @@ test_that("Wright map 與觀察圖用同一份分數（round$memo），只算一
   d <- items_data(kitsui_demo("M03", 3, "lan"))
   shiny::testServer(mod_items_server, args = list(data = shiny::reactive(d), goto = \(tab) NULL), {
     session$setInputs(run = 1, scale = "lan M03", plot_type = "wright")
-    expect_s3_class(plot_obj(), "plotly")
+    expect_s3_class(plot_obj(), "patchwork")
     res <- session$getReturned()()
     expect_true(exists("own_scores:lan M03", envir = res$memo))
     first <- get("own_scores:lan M03", envir = res$memo)
     session$setInputs(plot_type = "observed")
-    expect_s3_class(plot_obj(), "plotly")
+    expect_true(inherits(plot_obj(), "ggplot"))
     expect_identical(get("own_scores:lan M03", envir = res$memo), first)
     expect_identical(scores(), first)
   })
@@ -364,17 +360,14 @@ test_that("適配度圖：infit、outfit 的顏色各看自己；圖例不會把
                     infit = c(1.0, 1.0, 1.6), outfit = c(1.0, 1.8, 1.0), flag = "ok")
   class(fit) <- c("kits_itemfit", class(fit))
   p <- items_fit_plot(fit)
-  traces <- purrr::map(p$x$data, \(tr) list(name = tr$name, x = as.character(unlist(tr$x))))
-  names <- purrr::map_chr(traces, "name")
-  at <- \(name) traces[[match(name, names)]]$x
+  expect_true(inherits(p, "ggplot"))
+  at <- \(name) as.character(p$data$item_id[p$data$legend == name])
   expect_setequal(at("infit: ok"), c("a", "b"))
   expect_equal(at("infit: underfit"), "c")
   expect_setequal(at("outfit: ok"), c("a", "c"))
   expect_equal(at("outfit: underfit"), "b")
-  # kits 自己的圖：b 的 infit 是 1.0，卻在「infit: underfit」裡
-  q <- plot(fit)
-  qn <- purrr::map_chr(q$x$data, "name")
-  expect_true("b" %in% as.character(unlist(q$x$data[[match("infit: underfit", qn)]]$x)))
+  expect_setequal(levels(p$data$legend), c("infit: underfit", "infit: ok", "outfit: underfit", "outfit: ok"))
+  expect_silent(kitsui_gg_check(kitsui_static(p)))
 })
 
 test_that("選題庫的表：why 欄跟著選單變", {
@@ -422,13 +415,17 @@ test_that("固定了哪些題：狀態、核對、全部固定的題、csv；偏
     expect_equal(ov$drift_n, 1L)
     expect_match(output$fixed_status$html, "<th>題號</th>")
     # 偏移把關圖
-    p <- plot_obj()
+    # 這張要用滑鼠看每一點：plotly；圖的字照 kits 的英文；套上 KIT 的樣子（粗體標題）
+    p <- kitDesign::kit_plotly_style(kitsui_plotly(plot_obj()))
     expect_s3_class(p, "plotly")
-    names <- purrr::map_chr(p$x$data, \(tr) as.character(tr$name)[1])
-    # 圖的字照 kits 的英文；套上 KIT 的樣子（kitDesign::kit_plotly_style()：粗體標題）
+    names <- purrr::map_chr(p$x$data, \(tr) as.character(tr$name %||% "")[1])
     expect_true("Drifted -> new version" %in% names)
-    expect_equal(p$x$layout$title$text, "<b>Drift check before fixing</b>")
+    # ggplotly 的粗體寫成 "<b> ... </b>"（空白在畫面上看不到）
+    expect_match(p$x$layout$title$text, "^<b>\\s*Drift check before fixing\\s*</b>$")
     expect_equal(p$x$layout$font$family, "\"Chiron GoRound TC\", sans-serif")
+    # 點的提示：題號
+    tips <- unlist(purrr::map(purrr::keep(p$x$data, \(tr) !identical(tr$hoverinfo, "skip")), "text"))
+    expect_true(any(grepl("lana05", tips)))
     expect_match(output$plot_help$html, "落在帶子裡的步驟")
     expect_equal(download_name(plot_name), "item_lan_M03_drift")
     expect_match(code_of(output$code), "drift <- kits_drift\\(.*\\)\n#.*\nplot\\(drift\\)")

@@ -54,7 +54,7 @@ mod_data_ui <- function(id) {
                           "\u7a7a\u767d\u8868\u793a\u6c92\u6709\u65bd\u6e2c\u3002"),
             shiny::uiOutput(ns("design_steps")),
             shiny::uiOutput(ns("design_pick")),
-            plotly::plotlyOutput(ns("design"), height = "420px"),
+            shiny::plotOutput(ns("design"), height = "420px"),
             shiny::uiOutput(ns("design_dl"))
           ),
           kitDesign::kit_detail(
@@ -577,19 +577,20 @@ mod_data_server <- function(id, goto, handover = NULL) {
         }
       )))
       # 通過比例照固定檔的通過步驟（示範資料、沒有固定檔時每題都是 1）
-      p <- kitsui_plotly(ggplot2::autoplot(kitsui_resp_pass(r, kitsui_steps_vec(fixed()$pass_steps))))
-      # 圖的字照 kits 的英文；最後套上 KIT 的樣子（kitDesign::kit_plotly_style()）
-      kitDesign::kit_plotly_style(kitsui_wave_axis(p, kitsui_wave_unit(fixed())))
+      g <- ggplot2::autoplot(kitsui_resp_pass(r, kitsui_steps_vec(fixed()$pass_steps)))
+      # 圖的字照 kits 的英文；題多時題號轉 90 度；最後套上 KIT 的樣子（靜態圖，只是參考用）
+      g <- kitsui_design_look(kitsui_wave_axis(g, kitsui_wave_unit(fixed())))
+      kitsui_static(kitsui_gg_check(g))
     })
-    output$design <- plotly::renderPlotly(design_plot())
+    output$design <- kitsui_render_plot(design_plot)
     output$design_steps <- shiny::renderUI(data_steps_note(fixed()$pass_steps))
     # 下載鈕等圖畫好才出現；檔名跟著選的量尺（換量尺時按鈕重畫）
     output$design_dl <- shiny::renderUI({
       # 還沒有量尺（req）或 kits_resp 出錯時都是 error：不顯示
       if (inherits(tryCatch(design_resp(), error = \(e) e), "error")) return(NULL)
       shiny::tags$div(class = "kit-downloads", download_plot_ui(
-        # 原文：下載作答設計圖（HTML）
-        session, "dl_design", "\u4e0b\u8f09\u4f5c\u7b54\u8a2d\u8a08\u5716\uff08HTML\uff09", design_plot,
+        # 原文：下載作答設計圖（PNG）
+        session, "dl_design", "\u4e0b\u8f09\u4f5c\u7b54\u8a2d\u8a08\u5716\uff08PNG\uff09", design_plot,
         \() paste0("design_", input$design_scale)
       ))
     })

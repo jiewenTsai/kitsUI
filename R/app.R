@@ -17,14 +17,14 @@ kit_app <- function() {
   if (is.null(getOption("kitDesign.app"))) options(kitDesign.app = "kitsUI")
 }
 
-#' 啟動前的 Shiny 設定（上傳上限）；找 pandoc（圖檔下載要用）
+#' 啟動前的 Shiny 設定（上傳上限；靜態圖用 ragg 畫，才認得 KIT 的字型）
 #' @noRd
 kit_set_options <- function() {
   options(
     shiny.maxRequestSize = KIT_UPLOAD_MB * 1024^2,
-    shiny.autoload.r = FALSE
+    shiny.autoload.r = FALSE,
+    shiny.useragg = TRUE
   )
-  kit_setup_pandoc()
   kit_setup_manual()
 }
 
@@ -42,7 +42,6 @@ kit_ui <- function(request) {
     meta_extra = paste0("kits v", utils::packageVersion("kits")),
     shiny::tags$head(shiny::tags$style(KITSUI_CSS)),
     if (kitDesign::kit_is_cloud()) kitsui_cloud_banner(),
-    if (!kit_pandoc_ok()) kit_pandoc_notice(),
     # 「簡易模式」「測驗資訊」「使用手冊」不是流程的一步：放最右邊、虛線框
     kitDesign::kit_flow_tabs(
       id = "tabs", aside = c("simple", "testinfo", "manual"),

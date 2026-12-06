@@ -23,60 +23,6 @@ kit_error_text <- function(e, action) {
   paste0(action, "\u6642\u505c\u4e0b\u4f86\u4e86\u3002", KITSUI_KITS_SAYS, conditionMessage(e))
 }
 
-# pandoc（kitsui_save_html() 存自足的 html 要用） ----
-
-#' 常見的 pandoc 資料夾：RStudio 與 Quarto 附的（Linux、macOS、Windows）
-#' @noRd
-kit_pandoc_dirs <- function() {
-  tools <- c(
-    "/opt/quarto/bin/tools", "/usr/lib/rstudio/resources/app/bin/quarto/bin/tools",
-    "/usr/lib/rstudio/bin/quarto/bin/tools",
-    "/Applications/RStudio.app/Contents/Resources/app/quarto/bin/tools",
-    "/Applications/quarto/bin/tools",
-    "C:/Program Files/RStudio/resources/app/bin/quarto/bin/tools",
-    "C:/Program Files/Quarto/bin/tools"
-  )
-  c(rbind(file.path(tools, "x86_64"), file.path(tools, "aarch64"), tools),
-    "/usr/lib/rstudio/bin/pandoc", "/Applications/RStudio.app/Contents/MacOS/pandoc")
-}
-
-#' 找 pandoc 的資料夾：PATH、RSTUDIO_PANDOC、rmarkdown::find_pandoc()、常見的資料夾
-#' @param dirs 常見的資料夾
-#' @param sys,env Sys.which("pandoc") 與 RSTUDIO_PANDOC（測試時可以換）
-#' @param use_rmarkdown 有 rmarkdown 時也問它
-#' @return 資料夾；找不到時 NULL
-#' @noRd
-kit_find_pandoc <- function(dirs = kit_pandoc_dirs(), sys = Sys.which("pandoc"),
-                            env = Sys.getenv("RSTUDIO_PANDOC"), use_rmarkdown = TRUE) {
-  exe <- if (.Platform$OS.type == "windows") "pandoc.exe" else "pandoc"
-  if (nzchar(sys)) return(dirname(sys))
-  if (nzchar(env) && file.exists(file.path(env, exe))) return(env)
-  if (use_rmarkdown && requireNamespace("rmarkdown", quietly = TRUE)) {
-    dir <- rmarkdown::find_pandoc(cache = FALSE)$dir
-    if (length(dir) == 1 && nzchar(dir)) return(dir)
-  }
-  hit <- dirs[file.exists(file.path(dirs, exe))]
-  if (length(hit) > 0) hit[1] else NULL
-}
-
-#' 啟動時找 pandoc；不在 PATH 上時設定 RSTUDIO_PANDOC（rmarkdown 與 kits 都看它）
-#' @return 不可見的 TRUE（找到）或 FALSE
-#' @noRd
-kit_setup_pandoc <- function() {
-  dir <- kit_find_pandoc()
-  if (is.null(dir)) return(invisible(FALSE))
-  if (!nzchar(Sys.which("pandoc"))) Sys.setenv(RSTUDIO_PANDOC = dir)
-  if (requireNamespace("rmarkdown", quietly = TRUE)) rmarkdown::find_pandoc(cache = FALSE)
-  invisible(TRUE)
-}
-
-#' 現在找得到 pandoc 嗎（和 kits::kits_save_plot() 的判斷一樣）
-#' @noRd
-kit_pandoc_ok <- function() {
-  if (requireNamespace("rmarkdown", quietly = TRUE)) return(rmarkdown::pandoc_available())
-  nzchar(Sys.which("pandoc"))
-}
-
 # kits 的英文錯誤 -> 白話中文 ----
 
 # 常見的 kits 錯誤（照順序比對 conditionMessage()，第一個符合的用）：pattern 是正規表示式，

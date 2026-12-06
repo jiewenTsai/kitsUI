@@ -41,76 +41,36 @@ test_that("頁面用 kitDesign：主題、樣式與小程式（離開前提醒�
   expect_match(as.character(kitsui_cloud_banner()), "#kit-cloud-terms")
 })
 
-test_that("找 pandoc：PATH、RSTUDIO_PANDOC、常見的資料夾；都沒有時 NULL", {
-  exe <- if (.Platform$OS.type == "windows") "pandoc.exe" else "pandoc"
-  dir <- withr::local_tempdir()
-  empty <- file.path(dir, "empty")
-  tools <- file.path(dir, "quarto", "bin", "tools", "x86_64")
-  dir.create(empty)
-  dir.create(tools, recursive = TRUE)
-  file.create(file.path(tools, exe))
-  find <- \(...) kit_find_pandoc(..., use_rmarkdown = FALSE)
-  expect_equal(find(dirs = c(empty, tools), sys = "", env = ""), tools)
-  expect_null(find(dirs = empty, sys = "", env = ""))
-  expect_equal(find(dirs = empty, sys = "/usr/bin/pandoc", env = ""), "/usr/bin")
-  expect_equal(find(dirs = empty, sys = "", env = tools), tools)
-  # RSTUDIO_PANDOC 指到沒有 pandoc 的資料夾：不算
-  expect_equal(find(dirs = c(empty, tools), sys = "", env = empty), tools)
-  d <- kit_pandoc_dirs()
-  expect_true(all(c("/opt/quarto/bin/tools/x86_64",
-                    "/usr/lib/rstudio/resources/app/bin/quarto/bin/tools/x86_64",
-                    "/Applications/RStudio.app/Contents/Resources/app/quarto/bin/tools/aarch64",
-                    "C:/Program Files/Quarto/bin/tools") %in% d))
-})
-
-test_that("找不到 pandoc：頁面最上方說明；下載圖檔時停下來並說明（不是空白的錯誤）", {
-  expect_match(as.character(kit_pandoc_notice()), "找不到 pandoc：圖檔（HTML）不能下載")
-  p <- plotly::plot_ly(x = 1:3, y = 1:3, type = "scatter", mode = "markers")
-  file <- withr::local_tempfile(fileext = ".html")
-  expect_error(plot_save(p, file, pandoc_ok = FALSE), "找不到 pandoc", class = "kit_user_error")
-  expect_error(plot_save(\() shiny::req(NULL), file, pandoc_ok = TRUE), "還沒有內容",
-               class = "kit_user_error")
+test_that("下載圖檔：PNG（不要 pandoc）；圖畫不出來時說原因（不是空白的錯誤）", {
+  g <- ggplot2::ggplot(data.frame(x = 1:3, y = 1:3), ggplot2::aes(.data$x, .data$y)) + ggplot2::geom_point()
+  file <- withr::local_tempfile(fileext = ".png")
+  expect_error(plot_save(\() shiny::req(NULL), file), "還沒有內容", class = "kit_user_error")
   # validate() 停下來：說的是它的原因
-  expect_error(plot_save(\() shiny::validate("沒有題庫，沒有偏移把關圖。"), file, pandoc_ok = TRUE),
+  expect_error(plot_save(\() shiny::validate("沒有題庫，沒有偏移把關圖。"), file),
                "^沒有題庫，沒有偏移把關圖。$", class = "kit_user_error")
-  # 畫按鈕時還找得到 pandoc、按下載時找不到：回 500，畫面上有通知
-  pandoc <- TRUE
-  mock_app_fn("kit_pandoc_ok", \() pandoc)
+  expect_no_match(as.character(kit_ui(NULL)), "kit-pandoc-notice")
   shiny::testServer(\(input, output, session) {
-    output$dl_ui <- render_download_plot(session, "dl", "下載圖（HTML）", \() p, "plot")
+    output$dl_ui <- render_download_plot(session, "dl", "下載圖（PNG）", \() g, "plot")
   }, {
-    expect_match(output$dl_ui$html, "plot.html")
-    pandoc <<- FALSE
-    expect_message(res <- kit_test_download(session, "dl"), "找不到 pandoc")
-    expect_equal(res$status, 500)
-  })
-  # 找不到 pandoc：頁面最上方說明；下載鈕換成不能按的鈕與說明（沒有連結）
-  expect_match(as.character(kit_ui(NULL)), "kit-pandoc-notice")
-  shiny::testServer(\(input, output, session) {
-    output$dl_ui <- render_download_plot(session, "dl", "下載圖（HTML）", \() p, "plot")
-  }, {
-    html <- output$dl_ui$html
-    expect_match(html, "下載圖（HTML）")
-    expect_match(html, "找不到 pandoc：圖檔（HTML）不能下載")
-    expect_match(html, "disabled")
-    expect_no_match(html, "href")
-    expect_null(session$userData$kit_downloads)
+    expect_match(output$dl_ui$html, "plot.png")
+    res <- kit_test_download(session, "dl")
+    expect_equal(res$status %||% 200, 200)
+    expect_true(is_png(res$content$file))
   })
 })
 
 test_that("圖畫不出來時不畫下載鈕，畫得出來時出現；按下載失敗只通知一次，說的是原因", {
-  p <- plotly::plot_ly(x = 1:3, y = 1:3, type = "scatter", mode = "markers")
-  mock_app_fn("kit_pandoc_ok", \() TRUE)
+  g <- ggplot2::ggplot(data.frame(x = 1:3, y = 1:3), ggplot2::aes(.data$x, .data$y)) + ggplot2::geom_point()
   shiny::testServer(\(input, output, session) {
     plot_fun <- shiny::reactive({
       shiny::validate(shiny::need(isTRUE(input$ok), "這個量尺沒有題庫，沒有偏移把關圖。"))
-      p
+      g
     })
-    output$dl_ui <- render_download_plot(session, "dl", "下載圖（HTML）", plot_fun, "plot")
+    output$dl_ui <- render_download_plot(session, "dl", "下載圖（PNG）", plot_fun, "plot")
   }, {
     expect_null(output$dl_ui)
     session$setInputs(ok = TRUE)
-    expect_match(output$dl_ui$html, "plot.html")
+    expect_match(output$dl_ui$html, "plot.png")
     session$setInputs(ok = FALSE)
     expect_null(output$dl_ui)
     # 畫面還沒更新、按了舊的鈕：kitDesign 的下載通知一次（plot_save() 自己不通知）
@@ -148,16 +108,6 @@ test_that("下載鈕：檔名在畫按鈕時決定，跟著 input 變；CSV 位�
     # 檔名拿不到（req 停下來）時先不畫按鈕
     expect_null(output$none_ui)
   })
-})
-
-test_that("啟動時找 pandoc（這台電腦有 Quarto 時找得到），圖存成單一 html", {
-  withr::local_envvar(RSTUDIO_PANDOC = Sys.getenv("RSTUDIO_PANDOC"))
-  kit_setup_pandoc()
-  skip_if_not(kit_pandoc_ok())
-  p <- plotly::plot_ly(x = 1:3, y = 1:3, type = "scatter", mode = "markers")
-  file <- withr::local_tempfile(fileext = ".html")
-  plot_save(p, file)
-  expect_true(file.exists(file))
 })
 
 test_that("畫面用的欄名：beta -> difficulty、thr -> threshold、theta -> ability、d -> d_score", {
