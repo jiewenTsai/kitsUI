@@ -44,7 +44,8 @@ kitsui_scale_labels <- function(g) {
 kitsui_legend_name <- function(name, labels = character()) {
   if (length(name) != 1 || is.na(name) || !grepl("^\\(.*\\)$", name)) return(name)
   parts <- trimws(strsplit(substr(name, 2, nchar(name) - 1), ",", fixed = TRUE)[[1]])
-  parts <- parts[nzchar(parts)]
+  # 沒對到的分組是 NA（例如沒有 shape 的線），不放進圖例
+  parts <- parts[nzchar(parts) & parts != "NA"]
   if (length(parts) == 0) return(name)
   known <- parts %in% names(labels)
   parts[known] <- unname(labels[parts[known]])

@@ -10,6 +10,9 @@ test_that("圖例的名字：合起來的 (a,b) 改回圖例的字，分組編�
   # 不是 ggplotly 合起來的名字照原樣
   expect_equal(kitsui_legend_name("Score 1"), "Score 1")
   expect_equal(kitsui_legend_name("Final line (kept points): 0.20 + 1.21 x"), "Final line (kept points): 0.20 + 1.21 x")
+  # 沒有分組的線（偏移把關圖的最後那條線）：NA 拿掉
+  expect_equal(kitsui_legend_name("(Final line (kept points): 2.43 + 0.98 x,NA)"),
+               "Final line (kept points): 2.43 + 0.98 x")
   # 只有數字時留著（沒有別的可以當名字）
   expect_equal(kitsui_legend_name("(1)"), "1")
 })
