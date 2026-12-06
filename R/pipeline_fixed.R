@@ -149,10 +149,11 @@ kitsui_write_fixed_csv <- function(df, file) {
 #' 核對的結果用 kitsui_fixed_integrity() 拿。
 #' @param allow_modified 被改過的固定檔也讀（使用者在 ① 按了「仍然使用」）
 #' @param open kitsui_open_fixed() 的結果（已經打開過時傳進來，不再解一次）
-#' @param exact 數字用 kitsui_parse_exact() 讀（寫出時的 double）；FALSE 時同 0.9.9（as.numeric()）
+#' @param exact 數字用 kitsui_parse_exact() 讀（寫出時的 double，kitsUI 1.0 起的預設）；
+#'   FALSE 時同 0.9.9（as.numeric()，Apple Silicon 上最後一位可能差 1）
 #' @noRd
 kitsui_read_fixed <- function(zip_path, allow_modified = FALSE, open = kitsui_open_fixed(zip_path),
-                              exact = FALSE) {
+                              exact = TRUE) {
   dir <- open$dir
   if (identical(open$integrity$status, "modified") && !isTRUE(allow_modified)) {
     stop(structure(
@@ -334,7 +335,7 @@ kitsui_checksums_parse <- function(text) {
 # 約五分之一的數字最後一位不同（相對差約 1e-16）。exact = TRUE 時改用 kitsui_parse_exact()，
 # 讀回來就是寫出時的 double，再寫出去逐字相同
 # 檔案只讀一次（全部先讀成文字，再照欄位型別轉）：每個 csv 都很小，readr 每讀一次的固定開銷才是大頭
-kitsui_read_csv <- function(file, cols, exact = FALSE) {
+kitsui_read_csv <- function(file, cols, exact = TRUE) {
   raw <- readr::read_csv(file, col_types = readr::cols(.default = "c"), na = "", lazy = FALSE,
                          progress = FALSE)
   n <- nrow(raw)
@@ -623,7 +624,7 @@ kitsui_write_study <- function(st, zip_path) {
 #' @inheritParams kitsui_read_fixed
 #' @return kits 的研究物件
 #' @noRd
-kitsui_read_study <- function(zip_path, allow_modified = FALSE, exact = FALSE) {
+kitsui_read_study <- function(zip_path, allow_modified = FALSE, exact = TRUE) {
   kitsui_need_container()
   open <- kitsui_open_fixed(zip_path)
   fixed <- kitsui_read_fixed(zip_path, allow_modified, open = open, exact = exact)
@@ -649,7 +650,7 @@ kitsui_read_study <- function(zip_path, allow_modified = FALSE, exact = FALSE) {
 #' 所以只有 csv 的位數造成的差異不算。VERSION 比回合、參照世代、波次單位、資料來源（Created、版本不比）。
 #' @return 不同的檔案名稱（例如 "bank.csv"）；都相同時是空的
 #' @noRd
-kitsui_study_differs <- function(st, fixed, exact = FALSE) {
+kitsui_study_differs <- function(st, fixed, exact = TRUE) {
   mine <- kitsui_kits_to_fixed(st)
   parse <- if (exact) kitsui_parse_exact else as.numeric
   plain <- \(d) {

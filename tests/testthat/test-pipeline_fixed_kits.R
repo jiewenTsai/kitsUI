@@ -118,7 +118,7 @@ test_that("舊的 zip（0.9.9）-> 研究物件 -> 寫出：csv 逐字相同（l
 test_that("舊的 zip 照 0.9.9 的讀法（as.numeric）-> 研究物件 -> 固定檔：每張表的值都相同", {
   skip_without_container()
   for (r in 1:4) {
-    fixed <- kitsui_read_fixed(fixture_zip(r))
+    fixed <- kitsui_read_fixed(fixture_zip(r), exact = FALSE)
     st <- kitsui_fixed_to_kits(fixed)
     back <- kitsui_kits_to_fixed(st)
     for (name in names(KITSUI_FIXED_COLS)) same_table(back[[name]], fixed[[name]])
@@ -139,7 +139,7 @@ test_that("新的 zip 有 study.rds：讀回來和研究物件 identical；舊�
   kitsui_write_study(st, zip_path)
   expect_true("study.rds" %in% utils::unzip(zip_path, list = TRUE)$Name)
   expect_identical(kitsui_read_study(zip_path), st)
-  expect_identical(kitsui_read_study(zip_path, exact = TRUE), st)
+  expect_identical(kitsui_read_study(zip_path, exact = FALSE), st)
   # Checksums 不列 study.rds（舊版核對時才不會說被改過）
   fixed <- kitsui_read_fixed(zip_path)
   expect_identical(kitsui_fixed_integrity(zip_path)$status, "ok")
@@ -215,7 +215,7 @@ test_that("舊的 zip -> 研究物件 -> 下一輪（update()）：和 kitsUI 0.
                                                  domain = "c"), progress = FALSE)
     d <- as.data.frame(d)
     k <- readRDS(file.path(ans, sprintf("fixed%d_round%d.rds", r, r + 1)))
-    st <- kitsui_fixed_to_kits(kitsui_read_fixed(fixture_zip(r)))
+    st <- kitsui_fixed_to_kits(kitsui_read_fixed(fixture_zip(r), exact = FALSE))
     st <- suppressMessages(update(st, data = d, label = as.character(r + 1)))
     if (r + 1 == 2) st <- update(st, steps = data.frame(item_id = c("lanc02", "bodyaf15"), step = 2))
     mine <- kitsui_kits_to_fixed(st)
@@ -234,7 +234,7 @@ test_that("舊的 zip -> 研究物件 -> 下一輪（update()）：和 kitsUI 0.
   }
 })
 
-# exact = TRUE（數字讀成寫出時的 double）：舊的 zip 接著跑一輪，和 kitsUI 0.9.9 一路在記憶體裡跑的
+# exact = TRUE（數字讀成寫出時的 double，預設）：舊的 zip 接著跑一輪，和 kitsUI 0.9.9 一路在記憶體裡跑的
 # 下一輪（參照答案：fixed_after_round{N+1}.zip、scores/round{N+1}_scores_all.csv）一個數字不差
 test_that("exact = TRUE：舊的 zip -> 下一輪，和 kitsUI 0.9.9 沒有存檔、一路跑下來的下一輪相同", {
   skip_without_container()
