@@ -209,6 +209,8 @@ KITSUI_DRIFT_LOOKS <- list(
 kitsui_drift_plot <- function(drift, status) {
   # kits 的最後那條線（x、y、name）：照 kits 的算法與圖例的字
   line <- as.data.frame(ggplot2::autoplot(drift, type = "scatter")$layers[[1]]$data)
+  # kits 1.0 的線還有判斷用的線和帶子（kind）；這裡只拿最後那條線，判斷用的線和帶子下面自己畫成灰色帶子
+  if ("kind" %in% names(line)) line <- line[line$kind == "final", , drop = FALSE]
   pts <- as.data.frame(drift$points)
   at <- match(pts$item_id, status$key)
   pts$kind <- dplyr::coalesce(status$kind[at], "other")
@@ -263,6 +265,8 @@ kitsui_drift_plot <- function(drift, status) {
     ggplot2::scale_shape_manual(values = shapes, name = NULL) +
     ggplot2::scale_linetype_manual(values = stats::setNames(c("solid", "dashed")[seq_len(nlevels(lines$name))],
                                                             levels(lines$name)), name = NULL) +
+    # 圖例有線、帶子、點三組，放在同一列會超出圖的寬度：一組一列
+    ggplot2::theme(legend.box = "vertical") +
     ggplot2::labs(title = "Drift check before fixing",
                   x = "Threshold, free trial this round (before fixing, own scale)",
                   y = "Bank threshold (fixed value)")
@@ -284,27 +288,24 @@ kitsui_drift_band <- function(drift, pts) {
 
 #' 判斷偏移用的線（第一條線）與每個判斷的步驟離它多遠
 #'
-#' kits_drift() 用全部判斷的步驟（上下各有 min_n 人）畫一條 mean/sigma 的線，離線超過 cut 個
-#' 殘差標準差的步驟拿掉（偏移），再用留下的步驟畫最後那條線。kits 回傳的 points$resid 與
-#' items$max_abs_resid 是對最後那條線算的，而且包括沒有判斷的步驟。這裡用 kits::algo_screen()
-#' （kits_linking() 篩點用的同一個函式）重算第一條線；重算出來拿掉的步驟和 kits 的不一樣時
-#' 回傳 NULL，不顯示重算的數字。
-#' @return list(points：判斷的步驟，多一欄 resid_judging；cut、sd、limit（cut × sd）、
+#' kits_drift() 用全部判斷的步驟（上下各有 min_n 人）畫一條 mean/sigma 的線（判斷用的線），離線超過
+#' cut 個殘差標準差（帶子的半寬 band）的步驟拿掉（偏移），再用留下的步驟畫最後那條線。
+#' kits 1.0 的 drift 存了判斷用的線（intercept0、slope0）、band 和每個步驟到它的殘差（points$resid0）；
+#' points$resid 與 items$max_abs_resid 是對最後那條線算的。這裡只讀 kits 存的數字，不自己重算。
+#' 沒有這些欄位的 drift（kits 1.0 以前存的）回傳 NULL：不畫帶子，也不顯示到判斷線的距離。
+#' @return list(points：判斷的步驟，多一欄 resid_judging；cut、sd、limit（band）、
 #'   intercept0、slope0、n（判斷的步驟數））；或 NULL
 #' @noRd
 kitsui_drift_judging <- function(drift) {
-  if (is.null(drift)) return(NULL)
+  if (is.null(drift) || is.null(drift$band) || is.null(drift$intercept0) || is.null(drift$slope0)) return(NULL)
   pts <- as.data.frame(drift$points)
+  if (!"resid0" %in% names(pts)) return(NULL)
   use <- pts[pts$judged %in% TRUE, ]
-  cut <- drift$info$settings$cut %||% kitsui_drift_cut()
   if (nrow(use) < 3) return(NULL)
-  sc <- tryCatch(kits::algo_screen(use$thr_new, use$thr_ref, use$item_id, cut = cut),
-                 error = \(e) NULL)
-  if (is.null(sc) || !identical(as.logical(sc$dropped), as.logical(use$dropped))) return(NULL)
-  use$resid_judging <- sc$resid
-  s <- stats::sd(sc$resid)
-  list(points = use, cut = cut, sd = s, limit = cut * s, intercept0 = sc$intercept0,
-       slope0 = sc$slope0, n = nrow(use))
+  cut <- drift$info$settings$cut %||% kitsui_drift_cut()
+  use$resid_judging <- use$resid0
+  list(points = use, cut = cut, sd = drift$band / cut, limit = drift$band, intercept0 = drift$intercept0,
+       slope0 = drift$slope0, n = nrow(use))
 }
 
 #' 偏移表的每一題：kits_drift() 的 items 加上步驟的資訊
