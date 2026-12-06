@@ -1,3 +1,41 @@
+# kitsUI 1.0.0
+
+kitsUI 1.0 runs on the kits 1.0 study container and needs kits (>= 1.0.0). The code for
+kits 0.3x is gone. On the demo data the numbers are the same as kitsUI 0.9.9 with kits 0.35.0
+(thresholds, bank, waves, wave summary, links, scores).
+
+* Rounds, links and scores use the kits study: `update(study, data =, details = TRUE)` for a
+  round, `update(study, anchors =, link =)` for a link, and the kits queries
+  (`as.data.frame(what =)`, `summary()`, `predict()`) for the tables. Anchors come from
+  `kits::gsed_anchors` (key gsed2406).
+
+* The download zip also holds `study.rds`. When a zip has it, kitsUI reads it, checks it
+  against the csv files and says so if they differ (the rds wins). Old zips still read.
+  `links.csv` has a `key` column (NA in old zips). Numbers are read exactly, so reading and
+  writing a zip gives the same bytes.
+
+* The check names and Chinese text in `checks.csv` are as in 0.9.9. The log keeps kitsUI's
+  wording for drift, excluded scales and the D extension.
+
+* When one scale stops, kits 1.0 stops the whole round and the fixed file does not change.
+  The link page now says to use "skip and rerun" in step 2. The vertical page no longer
+  crashes. A scale that stops because no item can be fixed still shows its drift.
+
+* Plots are drawn with kits `autoplot()`. Most are static PNG with the KIT look; downloads are
+  PNG, so pandoc is no longer needed. The drift and link plots stay interactive, since hover
+  is the only way to see which item a point is. The drift plot's grey band and judging line
+  come from `kits_drift`. Item plots show at most 9 items.
+
+* The progress bar moves once per scale, through `options(kits.progress =)` of kits.
+
+* A manual bank choice that borrows another cohort's bank is now logged as `borrowed_bank`
+  (it was `bank_choice`).
+
+* The zip README says what each md5 is: the row with file "data" is the md5 of the data
+  itself; the other rows are the md5 of each uploaded file.
+
+* The R code shown in the app uses only exported kits 1.0 functions.
+
 # kitsUI 0.9.9
 
 * 測驗資訊 no longer takes a score file (one ability and SE per domain and wave). The Bechger

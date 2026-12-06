@@ -1,6 +1,6 @@
 Package: kitsUI
 Title: Shiny User Interface for 'kits'
-Version: 0.9.9
+Version: 1.0.0
 Date: 2026-12-03
 Authors@R: person("Jie-Wen", "Tsai", email = "tsai.jiewen@gmail.com", role = c("aut", "cre"))
 Description: A Shiny user interface for 'kits', the psychometric tools of the KIT
@@ -21,7 +21,7 @@ Imports:
     haven,
     jsonlite,
     kitDesign (>= 0.8.0),
-    kits (>= 0.32.2),
+    kits (>= 1.0.0),
     lavaan,
     patchwork,
     plotly,
@@ -38,7 +38,7 @@ Imports:
     vctrs,
     zip
 Remotes:
-    jiewenTsai/kits@v0.32.2,
+    jiewenTsai/kits@v1.0.0,
     jiewenTsai/kitDesign@v0.11.0
 Suggests:
     callr,
