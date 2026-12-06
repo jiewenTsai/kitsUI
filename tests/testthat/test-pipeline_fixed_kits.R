@@ -84,6 +84,8 @@ test_that("zip 裡的 study.rds：在子資料夾裡也有一份時擋下來；�
 
 test_that("舊的 zip（0.9.9）-> 研究物件 -> 寫出：csv 逐字相同（links.csv 多一欄 key）", {
   skip_without_container()
+  # 比的是內容：寫出的 kitsUI 版本是現在的版本，這裡固定成寫這些 zip 的 0.9.9
+  local_mocked_bindings(kitsui_version = function() "0.9.9", .package = "kitsUI")
   for (r in 1:4) {
     zip_path <- fixture_zip(r)
     fixed <- kitsui_read_fixed(zip_path, exact = TRUE)
@@ -118,6 +120,8 @@ test_that("舊的 zip（0.9.9）-> 研究物件 -> 寫出：csv 逐字相同（l
 
 test_that("舊的 zip 照 0.9.9 的讀法（as.numeric）-> 研究物件 -> 固定檔：每張表的值都相同", {
   skip_without_container()
+  # 比的是內容：寫出的 kitsUI 版本是現在的版本，這裡固定成寫這些 zip 的 0.9.9
+  local_mocked_bindings(kitsui_version = function() "0.9.9", .package = "kitsUI")
   for (r in 1:4) {
     fixed <- kitsui_read_fixed(fixture_zip(r), exact = FALSE)
     st <- kitsui_fixed_to_kits(fixed)
