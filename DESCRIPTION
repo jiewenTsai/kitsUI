@@ -18,6 +18,7 @@ Imports:
     bslib (>= 0.11.0),
     dplyr (>= 1.1.0),
     haven,
+    jsonlite,
     kitDesign (>= 0.8.0),
     kits (>= 0.32.2),
     lavaan,

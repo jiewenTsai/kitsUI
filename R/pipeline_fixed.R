@@ -10,7 +10,7 @@ KITSUI_FIXED_COLS <- list(
   versions = c(scale = "c", item_id = "c", current_id = "c", cohort = "c"),
   links = c(kind = "c", from_scale = "c", to_scale = "c", id = "c", item = "c", from = "d",
             to = "d", domain = "c", cut = "d", spread = "c", unit = "c", n_boot = "i", seed = "i",
-            round = "c"),
+            round = "c", key = "c"),
   checks = c(round = "c", scale = "c", item_id = "c", check = "c", detail = "c"),
   waves = c(scale = "c", wave_m = "d", round = "c"),
   # 每個量尺、每個世代、每個波次的能力值摘要（校準的量尺上，還沒換算）與實際月齡的中位數
@@ -22,6 +22,8 @@ KITSUI_FIXED_COLS <- list(
   # 沒列的題用 1；偏移後的新版本沿用原題號的設定
   pass_steps = c(item_id = "c", step = "i", round = "c")
 )
+
+# links.csv 的 key 是錨題的版本（例如 gsed2406；kitsUI 1.0 起）；內部連結和舊的固定檔是空的（NA）
 
 # 舊的固定檔（kitsUI 0.2.0 以前）沒有 waves.csv：讀進來時，題庫的波次記成不知道（NA）；
 # versions.csv 沒有 cohort 欄：當成量尺自己的世代的資料做的版本。
@@ -79,8 +81,12 @@ kitsui_version <- function() {
 #'
 #' 有量尺停下來的一回合（attr(fixed, "stopped")）不能寫出。
 #' 數字以 17 位有效數字寫出，讀回來與原值完全相同（連結才能一模一樣地重建）。
+#' study 是 kits 的研究物件（kits 1.0 的容器，kitsui_fixed_to_kits()）時，zip 裡多放一份
+#' study.rds（saveRDS()）：讀回來時用它，數字完全不差（kitsui_read_study()）。csv 照寫，給人看、給舊版讀。
+#' study.rds 不列在 Checksums 裡：舊版 kitsUI 核對時只看它認得的檔案，列了反而說「被改過」。
+#' @param study NULL 或 kits 的研究物件
 #' @noRd
-kitsui_write_fixed <- function(fixed, zip_path) {
+kitsui_write_fixed <- function(fixed, zip_path, study = NULL) {
   stopped <- attr(fixed, "stopped")
   if (length(stopped) > 0) {
     # 原文：這一回合有量尺停下來（ | 、 | ），不產生新的固定檔。
@@ -94,16 +100,21 @@ kitsui_write_fixed <- function(fixed, zip_path) {
   dir.create(dir, recursive = TRUE)
   # 給人看的說明（每個檔案是什麼、下一回合怎麼用）；讀固定檔時不讀它
   # 說明是英文；使用者給的名稱有中文時加 UTF-8 BOM，記事本打開才不會是亂碼
-  readme <- enc2utf8(kitsui_fixed_readme(fixed))
+  readme <- enc2utf8(kitsui_fixed_readme(fixed, study = !is.null(study)))
   # 原文：﻿
   bom <- if (all(utf8ToInt(readme) < 128)) "" else "\ufeff"
   writeLines(paste0(bom, readme), file.path(dir, "README.txt"), useBytes = TRUE)
   csvs <- paste0(names(KITSUI_FIXED_COLS), ".csv")
   for (name in names(KITSUI_FIXED_COLS)) {
-    exact <- dplyr::mutate(fixed[[name]], dplyr::across(
-      dplyr::where(is.double), \(x) ifelse(is.na(x), NA, sprintf("%.17g", x))
-    ))
-    kitsui_write_fixed_csv(exact, file.path(dir, paste0(name, ".csv")))
+    table <- fixed[[name]]
+    # 之前的版本做的表少了的欄（例如 links 的 key）補成 NA
+    for (col in setdiff(names(KITSUI_FIXED_COLS[[name]]), names(table))) table[[col]] <- NA_character_
+    # 數字寫成 17 位有效數字的文字（base 的迴圈；dplyr::across() 每張表的開銷比寫檔還大）
+    for (col in names(table)) {
+      x <- table[[col]]
+      if (is.double(x)) table[[col]] <- ifelse(is.na(x), NA, sprintf("%.17g", x))
+    }
+    kitsui_write_fixed_csv(table, file.path(dir, paste0(name, ".csv")))
   }
   # VERSION 先寫一次（沒有 Checksums），讀回來算它的 SHA-256；再加上每個 csv 的 SHA-256
   version <- file.path(dir, "VERSION")
@@ -113,6 +124,10 @@ kitsui_write_fixed <- function(fixed, zip_path) {
   sums <- c(VERSION = kitsui_version_sha256(kitsui_read_dcf(version)),
             stats::setNames(kitsui_sha256(file.path(dir, csvs)), csvs))
   write.dcf(cbind(dcf, Checksums = kitsui_checksums_text(sums)), version, keep.white = white)
+  if (!is.null(study)) {
+    kitsui_check_study(study)
+    saveRDS(study, file.path(dir, KITSUI_STUDY_FILE))
+  }
   zip::zip(zip_path, list.files(dir, full.names = TRUE), mode = "cherry-pick")
   invisible(zip_path)
 }
@@ -133,9 +148,11 @@ kitsui_write_fixed_csv <- function(df, file) {
 #' 有檔案被改過時擋下來（allow_modified = TRUE 時照樣讀，畫面上一直提醒）。
 #' 核對的結果用 kitsui_fixed_integrity() 拿。
 #' @param allow_modified 被改過的固定檔也讀（使用者在 ① 按了「仍然使用」）
+#' @param open kitsui_open_fixed() 的結果（已經打開過時傳進來，不再解一次）
+#' @param exact 數字用 kitsui_parse_exact() 讀（寫出時的 double）；FALSE 時同 0.9.9（as.numeric()）
 #' @noRd
-kitsui_read_fixed <- function(zip_path, allow_modified = FALSE) {
-  open <- kitsui_open_fixed(zip_path)
+kitsui_read_fixed <- function(zip_path, allow_modified = FALSE, open = kitsui_open_fixed(zip_path),
+                              exact = FALSE) {
   dir <- open$dir
   if (identical(open$integrity$status, "modified") && !isTRUE(allow_modified)) {
     stop(structure(
@@ -145,7 +162,7 @@ kitsui_read_fixed <- function(zip_path, allow_modified = FALSE) {
   }
   tables <- purrr::imap(KITSUI_FIXED_COLS, \(cols, name) {
     file <- file.path(dir, paste0(name, ".csv"))
-    if (file.exists(file)) kitsui_read_csv(file, cols)
+    if (file.exists(file)) kitsui_read_csv(file, cols, exact)
   })
   if (is.null(tables$waves)) {
     tables$waves <- tibble::tibble(scale = unique(tables$bank$scale), wave_m = NA_real_,
@@ -172,6 +189,9 @@ kitsui_fixed_integrity <- function(zip_path) {
 # 固定檔裡 kitsUI 會讀的檔案
 kitsui_fixed_files <- function() c("VERSION", paste0(names(KITSUI_FIXED_COLS), ".csv"))
 
+# kitsUI 1.0 起，zip 裡多放的研究物件（kits 的容器，saveRDS()）；舊的固定檔沒有
+KITSUI_STUDY_FILE <- "study.rds"
+
 # zip 裡不算數的項目：資料夾本身、macOS 壓縮時加的 __MACOSX/ 與 ._ 檔、.DS_Store
 kitsui_zip_junk <- function(names) {
   grepl("/$", names) | grepl("(^|/)__MACOSX/", names) | grepl("(^|/)\\._", names) |
@@ -183,7 +203,8 @@ kitsui_zip_junk <- function(names) {
 #' 根目錄沒有檔案、全部都在同一個資料夾裡時（解壓縮後再壓縮的），讀那個資料夾。
 #' 其他資料夾裡的檔案不讀：和固定檔的檔案同名時擋下來（不知道哪一個才是真的），
 #' 其他的列在 integrity$ignored。
-#' @return list(dir, integrity)：dir 是解出來的資料夾
+#' @return list(dir, integrity, study)：dir 是解出來的資料夾；study 是解出來的 study.rds
+#'   （沒有時 NULL）
 #' @noRd
 kitsui_open_fixed <- function(zip_path) {
   listed <- tryCatch(suppressWarnings(zip::zip_list(zip_path))$filename, error = \(e) NULL)
@@ -203,7 +224,7 @@ kitsui_open_fixed <- function(zip_path) {
   root <- inside & !grepl("/", rel)
   known <- kitsui_fixed_files()
   extra <- names[!root]
-  twice <- extra[basename(extra) %in% c(known, "README.txt")]
+  twice <- extra[basename(extra) %in% c(known, "README.txt", KITSUI_STUDY_FILE)]
   if (length(twice) > 0) {
     # 原文：這個 zip 裡除了固定檔，還有同名的檔案： | 、 | 。
     kitDesign::kit_abort("\u9019\u500b zip \u88e1\u9664\u4e86\u56fa\u5b9a\u6a94\uff0c\u9084\u6709\u540c\u540d\u7684\u6a94\u6848\uff1a", paste(twice, collapse = "\u3001"), "\u3002",
@@ -213,7 +234,8 @@ kitsui_open_fixed <- function(zip_path) {
                          "\u8acb\u4e0a\u50b3 kitsUI \u5728 \u2463 \u4e0b\u8f09\u7684\u539f\u59cb\u56fa\u5b9a\u6a94\uff0c\u4e0d\u8981\u89e3\u58d3\u7e2e\u5f8c\u518d\u58d3\u7e2e\u3002")
   }
   read <- rel[root & rel %in% known]
-  ignored <- c(extra, names[root & !rel %in% c(known, "README.txt")])
+  study <- KITSUI_STUDY_FILE %in% rel[root]
+  ignored <- c(extra, names[root & !rel %in% c(known, "README.txt", KITSUI_STUDY_FILE)])
   need <- c("VERSION", paste0(setdiff(names(KITSUI_FIXED_COLS), KITSUI_FIXED_OPTIONAL), ".csv"))
   miss <- setdiff(need, read)
   if (length(miss) > 0) {
@@ -223,9 +245,10 @@ kitsui_open_fixed <- function(zip_path) {
                          "\u8acb\u4e0a\u50b3 kitsUI \u5728 \u2463 \u4e0b\u8f09\u7684\u56fa\u5b9a\u6a94\u3002")
   }
   dir <- tempfile("fixed")
-  utils::unzip(zip_path, files = paste0(prefix, read), exdir = dir)
+  utils::unzip(zip_path, files = paste0(prefix, c(read, if (study) KITSUI_STUDY_FILE)), exdir = dir)
   dir <- file.path(dir, sub("/$", "", prefix))
-  list(dir = dir, integrity = kitsui_check_sums(dir, read, ignored))
+  list(dir = dir, integrity = kitsui_check_sums(dir, read, ignored),
+       study = if (study) file.path(dir, KITSUI_STUDY_FILE))
 }
 
 #' 核對 VERSION 的 Checksums
@@ -305,18 +328,35 @@ kitsui_checksums_parse <- function(text) {
   stats::setNames(sub("^sha256 (\\S+) .*$", "\\1", lines), sub("^sha256 \\S+ ", "", lines))
 }
 
-# 照固定的欄位型別讀。數字先讀成文字再用 as.numeric()：readr 的數字解析不一定回到同一個
-# double，as.numeric() 讀 17 位有效數字才完全相同；as_tibble() 拿掉 readr 的 spec。
-# 舊版的檔案少了的欄（例如 versions.csv 的 cohort）補成 NA
-kitsui_read_csv <- function(file, cols) {
-  head <- names(readr::read_csv(file, n_max = 0, col_types = readr::cols(.default = "c")))
-  have <- names(cols)[names(cols) %in% head]
-  types <- do.call(readr::cols_only, as.list(sub("d", "c", cols[have])))
-  out <- readr::read_csv(file, col_types = types, na = "", lazy = FALSE)
-  for (col in setdiff(names(cols), have)) out[[col]] <- NA_character_
-  out[names(cols)] |>
-    dplyr::mutate(dplyr::across(dplyr::all_of(names(cols)[cols == "d"]), as.numeric)) |>
-    tibble::as_tibble()
+# 照固定的欄位型別讀。數字先讀成文字再用 as.numeric()（readr 的數字解析不一定回到同一個 double）；
+# as_tibble() 拿掉 readr 的 spec。舊版的檔案少了的欄（例如 versions.csv 的 cohort）補成 NA。
+# as.numeric() 讀 17 位數字不一定是最近的 double：沒有 long double 的機器（Apple Silicon）上，
+# 約五分之一的數字最後一位不同（相對差約 1e-16）。exact = TRUE 時改用 kitsui_parse_exact()，
+# 讀回來就是寫出時的 double，再寫出去逐字相同
+# 檔案只讀一次（全部先讀成文字，再照欄位型別轉）：每個 csv 都很小，readr 每讀一次的固定開銷才是大頭
+kitsui_read_csv <- function(file, cols, exact = FALSE) {
+  raw <- readr::read_csv(file, col_types = readr::cols(.default = "c"), na = "", lazy = FALSE,
+                         progress = FALSE)
+  n <- nrow(raw)
+  number <- if (exact) kitsui_parse_exact else as.numeric
+  out <- lapply(stats::setNames(names(cols), names(cols)), \(col) {
+    x <- if (col %in% names(raw)) raw[[col]] else rep(NA_character_, n)
+    switch(cols[[col]], d = number(x), i = readr::parse_integer(x, na = character()), x)
+  })
+  tibble::as_tibble(out)
+}
+
+#' 文字 -> 最近的 double（正確捨入）
+#'
+#' jsonlite 的解析用 C 的 strtod()，是正確捨入的；不是 JSON 數字寫法的（NA、Inf 等）用 as.numeric()。
+#' @noRd
+kitsui_parse_exact <- function(x) {
+  out <- suppressWarnings(as.numeric(x))
+  json <- !is.na(x) & grepl("^-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][+-]?[0-9]+)?$", x)
+  if (any(json)) {
+    out[json] <- as.double(unlist(jsonlite::parse_json(paste0("[", paste(x[json], collapse = ","), "]"))))
+  }
+  out
 }
 
 # VERSION 的欄位；Sources 一行一個檔案：「波次 md5 檔名」。Scales 平常用 ", " 接起來；
@@ -380,4 +420,261 @@ kitsui_sources <- function(round_label, df = NULL, files = NULL) {
   }
   names(files) <- names(files) %||% basename(files)
   tibble::tibble(round = round_label, file = names(files), md5 = unname(tools::md5sum(files)))
+}
+
+# ---- 固定檔 <-> kits 的研究物件（kits 1.0 的容器 kits()）------------------------------------------------------------
+# 固定檔是容器的另一種存法：讀進來是 kits(reference, wave_unit, tables = )，寫出去是容器的表。
+# 量尺在固定檔裡是一個字串（"lan M03"，scale_key()），在容器裡是兩欄（domain、cohort）。
+
+# checks.csv 的檢查名 -> 容器紀錄的代碼（kitsUI 寫進 checks.csv 的就是 KITSUI_CHECKS 這些）
+KITSUI_CHECK_IDS <- c(
+  "drift" = "drift", "new version" = "new_version", "capped" = "capped", "flag" = "flag",
+  "stop" = "stop", "error" = "error", "D extended" = "d_extended", "borrowed bank" = "borrowed_bank",
+  "bank choice" = "bank_choice", "no CML estimate, kept fixed" = "no_cml_kept",
+  "category problem, kept fixed" = "category_kept", "category problem, left out" = "category_left_out",
+  "drift not judged, kept fixed" = "drift_not_judged", "excluded" = "excluded",
+  "estimate warning" = "estimate_warning"
+)
+
+# 容器（kits 1.0）才有 update.kits()；kitsUI 0.9.9 用的 kits 0.3x 的 kits() 是另一個東西
+kitsui_has_container <- function() {
+  exists("update.kits", envir = asNamespace("kits"), inherits = FALSE)
+}
+
+kitsui_need_container <- function() {
+  if (kitsui_has_container()) return(invisible(TRUE))
+  # 原文：要 kits 1.0 以上，才能把固定檔轉成研究物件（現在的 kits 是 | ）。
+  kitDesign::kit_abort("\u8981 kits 1.0 \u4ee5\u4e0a\uff0c\u624d\u80fd\u628a\u56fa\u5b9a\u6a94\u8f49\u6210\u7814\u7a76\u7269\u4ef6\uff08\u73fe\u5728\u7684 kits \u662f ",
+                       as.character(utils::packageVersion("kits")), "\uff09\u3002")
+}
+
+kitsui_check_study <- function(study) {
+  kitsui_need_container()
+  if (!inherits(study, "kits")) stop("`study` must be a kits study (kits::kits()).", call. = FALSE)
+  invisible(study)
+}
+
+# 列的順序。容器在同一輪裡按領域、世代排；kitsUI 的 csv 在同一輪裡按量尺的處理順序排：參照世代在前，
+# 再照量尺名稱（kitsui_scales()，C locale）。順序會改變加總的順序（差在 1e-15），所以讀進來時照容器的
+# 順序排，寫出去時照 kitsUI 的順序排回來。同一個量尺裡的列不動（radix 是穩定的排序）。
+# 只排有 round 的表（bank、waves、wave_summary）；其他的表兩邊順序相同
+kitsui_container_order <- function(d, rounds) {
+  if (nrow(d) == 0) return(d)
+  d[order(match(d$round, rounds), d$domain, d$cohort, method = "radix"), , drop = FALSE]
+}
+
+kitsui_csv_order <- function(d, rounds, reference) {
+  if (nrow(d) == 0) return(d)
+  d[order(match(d$round, rounds), d$cohort != reference, scale_key(d$domain, d$cohort),
+          method = "radix"), , drop = FALSE]
+}
+
+#' 固定檔 -> kits 的研究物件
+#'
+#' 照第 5 階段驗證過的轉法（kits-work/check/stage5.R 的 fixed_tables()、from_fixed()）。固定檔沒有記的：
+#' 連結的 step（內部連結是全部共同步驟 "all"，錨題是通過步 "1"，kits_linking() 的設定）、
+#' 每一輪的日期與 kits 版本（都用 VERSION 的 Created、Kits）、研究的設定（用 kits 的預設）。
+#' 外部連結延伸到的量尺（checks.csv 的 "D extended"）記在延伸的那一輪。
+#' 一輪有 "flag" 時，那一輪的 status 是 flagged。
+#' @param fixed kitsui_read_fixed() 讀進來的固定檔
+#' @return kits 的研究物件（kits::kits()）
+#' @noRd
+kitsui_fixed_to_kits <- function(fixed) {
+  kitsui_need_container()
+  v <- fixed$version
+  rounds <- as.character(v$rounds)
+  df <- \(...) data.frame(..., stringsAsFactors = FALSE)
+  b <- fixed$bank
+  bank <- df(domain = scale_domain(b$scale), cohort = scale_cohort(b$scale), item_id = b$item_id,
+             item_score = b$item_score, beta = b$beta, beta_se = b$beta_se, round = b$round)
+  x <- fixed$versions
+  versions <- df(domain = scale_domain(x$scale), cohort = scale_cohort(x$scale), item_id = x$item_id,
+                 current_id = x$current_id, data_cohort = x$cohort)
+  l <- fixed$links
+  if (is.null(l$key)) l$key <- rep(NA_character_, nrow(l))
+  internal <- l$kind == "internal"
+  l$link <- ifelse(internal, l$from_scale, "D")
+  first <- l[!duplicated(l$link), ]
+  inner <- first$kind == "internal"
+  to <- ifelse(inner, first$to_scale, NA_character_)
+  link_info <- df(link = first$link, kind = ifelse(inner, "internal", "anchors"),
+                  to_domain = scale_domain(to), to_cohort = scale_cohort(to),
+                  step = ifelse(inner, "all", "1"), cut = first$cut, spread = first$spread,
+                  unit = first$unit, n_boot = first$n_boot, seed = first$seed, key = first$key,
+                  round = first$round)
+  ext <- fixed$checks[fixed$checks$check %in% "D extended", ]
+  link_from <- do.call(rbind, c(list(df(link = character(), domain = character(), cohort = character(),
+                                        round = character())),
+                                lapply(seq_len(nrow(first)), \(i) {
+    scales <- kitsui_split_scales(first$from_scale[i], fixed)
+    at <- if (inner[i]) NA_character_ else ext$round[match(scales, ext$scale)]
+    df(link = first$link[i], domain = scale_domain(scales), cohort = scale_cohort(scales),
+       round = ifelse(is.na(at), first$round[i], at))
+  })))
+  link_points <- df(link = l$link, id = l$id, item = l$item, from = l$from, to = l$to, domain = l$domain)
+  w <- fixed$waves
+  waves <- df(domain = scale_domain(w$scale), cohort = scale_cohort(w$scale), wave_m = w$wave_m,
+              round = w$round)
+  w <- fixed$wave_summary
+  wave_summary <- df(domain = scale_domain(w$scale), cohort = scale_cohort(w$scale), data_cohort = w$cohort,
+                     wave_m = w$wave_m, n = w$n, p25 = w$p25, p50 = w$p50, p75 = w$p75,
+                     age_med = w$age_med, round = w$round)
+  ps <- fixed$pass_steps
+  pass_steps <- df(item_id = ps$item_id, step = ps$step, round = ps$round)
+  ck <- fixed$checks
+  unknown <- setdiff(ck$check, names(KITSUI_CHECK_IDS))
+  if (length(unknown) > 0) {
+    # 原文：checks.csv 有 kitsUI 不認得的檢查： | 、 | 。這個固定檔可能被改過。
+    kitDesign::kit_abort("checks.csv \u6709 kitsUI \u4e0d\u8a8d\u5f97\u7684\u6aa2\u67e5\uff1a",
+                         paste(unknown, collapse = "\u3001"),
+                         "\u3002\u9019\u500b\u56fa\u5b9a\u6a94\u53ef\u80fd\u88ab\u6539\u904e\u3002")
+  }
+  log <- df(round = ck$round, domain = scale_domain(ck$scale), cohort = scale_cohort(ck$scale),
+            item_id = ck$item_id, id = unname(KITSUI_CHECK_IDS[ck$check]), detail = ck$detail)
+  flagged <- unique(ck$round[ck$check %in% "flag"])
+  rounds_tab <- df(round = rounds, created = rep(v$created %||% NA_character_, length(rounds)),
+                   status = ifelse(rounds %in% flagged, "flagged", "ok"),
+                   kits = rep(v$kits %||% NA_character_, length(rounds)))
+  sources <- df(round = fixed$sources$round, file = fixed$sources$file, md5 = fixed$sources$md5)
+  tables <- list(rounds = rounds_tab, sources = sources,
+                 bank = kitsui_container_order(bank, rounds), versions = versions,
+                 link_info = link_info, link_from = link_from, link_points = link_points,
+                 waves = kitsui_container_order(waves, rounds),
+                 wave_summary = kitsui_container_order(wave_summary, rounds),
+                 pass_steps = pass_steps, log = log)
+  kits::kits(v$reference, kitsui_wave_unit(fixed), tables = tables)
+}
+
+# 量尺的名稱（scale_key()）；domain 是 NA 的列用 or（沒有量尺的紀錄、D 連結的 to_scale）
+kitsui_scale_or <- function(domain, cohort, or = NA_character_) {
+  out <- rep_len(as.character(or), length(domain))
+  ok <- !is.na(domain)
+  out[ok] <- scale_key(domain[ok], cohort[ok])
+  out
+}
+
+#' kits 的研究物件 -> 固定檔（kitsui_write_fixed() 寫的那個 list）
+#'
+#' 舊的固定檔讀進來（kitsui_fixed_to_kits()）再轉回來，csv 和原檔逐字相同（links.csv 多一欄 key）。
+#' 容器的紀錄只有 checks.csv 有的那些代碼寫進 checks.csv（KITSUI_CHECK_IDS）；其他代碼
+#' （calibration_free、link_internal 等）只在容器裡。VERSION 的 Created、Kits 是最後一輪的；
+#' KitsUI 是現在的 kitsUI；Scales 是題庫裡的量尺，照 kitsUI 的順序。
+#' @param st kits 的研究物件
+#' @return 固定檔（list(version, sources, bank, versions, links, checks, waves, wave_summary, pass_steps)）
+#' @noRd
+kitsui_kits_to_fixed <- function(st) {
+  kitsui_check_study(st)
+  ref <- st$design$reference
+  rounds <- st$rounds$round
+  tb <- \(...) tibble::tibble(...)
+  b <- kitsui_csv_order(st$bank, rounds, ref)
+  bank <- tb(scale = scale_key(b$domain, b$cohort), item_id = b$item_id, item_score = b$item_score,
+             beta = b$beta, beta_se = b$beta_se, round = b$round)
+  x <- st$versions
+  versions <- tb(scale = scale_key(x$domain, x$cohort), item_id = x$item_id, current_id = x$current_id,
+                 cohort = x$data_cohort)
+  li <- st$link_info
+  lf <- st$link_from
+  from_scale <- vapply(li$link, \(k) {
+    f <- lf[lf$link == k, , drop = FALSE]
+    paste(scale_key(f$domain, f$cohort), collapse = ", ")
+  }, "", USE.NAMES = FALSE)
+  p <- st$link_points
+  i <- match(p$link, li$link)
+  inner <- li$kind[i] == "internal"
+  links <- tb(kind = c("D", "internal")[inner + 1], from_scale = from_scale[i],
+              to_scale = kitsui_scale_or(li$to_domain[i], li$to_cohort[i], ifelse(inner, NA_character_, "D")),
+              id = p$id, item = p$item, from = p$from, to = p$to, domain = p$domain, cut = li$cut[i],
+              spread = li$spread[i], unit = li$unit[i], n_boot = li$n_boot[i], seed = li$seed[i],
+              round = li$round[i], key = li$key[i])
+  g <- st$log[st$log$id %in% KITSUI_CHECK_IDS, , drop = FALSE]
+  checks <- tb(round = g$round, scale = kitsui_scale_or(g$domain, g$cohort),
+               item_id = g$item_id, check = names(KITSUI_CHECK_IDS)[match(g$id, KITSUI_CHECK_IDS)],
+               detail = g$detail)
+  w <- kitsui_csv_order(st$waves, rounds, ref)
+  waves <- tb(scale = scale_key(w$domain, w$cohort), wave_m = w$wave_m, round = w$round)
+  w <- kitsui_csv_order(st$wave_summary, rounds, ref)
+  wave_summary <- tb(scale = scale_key(w$domain, w$cohort), cohort = w$data_cohort, wave_m = w$wave_m,
+                     n = w$n, p25 = w$p25, p50 = w$p50, p75 = w$p75, age_med = w$age_med, round = w$round)
+  ps <- st$pass_steps
+  pass_steps <- tb(item_id = ps$item_id, step = ps$step, round = ps$round)
+  last <- \(x, empty) if (length(x) == 0) empty else x[length(x)]
+  version <- list(
+    kits = last(st$rounds$kits, as.character(utils::packageVersion("kits"))), kitsUI = kitsui_version(),
+    created = last(st$rounds$created, kitsui_today()), rounds = rounds, reference = ref,
+    scales = unique(bank$scale), wave_unit = st$design$wave_unit
+  )
+  sources <- tb(round = st$sources$round, file = st$sources$file, md5 = st$sources$md5)
+  list(version = version, sources = sources, bank = bank, versions = versions, links = links,
+       checks = checks, waves = waves, wave_summary = wave_summary, pass_steps = pass_steps)
+}
+
+#' 寫出研究（zip）：csv（kitsui_kits_to_fixed()）加上 study.rds
+#' @noRd
+kitsui_write_study <- function(st, zip_path) {
+  kitsui_write_fixed(kitsui_kits_to_fixed(st), zip_path, study = st)
+}
+
+#' 讀入研究（zip）-> kits 的研究物件
+#'
+#' 有 study.rds（kitsUI 1.0 起）時用它，數字完全不差；沒有（舊的固定檔）時從 csv 組
+#' （kitsui_fixed_to_kits()）。兩份都有時核對：study.rds 寫成 csv 的值和 csv 不同時，
+#' 用 study.rds，並出提醒（說哪些檔案不同）。Checksums 的核對照舊（kitsui_read_fixed()）。
+#' @inheritParams kitsui_read_fixed
+#' @return kits 的研究物件
+#' @noRd
+kitsui_read_study <- function(zip_path, allow_modified = FALSE, exact = FALSE) {
+  kitsui_need_container()
+  open <- kitsui_open_fixed(zip_path)
+  fixed <- kitsui_read_fixed(zip_path, allow_modified, open = open, exact = exact)
+  st <- if (!is.null(open$study)) tryCatch(readRDS(open$study), error = \(e) NULL)
+  if (!is.null(open$study) && !inherits(st, "kits")) {
+    # 原文：固定檔裡的 study.rds 不是 kits 的研究物件，不用它，改從 csv 讀。
+    message("\u56fa\u5b9a\u6a94\u88e1\u7684 study.rds \u4e0d\u662f kits \u7684\u7814\u7a76\u7269\u4ef6\uff0c\u4e0d\u7528\u5b83\uff0c\u6539\u5f9e csv \u8b80\u3002")
+    st <- NULL
+  }
+  if (is.null(st)) return(kitsui_fixed_to_kits(fixed))
+  bad <- kitsui_study_differs(st, fixed, exact)
+  if (length(bad) > 0) {
+    # 原文：固定檔裡的 study.rds 和 csv 不一致（ | 、 | ）：用 study.rds（數字完全不差）。csv 可能被改過。
+    message("\u56fa\u5b9a\u6a94\u88e1\u7684 study.rds \u548c csv \u4e0d\u4e00\u81f4\uff08", paste(bad, collapse = "\u3001"),
+            "\uff09\uff1a\u7528 study.rds\uff08\u6578\u5b57\u5b8c\u5168\u4e0d\u5dee\uff09\u3002csv \u53ef\u80fd\u88ab\u6539\u904e\u3002")
+  }
+  st
+}
+
+#' 研究物件和讀進來的 csv 哪些檔案不同（超過 csv 的位數才算）
+#'
+#' 研究物件照寫 csv 的方法轉成文字（%.17g）再用同一個方法讀回數字（exact），和 csv 讀進來的值比，
+#' 所以只有 csv 的位數造成的差異不算。VERSION 比回合、參照世代、波次單位、資料來源（Created、版本不比）。
+#' @return 不同的檔案名稱（例如 "bank.csv"）；都相同時是空的
+#' @noRd
+kitsui_study_differs <- function(st, fixed, exact = FALSE) {
+  mine <- kitsui_kits_to_fixed(st)
+  parse <- if (exact) kitsui_parse_exact else as.numeric
+  plain <- \(d) {
+    d <- as.data.frame(d, stringsAsFactors = FALSE)
+    rownames(d) <- NULL
+    d
+  }
+  # 只轉研究物件這一邊：csv 讀進來的值已經是讀過的（再轉一次不一定回到同一個值）
+  as_csv <- \(d) {
+    d <- plain(d)
+    for (v in names(d)) if (is.double(d[[v]])) d[[v]] <- parse(ifelse(is.na(d[[v]]), NA, sprintf("%.17g", d[[v]])))
+    d
+  }
+  bad <- character()
+  for (name in names(KITSUI_FIXED_COLS)) {
+    cols <- names(KITSUI_FIXED_COLS[[name]])
+    a <- as_csv(mine[[name]])
+    b <- plain(fixed[[name]])
+    for (col in setdiff(cols, names(b))) b[[col]] <- NA_character_
+    if (!identical(a[cols], b[cols])) bad <- c(bad, paste0(name, ".csv"))
+  }
+  same_version <- identical(as.character(mine$version$rounds), as.character(fixed$version$rounds)) &&
+    identical(mine$version$reference, fixed$version$reference) &&
+    identical(mine$version$wave_unit, kitsui_wave_unit(fixed)) &&
+    identical(plain(mine$sources), plain(fixed$sources))
+  if (!same_version) bad <- c(bad, "VERSION")
+  bad
 }

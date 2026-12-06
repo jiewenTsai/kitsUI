@@ -738,7 +738,7 @@ kitsui_fixed_name <- function(round_label) {
 #' 量尺、回合、連結的名稱是使用者給的，照原樣放（可能有中文）。
 #' @return 一個字串（多行）
 #' @noRd
-kitsui_fixed_readme <- function(fixed) {
+kitsui_fixed_readme <- function(fixed, study = FALSE) {
   v <- fixed$version
   links <- kitsui_link_names(fixed)
   both <- \(x) if (length(x) == 0) "(none yet)" else paste(x, collapse = ", ")
@@ -774,6 +774,10 @@ kitsui_fixed_readme <- function(fixed) {
            " Used for the vertical plot."),
     paste0("pass_steps.csv: pass step of each item (a score >= step passes);",
            " items not listed use 1. Used for the item table and the design plot."),
+    if (study) {
+      paste0("study.rds: the same study as an R object (kits; readRDS()). kitsUI reads it",
+             " first, so the numbers are exact; the csv files hold the same values.")
+    },
     "",
     "Reminders:",
     "Old betas never change.",
