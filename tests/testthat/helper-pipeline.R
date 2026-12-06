@@ -45,6 +45,11 @@ both_cohorts <- function() {
   if (is.null(pipeline_cache$both)) {
     df <- kitsui_demo(waves = c(3, 36, 48))
     r <- suppressMessages(kitsui_round(df, kitsui_fixed_empty(), "1"))
+    # 有量尺停下來時照使用者的做法：這一回合不做它們，再校準一次（kits 1.0 整輪停下）
+    if (!isTRUE(r$ok)) {
+      r <- suppressMessages(kitsui_round(df, kitsui_fixed_empty(), "1",
+                                         exclude = items_stopped_data(r)))
+    }
     pipeline_cache$both <- list(df = df, round = r)
   }
   pipeline_cache$both

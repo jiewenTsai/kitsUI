@@ -32,8 +32,8 @@ KITSUI_CHECKS <- c("drift", "new version", "capped", "flag", "stop", "error", "D
 #'   這些量尺的作答不放進來，題庫、版本、連結都不動，checks.csv 記一列 "excluded"
 #' @param exclude_info NULL 或具名字元向量：不做的資料量尺 -> 上一次校準時 kits 說資訊不足的
 #'   原文（kitsui_no_info_stopped()）。checks.csv 的 excluded 那一列寫「資訊不足，無法估計」
-#' @return list(items, drift, data, fixed, stopped, ok, log, plan, memo, excluded, flag_fixed)：
-#'   excluded 是不做的資料量尺；flag_fixed 是各量尺用的「可固定的題少於幾題」；log 有 detail（中文）
+#' @return list(items, drift, data, fixed, stopped, ok, log, plan, memo, excluded, flag_fixed, label)：
+#'   label 是這一回合的標籤（停下來時固定檔沒有這一回合，垂直連結圖用它）；excluded 是不做的資料量尺；flag_fixed 是各量尺用的「可固定的題少於幾題」；log 有 detail（中文）
 #'   與 detail_en（英文，寫進 checks.csv）；items、data（改名、
 #'   併過的矩陣）只有沒停下來的量尺；kits 出錯的量尺也算停下來（check = "error"）。fixed 是
 #'   更新後的固定檔（還沒寫出）；有量尺停下來時 ok = FALSE，fixed 帶 attr(, "stopped")，
@@ -87,7 +87,7 @@ kitsui_round <- function(df, fixed, round_label, flag_share = 0.2, flag_fixed = 
     items = purrr::map(ok, "item"), drift = purrr::compact(purrr::map(res, "drift")),
     data = purrr::map(ok, "X"), fixed = fixed, stopped = stopped,
     ok = length(stopped) == 0, log = log, plan = plan, memo = memo, excluded = out$excluded,
-    flag_fixed = unlist(purrr::compact(purrr::map(res, "flag_fixed")))
+    flag_fixed = unlist(purrr::compact(purrr::map(res, "flag_fixed"))), label = round_label
   )
 }
 

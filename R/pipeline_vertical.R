@@ -163,7 +163,9 @@ kitsui_vertical_scores <- function(round, domain, persons, progress = NULL) {
 kitsui_verticals <- function(round, df, fixed, domain, links = NULL, persons = NULL,
                              raw = NULL) {
   scales <- names(round$items)[scale_domain(names(round$items)) == domain]
-  label <- utils::tail(fixed$version$rounds, 1)
+  # 這一回合的標籤：回合結果帶的（停下來時固定檔沒有這一回合）；舊的結果沒有時用固定檔最後一回合
+  label <- round$label %||% utils::tail(fixed$version$rounds, 1)
+  if (length(label) == 0) label <- NA_character_
   earlier <- kitsui_vertical_earlier(fixed, domain, label)
   if (length(scales) == 0) {
     why <- kitsui_vertical_alone(fixed)

@@ -399,3 +399,13 @@ test_that("同一個波次有一個世代只有 1 人：kits_vertical() 的缺�
   # 別的錯誤照樣停下來
   expect_error(kitsui_kits_vertical(data.frame(theta = "x", wave_m = 1)))
 })
+
+test_that("有量尺停下來的回合（固定檔沒有這一回合）：垂直連結照樣畫未連結的圖，不會當掉", {
+  df <- kitsui_demo(waves = c(3, 36, 48))
+  r <- suppressMessages(kitsui_round(df, kitsui_fixed_empty(), "1"))
+  skip_if(isTRUE(r$ok), "motor M03 沒有停下來")
+  expect_identical(r$label, "1")
+  vs <- kitsui_verticals(r, df, r$fixed, "lan")
+  expect_false(is.null(vs$none$vertical))
+  expect_true(all(vs$none$table$round[vs$none$table$source == "this"] == "1"))
+})
