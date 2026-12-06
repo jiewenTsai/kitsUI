@@ -130,15 +130,21 @@ test_that("拿掉分數類別有問題的題以後沒有題可以估計：量尺
                   c("a1", "a2"))
 })
 
-test_that("progress 每個量尺開始前呼叫一次：第幾個、共幾個、量尺", {
+test_that("progress：kits 1.0 的研究物件一次做完，開始時呼叫一次（i = 0）；舊的 kits 每個量尺一次", {
   seen <- list()
   df <- dplyr::bind_rows(kitsui_demo("M03", 3, "lan"), kitsui_demo("M03", 3, "motor"))
   note <- function(i, n, scale) seen[[length(seen) + 1]] <<- list(i = i, n = n, scale = scale)
   r <- suppressMessages(kitsui_round(df, kitsui_fixed_empty(), "3", progress = note))
   expect_true(r$ok)
-  expect_equal(purrr::map_int(seen, "i"), 1:2)
-  expect_equal(purrr::map_dbl(seen, "n"), c(2, 2))
-  expect_equal(purrr::map_chr(seen, "scale"), c("lan M03", "motor M03"))
+  if (kitsui_has_container()) {
+    expect_equal(purrr::map_int(seen, "i"), 0L)
+    expect_equal(purrr::map_dbl(seen, "n"), 2)
+    expect_equal(purrr::map_chr(seen, "scale"), "lan M03, motor M03")
+  } else {
+    expect_equal(purrr::map_int(seen, "i"), 1:2)
+    expect_equal(purrr::map_dbl(seen, "n"), c(2, 2))
+    expect_equal(purrr::map_chr(seen, "scale"), c("lan M03", "motor M03"))
+  }
 })
 
 test_that("可固定的題少於 5 題時標記（flag），照常校準", {
@@ -354,7 +360,7 @@ test_that("checks.csv 一列對一列：偏移、併分數、新版本；之前�
   # 併分數的中文與英文：test-pipeline_categories.R
   # 之前回合的列（舊固定檔可能是中文）照原樣留著
   old <- chain[["3"]]$fixed
-  old$checks <- tibble::tibble(round = "0", scale = "lan M03", item_id = NA_character_,
+  old$checks <- tibble::tibble(round = "3", scale = "lan M03", item_id = NA_character_,
                                check = "flag", detail = "舊的中文說明")
   r6 <- suppressMessages(kitsui_round(kitsui_demo("M03", 6, "lan"), old, "6"))
   expect_equal(r6$fixed$checks[1, ], old$checks)
@@ -388,7 +394,9 @@ test_that("停下來的原因的英文：kits 的訊息原文；kitsui 自己的
   expect_equal(kitsui_error_detail_en(e),
                "two cohorts share a visit_id; they cannot go into one response matrix")
   r <- suppressMessages(kitsui_round(df, bc$fixed, "3"))
-  expect_equal(dplyr::filter(r$fixed$checks, check == "error")$detail, kitsui_error_detail_en(e))
+  ck <- dplyr::filter(r$fixed$checks, check == "error")$detail
+  # kits 1.0 的研究物件自己檢查 visit_id：英文是 kits 的訊息
+  if (kitsui_has_container()) expect_match(ck, "share a visit_id") else expect_equal(ck, kitsui_error_detail_en(e))
   # 沒有 en 的 kitsui 訊息：一句通用的英文
   plain <- tryCatch(kitDesign::kit_abort("中文"), error = \(e) e)
   expect_ascii(kitsui_error_detail_en(plain))

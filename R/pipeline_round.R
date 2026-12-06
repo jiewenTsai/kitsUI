@@ -38,11 +38,18 @@ KITSUI_CHECKS <- c("drift", "new version", "capped", "flag", "stop", "error", "D
 #'   併過的矩陣）只有沒停下來的量尺；kits 出錯的量尺也算停下來（check = "error"）。fixed 是
 #'   更新後的固定檔（還沒寫出）；有量尺停下來時 ok = FALSE，fixed 帶 attr(, "stopped")，
 #'   不能寫出。各量尺以校準的量尺命名（借題庫時是另一個世代的量尺）；plan 是
-#'   kitsui_round_plan()；memo 是存算過的東西的 environment（kitsui_own_scores()）
+#'   kitsui_round_plan()；memo 是存算過的東西的 environment（kitsui_own_scores()）。
+#'   kits 1.0 以上時用研究物件跑（kitsui_round_kits()），多一個 study：這一回合之後的研究物件
+#'   （有量尺停下來時是 NULL，fixed 是沒改過的固定檔）
+#' @param study NULL 或這一回合開始時的研究物件（kits 1.0）；NULL 時從 fixed 轉
 #' @noRd
 kitsui_round <- function(df, fixed, round_label, flag_share = 0.2, flag_fixed = NA, files = NULL,
                          progress = NULL, bank_choice = NULL, exclude = NULL,
-                         exclude_info = NULL) {
+                         exclude_info = NULL, study = NULL) {
+  if (kitsui_has_container()) {
+    return(kitsui_round_kits(df, fixed, round_label, flag_share, flag_fixed, files, progress,
+                             bank_choice, exclude, exclude_info, study))
+  }
   kitsui_check_data(df)
   problem <- kitsui_label_problem(round_label, fixed$version$rounds)
   if (length(problem) > 0) kitDesign::kit_abort(problem)
