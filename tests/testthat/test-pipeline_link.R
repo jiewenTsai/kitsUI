@@ -1,4 +1,6 @@
 test_that("題庫的門檻（algo_thresholds）和 kits_item 的門檻相同", {
+  # kits 1.0 沒有 algo_thresholds：連結由 kits 做，題庫門檻在 kits 測（test-study-link.R）
+  skip_if(kitsui_has_container(), "kits 1.0: links are made by the study container")
   r <- round8()$round
   thr <- kitsui_bank_thr(r$fixed, "lan M36")
   co <- coef(r$items[["lan M36"]])
@@ -10,7 +12,8 @@ test_that("題庫的門檻（algo_thresholds）和 kits_item 的門檻相同", {
 test_that("錨題不到 3 個時沒有外部連結，說明原因", {
   out <- kitsui_link_D(lan_chain()[["48"]]$fixed)
   expect_null(out$link)
-  expect_match(out$message, "at least 3")
+  # kits 0.x 和容器（settings$link$min_anchors）的說法
+  expect_match(out$message, "at least 3|min_anchors is 3")
   expect_equal(nrow(out$fixed$links), 0)
 })
 
@@ -120,7 +123,7 @@ test_that("外部連結凍結後，新的 M03 領域沿用同一條外部連結�
   expect_false(any(grepl("[^ -~]", r9$fixed$checks$detail)))
 
   links <- kitsui_links(r9$fixed)
-  expect_equal(links$D$from_scale, c("lan M03", "motor M03", "soc M03"))
+  expect_equal(unname(links$D$from_scale), c("lan M03", "motor M03", "soc M03"))
   expect_identical(coef(links$D), coef(lk$D))
   expect_identical(links$D$points$from, lk$D$points$from)
   expect_identical(links$D$intercept_error, lk$D$intercept_error)
@@ -178,9 +181,14 @@ test_that("外部連結：參照世代有五個領域（錨題只在 lan、motor
   expect_true(d$new)
   expect_setequal(d$link$from_scale, ref)
   expect_setequal(d$link$settings$no_anchors, c("cog", "emo", "soc"))
-  # 直接呼叫 kits 也一樣
-  thr <- purrr::map(purrr::set_names(ref, scale_domain(ref)), \(s) kitsui_bank_thr(r$fixed, s))
-  direct <- kits::kits_linking(thr, kits::kits_anchors(), n_boot = 2000, seed = 1)
+  # 直接呼叫 kits 也一樣（容器：直接用研究物件做）
+  direct <- if (kitsui_has_container()) {
+    st <- stats::update(kitsui_fixed_to_kits(r$fixed), anchors = kitsui_gsed_anchors())
+    kits::kits_linking(st, "D")$D
+  } else {
+    thr <- purrr::map(purrr::set_names(ref, scale_domain(ref)), \(s) kitsui_bank_thr(r$fixed, s))
+    kits::kits_linking(thr, kits::kits_anchors(), n_boot = 2000, seed = 1)
+  }
   expect_equal(coef(d$link), coef(direct))
   # 從點重建：係數、沒有錨題的領域都相同；五個量尺的分數都換到 D
   re <- kitsui_links(d$fixed)$D

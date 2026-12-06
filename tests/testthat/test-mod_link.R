@@ -171,7 +171,8 @@ test_that("錨題不到 3 個時不能做外部連結，顯示錨題數與 kits 
     expect_equal(anchors()$n_anchors, 2)
     expect_equal(d_state()$state, "missing")
     expect_match(output$d_status$html, "至少要 3 個")
-    expect_match(output$d_status$html, "at least 3")
+    # kits 0.x 和容器（settings$link$min_anchors）的說法
+    expect_match(output$d_status$html, "at least 3|min_anchors is 3")
     expect_match(output$internal_status$html, "還沒有參照世代（\\s*M03\\s*）以外的世代的量尺")
   })
 })

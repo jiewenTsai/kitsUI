@@ -122,7 +122,7 @@ kitsui_log_order <- function(log, excluded, scales) {
   log[order(grp, within, method = "radix"), , drop = FALSE]
 }
 
-#' 偏移題、不做的量尺的英文換成 kitsUI 的說法
+#' 偏移題、不做的量尺、外部連結延伸的英文換成 kitsUI 的說法
 #' @param drift 量尺 -> kits_drift；ex_log kitsui_round_exclude() 的紀錄
 #' @noRd
 kitsui_log_patch <- function(log, drift, ex_log) {
@@ -134,6 +134,10 @@ kitsui_log_patch <- function(log, drift, ex_log) {
   at <- which(log$id == "excluded")
   hit <- match(s[at], ex_log$scale)
   log$detail[at[!is.na(hit)]] <- ex_log$detail_en[hit[!is.na(hit)]]
+  # 外部連結延伸：checks.csv 照 kitsUI 的說法（kitsui_link_D_extend()）
+  at <- which(log$id == "d_extended")
+  log$detail[at] <- paste0("external link extended to ", s[at],
+                           ": same line (intercept, slope and points unchanged), not re-estimated")
   log
 }
 

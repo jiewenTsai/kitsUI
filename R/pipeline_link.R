@@ -29,6 +29,10 @@ kitsui_link_internal <- function(fixed, domain, cohort = NULL, n_boot = 2000, se
   }
   from <- scale_key(domain, cohort)
   to <- scale_key(domain, fixed$version$reference)
+  if (kitsui_has_container()) {
+    return(kitsui_link_once(fixed, from, "internal",
+                            \() kitsui_link_kits(fixed, from, paste(domain, cohort), FALSE, n_boot, seed)))
+  }
   kitsui_link_once(fixed, from, "internal", function() {
     kits::kits_linking(kitsui_bank_thr(fixed, from), kitsui_bank_thr(fixed, to),
                        n_boot = n_boot, seed = seed)
@@ -38,8 +42,11 @@ kitsui_link_internal <- function(fixed, domain, cohort = NULL, n_boot = 2000, se
 #' 外部連結：參照世代的各領域 -> D（錨題；kits 要求至少 3 個錨題）
 #' @inherit kitsui_link_internal return
 #' @noRd
-kitsui_link_D <- function(fixed, anchors = kits::kits_anchors(), n_boot = 2000,
+kitsui_link_D <- function(fixed, anchors = kitsui_gsed_anchors(), n_boot = 2000,
                           seed = 1) {
+  if (kitsui_has_container()) {
+    return(kitsui_link_once(fixed, "D", "D", \() kitsui_link_kits(fixed, "D", "D", anchors, n_boot, seed)))
+  }
   ref <- kitsui_ref_scales(fixed)
   kitsui_link_once(fixed, "D", "D", function() {
     thr <- purrr::map(purrr::set_names(ref, scale_domain(ref)), \(s) kitsui_bank_thr(fixed, s))
@@ -79,10 +86,39 @@ kitsui_link_once <- function(fixed, name, kind, make) {
   if (inherits(link, "error")) {
     return(list(fixed = fixed, link = NULL, new = FALSE, message = conditionMessage(link)))
   }
-  round <- utils::tail(fixed$version$rounds, 1)
-  fixed$links <- dplyr::bind_rows(fixed$links, kitsui_link_rows(link, kind, round))
+  # 容器（kitsui_link_kits()）給 list(link, rows)：links.csv 的列由 kits 的研究物件轉來
+  rows <- if (inherits(link, "kits_link")) {
+    kitsui_link_rows(link, kind, utils::tail(fixed$version$rounds, 1))
+  } else {
+    link$rows
+  }
+  if (!inherits(link, "kits_link")) link <- link$link
+  fixed$links <- dplyr::bind_rows(fixed$links, rows)
   # 原文：已建立連結，存進固定檔。
   list(fixed = fixed, link = link, new = TRUE, message = "\u5df2\u5efa\u7acb\u9023\u7d50\uff0c\u5b58\u9032\u56fa\u5b9a\u6a94\u3002")
+}
+
+# 容器（kits 1.0）：kits 做一條連結（update(st, anchors = , link = )），回傳 list(link, rows)。
+# key 是 kitsUI 的名稱（"lan M36"，世代的空白是 U+00A0；或 "D"），name 是 kits 的名稱（世代的空白不換）。
+# anchors 是錨題表，或 FALSE（內部連結）。做不了時 kits 記 link_skipped 並說一聲：變成錯誤，訊息是 kits 說的原因
+kitsui_link_kits <- function(fixed, key, name, anchors, n_boot, seed) {
+  st <- kitsui_fixed_to_kits(fixed)
+  st <- stats::update(st, settings = list(link = list(n_boot = as.integer(n_boot), seed = as.integer(seed))))
+  before <- nrow(st$log)
+  st <- suppressMessages(stats::update(st, anchors = anchors, link = name), classes = "kits_message_scale")
+  new <- st$log[seq_len(nrow(st$log)) > before, , drop = FALSE]
+  skipped <- new$detail[new$id == "link_skipped"]
+  if (length(skipped) > 0) stop(sub("^.*? not made: ", "", skipped[1], perl = TRUE), call. = FALSE)
+  rows <- kitsui_kits_to_fixed(st)$links
+  list(link = kits::kits_linking(st, name)[[1]], rows = rows[kitsui_link_key(rows) == key, ])
+}
+
+#' 錨題表：kits 1.0 起是套件資料 gsed_anchors，取 gsed2406（kitsUI 一直用的那一版）；之前是 kits_anchors()
+#' @noRd
+kitsui_gsed_anchors <- function() {
+  if (!kitsui_has_container()) return(kits::kits_anchors())
+  a <- kits::gsed_anchors
+  a[a$key == "gsed2406", , drop = FALSE]
 }
 
 # 一條連結的點與設定（links.csv 的列）；from_scale 多個時以 ", " 接起來
@@ -122,6 +158,15 @@ kitsui_link_names <- function(fixed) {
 kitsui_links <- function(fixed, names = NULL) {
   rows <- fixed$links
   if (is.null(rows) || nrow(rows) == 0) return(list())
+  # 容器：kits 從點重建（kits_linking(study)；重抽過的連結 kits 記著，不再重抽）。
+  # 轉成研究物件時，連結的名稱就是 kitsUI 的名稱（kitsui_fixed_to_kits()）；照名稱排，和 split() 相同
+  if (kitsui_has_container()) {
+    have <- kitsui_link_names(fixed)
+    keep <- if (is.null(names)) have else intersect(have, names)
+    if (length(keep) == 0) return(stats::setNames(list(), character()))
+    out <- kits::kits_linking(kitsui_fixed_to_kits(fixed), keep)
+    return(out[sort(names(out))])
+  }
   if (!is.null(names)) rows <- rows[kitsui_link_key(rows) %in% names, ]
   purrr::map(split(rows, kitsui_link_key(rows)), \(r) kitsui_link_rebuild(r, fixed))
 }
@@ -343,7 +388,7 @@ kitsui_d_hint <- function(fixed, applicable = TRUE) {
 #' @param anchors kitsui_anchor_counts(fixed)
 #' @noRd
 kitsui_d_applicable <- function(fixed, anchors = kitsui_anchor_counts(fixed),
-                                domains = unique(kits::kits_anchors()$domain)) {
+                                domains = unique(kitsui_gsed_anchors()$domain)) {
   if ("D" %in% kitsui_link_names(fixed)) return(TRUE)
   if (nrow(anchors) == 0 || sum(anchors$n_anchors) > 0) return(TRUE)
   any(scale_domain(anchors$scale) %in% domains)
@@ -391,7 +436,7 @@ kitsui_frozen_text <- function(from_earlier) {
 #' 參照世代各量尺的錨題數（kits_anchors() 的題號出現在題庫裡的）
 #' @return tibble：scale、n_anchors
 #' @noRd
-kitsui_anchor_counts <- function(fixed, anchors = kits::kits_anchors()) {
+kitsui_anchor_counts <- function(fixed, anchors = kitsui_gsed_anchors()) {
   ref <- kitsui_ref_scales(fixed)
   n <- purrr::map_int(ref, \(s) {
     sum(anchors$item_id %in% fixed$bank$item_id[fixed$bank$scale == s])
