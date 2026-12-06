@@ -83,13 +83,12 @@ test_that("分數表有 visit_id、subj_id、round、bank、ability、ability_se
     expect_match(html, session$ns("subj_table_dl_ui"))
     expect_match(output$subj_table_dl_ui$html, "下載對照表（CSV）")
 
-    # R 程式：從新的固定檔（真的檔名）重建連結，對照表直接換算
+    # R 程式：接在 ② ③ 的程式後面，分數與表是研究的查詢
     code <- code_of(output$code)
-    expect_match(code, "kits_convert\\(scores, link_lan_M36, link_D\\)")
-    expect_match(code, "kits_convert\\(raw_table, link_lan_M36, link_D\\)")
-    expect_match(code, 'unzip\\("kitsui_fixed_r8.zip"')
-    expect_false(grepl("fixed_set.zip", code))
-    expect_match(code, "kits_item_table")
+    expect_match(code, "predict(st, responses)", fixed = TRUE)
+    expect_match(code, 'as.data.frame(what = "raw_table", newdata = responses)', fixed = TRUE)
+    expect_match(code, 'as.data.frame(what = "items", newdata = responses)', fixed = TRUE)
+    expect_false(grepl("unzip|kits_convert|kits_item_table", code))
 
     # 題目表：換到 D，通過年齡用這一回合的作答；沒有內容的欄不列出
     session$setInputs(item_scale = "lan M36")
@@ -135,8 +134,12 @@ test_that("算完分數後：下載分數表與新的固定檔放在一起；zip
     expect_equal(res$headers[["Content-Disposition"]], 'attachment; filename="kitsui_fixed_r8.zip"')
     zip_path <- res$content$file
     old <- withr::local_tempfile(fileext = ".zip")
-    kitsui_write_fixed(fixed_out(), old)
+    # 和 kitsui_write_fixed() 連研究物件一起寫的逐位元相同；研究物件 study.rds 給程式碼讀
+    kitsui_write_fixed(fixed_out(), old, study = kitsui_fixed_to_kits(fixed_out()))
     expect_equal(zip_bytes(zip_path), zip_bytes(old))
+    expect_equal(kitsui_zip_study_entry(zip_path), "study.rds")
+    st <- readRDS(gzcon(unz(zip_path, "study.rds")))
+    expect_equal(st$bank, kitsui_fixed_to_kits(fixed_out())$bank)
     back <- kitsui_read_fixed(zip_path)
     expect_equal(back$bank, lk$fixed$bank)
     expect_equal(back$links, lk$fixed$links)
@@ -216,8 +219,8 @@ test_that("連結的模組還沒有回傳時，用題目校準的固定檔（沒
     expect_setequal(unique(s$scale), c("lan M36", "motor M03"))
     expect_true(all(c("ability", "ability_se") %in% names(s)))
     session$setInputs(subj_scale = "lan M36")
-    # 沒有連結：R 程式不讀固定檔，也不出錯
-    expect_false(grepl("unzip", code_of(output$code)))
+    # 沒有連結：R 程式照樣是研究的查詢，不出錯
+    expect_match(code_of(output$code), "predict(st, responses)", fixed = TRUE)
   })
 })
 
@@ -244,9 +247,10 @@ test_that("在 ③ 做了新的連結：分數不重算，只用新的連結重�
 
 test_that("固定檔是 NULL 時，R 程式不出錯（測試者看到的 distinct() 錯誤）", {
   expect_identical(kitsui_link_path(NULL, "lan M36"), character())
-  code <- score_code(NULL, "lan M36", "M36", "kitsui_fixed_r8.zip")
-  expect_match(code, "kits_subj\\(X, item")
-  expect_false(grepl("unzip", code))
+  expect_null(kitsui_code_step_changes(NULL, kitsui_steps_vec(NULL)))
+  code <- score_code("lan M36", kitsui_code_step_changes(NULL, kitsui_steps_vec(NULL)))
+  expect_match(code, "predict(st, responses)", fixed = TRUE)
+  expect_false(grepl("steps", code))
 })
 
 test_that("還沒有題目校準時，提醒並可以回到 ②", {
@@ -338,7 +342,7 @@ test_that("通過步驟：選兩題套用 2，題目表、R 程式、固定檔�
     expect_match(code_of(output$code), "lanb08 = 2")
     expect_match(code_of(output$code), "lanc02 = 2")
     # 畫面上的程式碼每行最多 70 欄（kitDesign::kit_code()），逗號後面可能換行
-    expect_match(code_of(output$code), "kits_item_table\\(data = cbind\\(ages, X\\), step = steps\\)")
+    expect_match(code_of(output$code), "st <- update(st, steps = steps)", fixed = TRUE)
     # 新的固定檔與交給下一回合的固定檔
     back <- kitsui_read_fixed(kit_test_dl_file(output, session, "fixed_dl"))
     expect_equal(back$pass_steps$item_id, c("lanb08", "lanc02"))
@@ -459,7 +463,8 @@ test_that("通過步驟：預設用這一回合開始時固定檔的設定（新
   r8 <- round8()
   lk <- linked()
   round <- r8$round
-  saved <- tibble::tibble(item_id = "lanb08", step = 3L, round = "r7")
+  # 之前的回合（48）設的通過步驟（研究物件要求回合在固定檔的回合裡）
+  saved <- tibble::tibble(item_id = "lanb08", step = 3L, round = "48")
   round$fixed$pass_steps <- saved
   start <- lk$fixed
   start$pass_steps <- saved
@@ -471,7 +476,7 @@ test_that("通過步驟：預設用這一回合開始時固定檔的設定（新
     expect_match(html, "通過步驟（1 題不是 1：lanb08＝3）")
     expect_match(output$steps_table$html, "data-item=\"lanb08\"")
     expect_match(output$steps_picker$html, "lanb08（目前 3，最高 3 分）")
-    # 沒有改：固定檔原樣（回合仍是 r7）
+    # 沒有改：固定檔原樣（回合仍是 48）
     expect_identical(fixed_out(), start)
     session$setInputs(steps_row_reset = "lanb08")
     back <- kitsui_read_fixed(kit_test_dl_file(output, session, "fixed_dl"))

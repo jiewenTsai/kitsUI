@@ -558,7 +558,8 @@ kitsui_simple_run <- function(prep, exclude = character(), split = list(), cache
   prep <- kitsui_simple_split(prep, split)
   X <- prep$X
   item <- suppressMessages(kits::kits_item(X, scale = "scale"))
-  fit <- kits::kits_itemfit(X, item)
+  # kits 1.0：題目適配在 summary(item, data = , type = "fit")（原本的 kits_itemfit()）
+  fit <- summary(item, data = X, type = "fit")$fit
   stability <- if (prep$has_wave && length(prep$waves) >= 2) {
     # 波次照使用者的順序（成對的差異寫成「前一波–後一波」，不是照字的排序）
     waves <- factor(prep$persons$wave, levels = prep$waves)
@@ -575,7 +576,7 @@ kitsui_simple_run <- function(prep, exclude = character(), split = list(), cache
 #' 地板、天花板是 0 分、滿分（有作答的題都拿最高分）的比例。α 與 ω 用原始分數，只用這一波每一題都有
 #' 作答的列（complete cases）；ω 是單因素模式（stats::factanal，相關矩陣）的 omega total。
 #' 分離信度是 1 − SE 平方的平均 ÷ 能力值的變異數（Wright & Masters, 1982）。Bechger 信度是 WLE 本身的信度
-#' （Bechger et al., 2003；kits::kits_marginal_rel() 的 bechger）：Var(E[WLE | θ]) ÷ Var(WLE)，在 N(μ, σ²) 上
+#' （Bechger et al., 2003；kits 的 summary(item, type = "reliability") 的 bechger）：Var(E[WLE | θ]) ÷ Var(WLE)，在 N(μ, σ²) 上
 #' 精確算，μ、σ² 由這一波的資料估（題目參數固定）；error_var = (1 − Bechger 信度) × Var(WLE) 是單指標
 #' 信度校正（SI）的誤差變異數。
 #' @param X 計分用的作答矩陣（列名是 visit_id）
@@ -607,7 +608,9 @@ kitsui_simple_reliability <- function(X, persons, scores, item, cache = NULL) {
         sum(lam)^2 / (sum(lam)^2 + sum(f$uniquenesses))
       }, error = \(e) NA_real_) else NA_real_
       s <- scores[scores$wave == wave, , drop = FALSE]
-      m <- tryCatch(suppressMessages(kits::kits_marginal_rel(Xw, item)), error = \(e) NULL)
+      # kits 1.0：WLE 的信度在 summary(item, data = , type = "reliability")（原本的 kits_marginal_rel()）
+      m <- tryCatch(suppressMessages(summary(item, data = Xw, type = "reliability")$reliability),
+                    error = \(e) NULL)
       tibble::tibble(time = time, wave = wave, n_items = ncol(Xw), n = nrow(s),
                      floor = mean(s$raw == 0), ceiling = mean(s$raw == s$raw_max),
                      alpha = alpha, omega = omega, separation = sep(s$theta, s$se),
@@ -867,10 +870,9 @@ kitsui_simple_score_quick <- function(prep, res, exclude = character()) {
 #' @noRd
 kitsui_simple_score_slow <- function(prep, res, quick, cache = NULL) {
   X <- kitsui_simple_score_x(prep, quick$exclude)$X
-  pars <- dplyr::select(res$coef, "item_id", "item_score", "beta")
   # 每一種作答組合：只用那些題的參數做原始分數 -> 能力值
   # (one table per set of items; the item parameters are fixed in a run, so the set is the key)
-  tabs <- kitsui_simple_pattern_tables(pars, quick$patterns$items, cache)
+  tabs <- kitsui_simple_pattern_tables(res$item, quick$patterns$items, cache)
   table <- purrr::pmap(quick$patterns, \(pattern_id, items, n_items, ...) {
     dplyr::mutate(tabs[[items]], pattern_id = .env$pattern_id, items = .env$items,
                   n_items = .env$n_items)
@@ -883,14 +885,15 @@ kitsui_simple_score_slow <- function(prep, res, quick, cache = NULL) {
        validity = kitsui_simple_validity(X, prep$persons, cache))
 }
 
-#' Score tables (raw, theta, se) for item sets, the new ones in one kits_subj_table() call
+#' Score tables (raw, theta, se) for item sets, the new ones in one call
 #'
 #' items: item sets as "a, b, c" strings. Sets already in cache are reused; the rest go to
-#' kits_subj_table(pars, design = ) together, with the set itself as pattern_id, and are split
+#' as.data.frame(item, what = "raw_table", design = ) together (kits 1.0; until then
+#' kits_subj_table()), with the set itself as pattern_id, and are split
 #' back by pattern_id (kits sorts its rows, so never by position).
 #' @return a list of data.frames named by the item sets
 #' @noRd
-kitsui_simple_pattern_tables <- function(pars, items, cache = NULL) {
+kitsui_simple_pattern_tables <- function(item, items, cache = NULL) {
   sets <- unique(items)
   keys <- vapply(sets, \(s) kitsui_cache_key("tab", s), "")
   have <- if (is.null(cache)) rep(FALSE, length(sets)) else
@@ -901,7 +904,9 @@ kitsui_simple_pattern_tables <- function(pars, items, cache = NULL) {
     new <- sets[!have]
     ids <- strsplit(new, ", ", fixed = TRUE)
     design <- data.frame(pattern_id = rep(new, lengths(ids)), item_id = unlist(ids))
-    all <- as.data.frame(kits::kits_subj_table(pars, design = design))
+    all <- as.data.frame(item, what = "raw_table", design = design)
+    # kits 1.0 的表帶 class 和屬性：只留要的欄，變回一般的 data.frame
+    all <- data.frame(pattern_id = all$pattern_id, raw = all$raw, theta = all$theta, se = all$se)
     parts <- split(all[c("raw", "theta", "se")], factor(all$pattern_id, levels = new))
     for (s in new) {
       tab <- parts[[s]]
@@ -965,7 +970,7 @@ kitsui_simple_patterns <- function(X, scores, order = unique(scores$wave)) {
 #' @return list(steps（每一對波次 × 題 × 步驟）, items（每題一列）, lr, flagged, waves)
 #' @noRd
 kitsui_simple_stability <- function(dif, waves) {
-  steps <- attr(dif, "diff") |>
+  steps <- dif$steps |>
     as.data.frame() |>
     dplyr::mutate(flag = kitsui_simple_flag(.data$diff, .data$z))
   items <- steps |>
@@ -987,7 +992,7 @@ kitsui_simple_stability <- function(dif, waves) {
       .data$max_abs_diff >= KITSUI_SIMPLE_DIF_SIZE ~ "\u5dee\u7570\u5927\u4f46\u4e0d\u986f\u8457\uff1a\u8cc7\u6599\u4e0d\u8db3\u4ee5\u5224\u65b7\uff0c\u4e0d\u4ee3\u8868\u4e00\u5b9a\u7a69\u5b9a",
       .default = ""
     ))
-  list(steps = steps, items = items, lr = attr(dif, "lrtest")[c("LR", "df", "p")],
+  list(steps = steps, items = items, lr = (dif$lrtest %||% attr(dif, "lrtest"))[c("LR", "df", "p")],
        # 原文：注意
        flagged = items$item_id[items$status == "\u6ce8\u610f"], waves = waves)
 }
@@ -1825,6 +1830,7 @@ kitsui_simple_code <- function(res, file = NULL, id, wave = "", encoding = NULL)
   c(
     "library(kits)",
     "library(dplyr)",
+    "library(ggplot2)",
     read,
     sprintf("  mutate(row = %s)", row),
     # 原文：# 作答矩陣：一列是一個人的一次施測，一欄是一題
@@ -1853,12 +1859,12 @@ kitsui_simple_code <- function(res, file = NULL, id, wave = "", encoding = NULL)
     "coef(item)",
     # 原文：# 題目適配：infit、outfit 在 0.6–1.4 之間
     "# \u984c\u76ee\u9069\u914d\uff1ainfit\u3001outfit \u5728 0.6\u20131.4 \u4e4b\u9593",
-    "kits_itemfit(X, item)",
+    "summary(item, data = X, type = \"fit\")$fit",
     if (has_wave && length(prep$waves) > 1) c(
       # 原文：# 共同題跨波穩定性：差異 >= 0.43 logit 而且 |z| >= 1.96
       "# \u5171\u540c\u984c\u8de8\u6ce2\u7a69\u5b9a\u6027\uff1a\u5dee\u7570 >= 0.43 logit \u800c\u4e14 |z| >= 1.96",
       "dif <- kits_dif(X, group = waves, item = item)",
-      "attr(dif, \"diff\") |>",
+      "dif$steps |>",
       "  filter(abs(diff) >= 0.43, abs(z) >= 1.96)"
     ),
     if (length(exclude) > 0) c(
@@ -1875,7 +1881,7 @@ kitsui_simple_code <- function(res, file = NULL, id, wave = "", encoding = NULL)
     "scores",
     # 原文：# Wright map：能力值（左）和題目的步驟（右）在同一把尺上
     "# Wright map\uff1a\u80fd\u529b\u503c\uff08\u5de6\uff09\u548c\u984c\u76ee\u7684\u6b65\u9a5f\uff08\u53f3\uff09\u5728\u540c\u4e00\u628a\u5c3a\u4e0a",
-    "plot(item, type = \"wright\", scores = scores)",
+    "autoplot(item, type = \"wright\", scores = scores)",
     if (has_wave) c(
       # 原文：# 每人一列（寬格式，給 SEM）：ability_t1、ability_t2…
       "# \u6bcf\u4eba\u4e00\u5217\uff08\u5bec\u683c\u5f0f\uff0c\u7d66 SEM\uff09\uff1aability_t1\u3001ability_t2\u2026",
@@ -1894,11 +1900,11 @@ kitsui_simple_code <- function(res, file = NULL, id, wave = "", encoding = NULL)
       "scores_wide",
       # 原文：# 各波次能力值的中位數（線段是 P25 到 P75）
       "# \u5404\u6ce2\u6b21\u80fd\u529b\u503c\u7684\u4e2d\u4f4d\u6578\uff08\u7dda\u6bb5\u662f P25 \u5230 P75\uff09",
-      "scores |>",
+      "v <- scores |>",
       "  left_join(visits, by = \"visit_id\") |>",
       "  transmute(theta, wave_m = time) |>",
-      "  kits_vertical() |>",
-      "  plot(type = \"median\")"
+      "  summary(by = \"wave_m\")",
+      "autoplot(v$vertical, type = \"median\")"
     ),
     # 原文：# 分數對照表：每一種作答組合，原始分數 -> 能力值
     "# \u5206\u6578\u5c0d\u7167\u8868\uff1a\u6bcf\u4e00\u7a2e\u4f5c\u7b54\u7d44\u5408\uff0c\u539f\u59cb\u5206\u6578 -> \u80fd\u529b\u503c",
@@ -1909,7 +1915,8 @@ kitsui_simple_code <- function(res, file = NULL, id, wave = "", encoding = NULL)
     "  pattern_id = rep(names(combos), lengths(combos)),",
     "  item_id = unlist(combos, use.names = FALSE)",
     ")",
-    "score_table <- kits_subj_table(coef(item), design = design)"
+    "score_table <- item |>",
+    "  as.data.frame(what = \"raw_table\", design = design)"
   ) |>
     paste(collapse = "\n")
 }

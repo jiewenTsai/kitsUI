@@ -332,18 +332,11 @@ mod_link_server <- function(id, data, items, goto) {
         kitsui_check_explain()
     })
     code_text <- shiny::reactive({
-      d <- data()
-      file <- \(n) kitsui_link_file(n, earlier(), d$fixed_file, score_round_label(d, fixed()))
-      code <- link_code(shiny::req(fixed()), file)
+      code <- kitsui_code_links(shiny::req(fixed()), earlier())
       v <- vertical_all()
       drawn <- names(Filter(\(x) !is.null(x$vertical), v))
       if (length(drawn) == 0) return(code)
-      earlier <- setdiff(v$none$scales, v$none$from)
-      zip <- kitsui_fixed_name(score_round_label(d, fixed()))
-      more <- if (any(v$none$table$source == "earlier")) {
-        kitsui_code_vertical_earlier(fixed(), v$none$scales, utils::tail(drawn, 1), zip)
-      }
-      paste(c(code, kitsui_code_vertical(fixed(), v$none$from, drawn), more), collapse = "\n\n")
+      paste(c(code, kitsui_code_vertical(input$vertical_domain, drawn)), collapse = "\n\n")
     })
     # 用 R 怎麼做：打開時才算；每行最多 70 欄（kitDesign::kit_code()）
     output$code <- kitDesign::kit_render_code_panel(
@@ -468,16 +461,6 @@ vertical_outputs <- function(output, session, stage, vertical, domain) {
   )
 }
 
-#' 重建固定檔裡所有連結的 R 程式
-#' @param file function(name)：存著這條連結的固定檔檔名（kitsui_link_file()）
-#' @noRd
-link_code <- function(fixed, file = \(n) "fixed_set.zip") {
-  nm <- kitsui_link_names(fixed)
-  # 原文：# 還沒有連結。做好連結後，這裡會出現重建它的 R 程式。
-  if (length(nm) == 0) return("# \u9084\u6c92\u6709\u9023\u7d50\u3002\u505a\u597d\u9023\u7d50\u5f8c\uff0c\u9019\u88e1\u6703\u51fa\u73fe\u91cd\u5efa\u5b83\u7684 R \u7a0b\u5f0f\u3002")
-  code <- purrr::map_chr(nm, \(n) kitsui_code_link(fixed, n, file(n)))
-  paste(c("library(kits)", "library(dplyr)", code), collapse = "\n\n")
-}
 
 # 畫面小元件 ----
 
@@ -568,8 +551,8 @@ vertical_head_ui <- function() {
       class = "kit-hint",
       # 原文：三個分頁：未連結、內部連結後、外部連結後。
       "\u4e09\u500b\u5206\u9801\uff1a\u672a\u9023\u7d50\u3001\u5167\u90e8\u9023\u7d50\u5f8c\u3001\u5916\u90e8\u9023\u7d50\u5f8c\u3002",
-      # 原文：每個波次畫中位數，線段是 P25 到 P75（kits_vertical()）。
-      "\u6bcf\u500b\u6ce2\u6b21\u756b\u4e2d\u4f4d\u6578\uff0c\u7dda\u6bb5\u662f P25 \u5230 P75\uff08kits_vertical()\uff09\u3002",
+      # 原文：每個波次畫中位數，線段是 P25 到 P75（kits 的 vertical 摘要）。
+      "\u6bcf\u500b\u6ce2\u6b21\u756b\u4e2d\u4f4d\u6578\uff0c\u7dda\u6bb5\u662f P25 \u5230 P75\uff08kits \u7684 vertical \u6458\u8981\uff09\u3002",
       # 原文：波次的單位是月時，連結後同一個月齡各世代的點靠在一起，表示連結合理。
       "\u6ce2\u6b21\u7684\u55ae\u4f4d\u662f\u6708\u6642\uff0c\u9023\u7d50\u5f8c\u540c\u4e00\u500b\u6708\u9f61\u5404\u4e16\u4ee3\u7684\u9ede\u9760\u5728\u4e00\u8d77\uff0c\u8868\u793a\u9023\u7d50\u5408\u7406\u3002",
       # 原文：單位是年或波次序號時，同一波各世代的年齡不同，點不一定會靠在一起。
@@ -763,8 +746,8 @@ link_anchor_ui <- function(anchors, table_id, ref = KITSUI_REF_COHORT) {
   kitDesign::kit_details_row(kitDesign::kit_detail(
     # 原文：錨題數與外部連結涵蓋的量尺
     "\u9328\u984c\u6578\u8207\u5916\u90e8\u9023\u7d50\u6db5\u84cb\u7684\u91cf\u5c3a",
-    # 原文：參照世代各量尺在題庫裡的錨題數（kits_anchors()），與外部連結涵蓋哪些量尺：
-    shiny::tags$p("\u53c3\u7167\u4e16\u4ee3\u5404\u91cf\u5c3a\u5728\u984c\u5eab\u88e1\u7684\u9328\u984c\u6578\uff08kits_anchors()\uff09\uff0c\u8207\u5916\u90e8\u9023\u7d50\u6db5\u84cb\u54ea\u4e9b\u91cf\u5c3a\uff1a"),
+    # 原文：參照世代各量尺在題庫裡的錨題數（kits 的 gsed_anchors），與外部連結涵蓋哪些量尺：
+    shiny::tags$p("\u53c3\u7167\u4e16\u4ee3\u5404\u91cf\u5c3a\u5728\u984c\u5eab\u88e1\u7684\u9328\u984c\u6578\uff08kits \u7684 gsed_anchors\uff09\uff0c\u8207\u5916\u90e8\u9023\u7d50\u6db5\u84cb\u54ea\u4e9b\u91cf\u5c3a\uff1a"),
     shiny::tags$div(class = "kit-table-scroll", shiny::tableOutput(table_id)),
     shiny::tags$small(
       class = "kit-hint",

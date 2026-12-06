@@ -405,8 +405,7 @@ mod_score_server <- function(id, data, items, links, goto, next_round = NULL) {
     code_text <- shiny::reactive({
       s <- shiny::req(input$subj_scale)
       shiny::req(items(), fixed())
-      step <- kitsui_item_step_arg(items()$items[[s]], steps(), fixed()$versions)
-      score_code(fixed(), s, kitsui_round_cohorts(items(), s), kitsui_fixed_name(label()), step)
+      score_code(s, kitsui_code_step_changes(fixed(), steps()))
     })
     # 用 R 怎麼做：打開時才算；每行最多 70 欄（kitDesign::kit_code()）
     # 原文：kits 版
@@ -427,7 +426,10 @@ mod_score_server <- function(id, data, items, links, goto, next_round = NULL) {
         # 有量尺停下來時不寫出（kitsui_write_fixed() 也會擋）
         # 原文：這一回合有量尺停下來，不產生新的固定檔。
         if (!isTRUE(items()$ok)) kitDesign::kit_abort("\u9019\u4e00\u56de\u5408\u6709\u91cf\u5c3a\u505c\u4e0b\u4f86\uff0c\u4e0d\u7522\u751f\u65b0\u7684\u56fa\u5b9a\u6a94\u3002")
-        kitsui_write_fixed(fixed_out(), file)
+        # 研究物件（study.rds）一起存：下一回合匯出的程式碼直接讀它。轉不成研究物件時只存 csv
+        # （固定檔照樣能用；程式碼改用 kitsUI 從 csv 組回來）
+        fx <- fixed_out()
+        kitsui_write_fixed(fx, file, study = tryCatch(kitsui_fixed_to_kits(fx), error = \(e) NULL))
       },
       class = SCORE_DL_CLASS
     ))
@@ -442,20 +444,13 @@ score_progress <- function(i, n, scale) {
   shiny::setProgress((i - 1) / n, detail = sprintf("%s\uff08\u7b2c %d \u500b\uff0c\u5171 %d \u500b\u91cf\u5c3a\uff09", scale, i, n))
 }
 
-#' ④ 的 R 程式：從新的固定檔重建換算路線上的連結，再評分
-#' @param fixed_file 新固定檔的檔名（④ 下載的 zip）
-#' @param step 題目表的通過步驟（kitsui_item_step_arg()）
+#' ④ 的 R 程式：接在 ② ③ 的程式後面（st），評分、題目表、分數對照表
+#' @param steps 這一回合改的通過步驟（kitsui_code_step_changes()）
 #' @noRd
-score_code <- function(fixed, scale, cohorts, fixed_file, step = 1) {
-  path <- kitsui_link_path(fixed, scale)
-  # 原文：# 接在 ② 題目校準（ | ）的程式後面（X、item）
-  head <- paste0("# \u63a5\u5728 \u2461 \u984c\u76ee\u6821\u6e96\uff08", scale, "\uff09\u7684\u7a0b\u5f0f\u5f8c\u9762\uff08X\u3001item\uff09")
-  links <- purrr::map_chr(path, \(n) kitsui_code_link(fixed, n, fixed_file))
-  if (length(path) > 0) {
-    # 原文：# 連結從這一回合下載的新固定檔（ | ）重建
-    head <- c(head, paste0("# \u9023\u7d50\u5f9e\u9019\u4e00\u56de\u5408\u4e0b\u8f09\u7684\u65b0\u56fa\u5b9a\u6a94\uff08", fixed_file, "\uff09\u91cd\u5efa"))
-  }
-  paste(c(head, links, kitsui_code_score(fixed, scale, cohorts, step)), collapse = "\n")
+score_code <- function(scale, steps = NULL) {
+  # 原文：# 接在 ② 題目校準與 ③ 連結的程式後面（ | ）
+  head <- paste0("# \u63a5\u5728 \u2461 \u984c\u76ee\u6821\u6e96\u8207 \u2462 \u9023\u7d50\u7684\u7a0b\u5f0f\u5f8c\u9762\uff08", scale, "\uff09")
+  paste(c(head, kitsui_code_score(scale, steps)), collapse = "\n")
 }
 
 # 小工具：頁碼、檔名（分數的計算在 pipeline_score.R） ----
@@ -911,8 +906,8 @@ score_result_ui <- function(ns, scales, ref = KITSUI_REF_COHORT, ref_final = NUL
       shiny::tags$small(class = "kit-hint",
                         # 原文：這是所有可能的原始分數的對照表：
                         shiny::tags$strong("\u9019\u662f\u6240\u6709\u53ef\u80fd\u7684\u539f\u59cb\u5206\u6578\u7684\u5c0d\u7167\u8868\uff1a"),
-                        # 原文：每個原始分數對應的能力值與人數（kits_subj_table()）；
-                        "\u6bcf\u500b\u539f\u59cb\u5206\u6578\u5c0d\u61c9\u7684\u80fd\u529b\u503c\u8207\u4eba\u6578\uff08kits_subj_table()\uff09\uff1b",
+                        # 原文：每個原始分數對應的能力值與人數（kits 的 raw_table）；
+                        "\u6bcf\u500b\u539f\u59cb\u5206\u6578\u5c0d\u61c9\u7684\u80fd\u529b\u503c\u8207\u4eba\u6578\uff08kits \u7684 raw_table\uff09\uff1b",
                         # 原文：本次資料中沒有人得到的原始分數，n 是 0。欄位說明在表的下面。
                         "\u672c\u6b21\u8cc7\u6599\u4e2d\u6c92\u6709\u4eba\u5f97\u5230\u7684\u539f\u59cb\u5206\u6578\uff0cn \u662f 0\u3002\u6b04\u4f4d\u8aaa\u660e\u5728\u8868\u7684\u4e0b\u9762\u3002"),
       # 原文：哪一個量尺？
@@ -981,8 +976,8 @@ score_result_ui <- function(ns, scales, ref = KITSUI_REF_COHORT, ref_final = NUL
       "\u984c\u76ee\u8868",
       shiny::tags$small(
         class = "kit-hint",
-        # 原文：每一題一列（kits_item_table()）。欄位說明在表的下面。
-        "\u6bcf\u4e00\u984c\u4e00\u5217\uff08kits_item_table()\uff09\u3002\u6b04\u4f4d\u8aaa\u660e\u5728\u8868\u7684\u4e0b\u9762\u3002",
+        # 原文：每一題一列（kits 的 items 表）。欄位說明在表的下面。
+        "\u6bcf\u4e00\u984c\u4e00\u5217\uff08kits \u7684 items \u8868\uff09\u3002\u6b04\u4f4d\u8aaa\u660e\u5728\u8868\u7684\u4e0b\u9762\u3002",
         # 原文：通過步驟在上面的「進階設定」改。
         "\u901a\u904e\u6b65\u9a5f\u5728\u4e0a\u9762\u7684\u300c\u9032\u968e\u8a2d\u5b9a\u300d\u6539\u3002"
       ),

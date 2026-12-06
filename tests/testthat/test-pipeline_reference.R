@@ -86,8 +86,6 @@ test_that("③ 的標題用實際的世代名稱；KIT 的固定檔和之前一�
   expect_equal(kitsui_internal_title(na), "1. 內部連結：B82 → B85")
   expect_equal(kitsui_d_title(na, FALSE), "2. 外部連結：B85 → D（不適用）")
   expect_match(kitsui_d_hint(na, FALSE), "這不是錯誤")
-  expect_equal(kitsui_code_internal_title(na, c("mood B85", "mood B82")),
-               "# 內部連結後：B82 換到參照世代 B85 的量尺")
 })
 
 test_that("三個世代：M06、M40 各自有一條到 M03 的內部連結", {

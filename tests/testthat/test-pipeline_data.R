@@ -310,10 +310,10 @@ test_that("世代名稱有空白、領域名稱有逗號：① 與 ② 一致，
   expect_true(all(old_sc$scale == "lan, words M03"))
   expect_false(anyNA(old_sc$ability))
   expect_equal(kitsui_split_scales("lan, words M03, lan M36", back), c("lan, words M03", "lan M36"))
-  # 產生的 R 程式：資料用一般的空白，量尺名稱的不斷行空白寫成  
+  # 產生的 R 程式：研究裡的量尺名稱是「領域 世代」，用一般的空白（不斷行空白只在 kitsUI 裡）
   code <- kitsui_code_round(old, "R1")
-  expect_match(code, 'filter(domain == "lan, words", cohort == "old cohort")', fixed = TRUE)
-  expect_match(code, 'scale = "lan, words old\\u00a0cohort"', fixed = TRUE)
+  expect_match(code, 'scales[["lan, words old cohort"]]', fixed = TRUE)
+  expect_true("lan, words old cohort" %in% names(kits::kits_linking(kitsui_fixed_to_kits(li$fixed))))
 })
 
 test_that("量尺表：參照世代排在前面", {

@@ -299,7 +299,8 @@ mod_data_server <- function(id, goto, handover = NULL) {
       fixed_error(NULL)
       fixed_modified(FALSE)
       fixed_rv(list(fixed = fx, name = input$fixed_file$name,
-                    integrity = kitsui_fixed_integrity(path)))
+                    integrity = kitsui_fixed_integrity(path),
+                    study = kitsui_zip_study_entry(path)))
       from_session(NULL)
     }
     fixed_modified <- shiny::reactiveVal(FALSE)
@@ -339,7 +340,9 @@ mod_data_server <- function(id, goto, handover = NULL) {
     if (!is.null(handover)) {
       shiny::observeEvent(handover(), {
         h <- handover()
-        fixed_rv(list(fixed = h$fixed, name = NULL))
+        # 程式碼讀 ④ 下載的新固定檔（裡面有研究物件 study.rds）
+        fixed_rv(list(fixed = h$fixed, name = NULL, study = KITSUI_STUDY_FILE,
+                      zip = kitsui_fixed_name(h$round)))
         from_session(h$round)
         latest_round(h$round)
         fixed_error(NULL)
@@ -424,6 +427,7 @@ mod_data_server <- function(id, goto, handover = NULL) {
         df = ck$df, fixed = fixed(), round_label = round_label(), files = files,
         source = if (is_upload()) "upload" else "demo",
         data_file = if (is_upload()) upload()$name, fixed_file = fixed_rv()$name,
+        fixed_zip = fixed_rv()$name %||% fixed_rv()$zip, fixed_study = fixed_rv()$study,
         waves = sort(unique(ck$picks$wave_m)), picks = ck$picks, scales = ck$scales,
         plan = plan(), persons = ck$persons
       )

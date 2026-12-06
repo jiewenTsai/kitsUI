@@ -81,7 +81,7 @@ test_that("有固定檔：偏移把關；沒有題庫的量尺拿掉分數類別
     expect_match(output$status$html, "分數類別有問題")
     expect_match(output$scale_info$html, "固定校準")
     expect_match(output$drift, "suggest_fix")
-    expect_match(code_of(output$code), "kits_drift")
+    expect_match(code_of(output$code), "drift <- one$drift", fixed = TRUE)
     session$setInputs(scale = "motor M03")
     expect_match(output$scale_info$html, "自由校準")
     expect_match(output$scale_info$html, "這一回合不放進來：[1-9]")
@@ -135,7 +135,7 @@ test_that("借用另一世代題庫：② 顯示校準的量尺（另一個世�
     expect_equal(scales(), "motor M36")
     expect_match(output$scale_info$html, "借用另一世代題庫：M03 60 months on motor M36 bank")
     expect_match(output$log, "borrowed bank")
-    expect_match(code_of(output$code), 'keys <- tibble\\(\n  domain = "motor",\n  cohort = "M03",\n  wave_m = 60')
+    expect_match(code_of(output$code), 'scales[["motor M36"]]', fixed = TRUE)
   })
 })
 
@@ -162,7 +162,8 @@ test_that("flag 的量尺（可固定的題少於 5 題）：照做，② 用橘
     expect_match(output$scale_info$html, "flag：")
     expect_match(output$log, "warn")
     expect_match(output$overview, "可固定的題少於 5 題")
-    expect_match(code_of(output$code), "n_fixed < 5")
+    # 可固定的題數用 kits 的預設（依量尺的題數）：程式不用改設定
+    expect_false(grepl("settings = list(round", code_of(output$code), fixed = TRUE))
     expect_match(output$next_step$html, "go_link")
   })
 })
@@ -434,7 +435,7 @@ test_that("固定了哪些題：狀態、核對、全部固定的題、csv；偏
     expect_true(any(grepl("lana05", tips)))
     expect_match(output$plot_help$html, "落在帶子裡的步驟")
     expect_equal(download_name(plot_name), "item_lan_M03_drift")
-    expect_match(code_of(output$code), "drift <- kits_drift\\(.*\\)\n#.*\nplot\\(drift\\)")
+    expect_match(code_of(output$code), "drift <- one\\$drift\n#.*\nautoplot\\(drift\\)")
   })
 })
 
@@ -468,7 +469,7 @@ test_that("校準以後改了設定：結果留著、標【要重新執行】，
     expect_true(res$ok)
     expect_equal(res$args, list(flag_share = 0.2, flag_fixed = NA, bank_choice = NULL,
                                 exclude = character()))
-    expect_match(code_of(output$code), "max(1, 0.2 * judged)", fixed = TRUE)
+    expect_false(grepl("flag_share", code_of(output$code), fixed = TRUE))
     expect_match(output$next_step$html, "go_link")
     expect_gt(notified, 0)
     # 改 flag 的比例：結果還在畫面上，但狀態框說要重新校準；程式碼還是跑的時候的 0.2
@@ -480,7 +481,7 @@ test_that("校準以後改了設定：結果留著、標【要重新執行】，
     expect_match(output$status$html, "上一次的設定")
     expect_match(output$overview, "lan M03")
     expect_false(is.null(output$result))
-    expect_match(code_of(output$code), "max(1, 0.2 * judged)", fixed = TRUE)
+    expect_false(grepl("flag_share", code_of(output$code), fixed = TRUE))
     expect_null(output$next_step)
     # 改回去：不用重跑，結果照舊交出去
     session$setInputs(flag_share = 0.2)
@@ -500,7 +501,7 @@ test_that("校準以後改了設定：結果留著、標【要重新執行】，
     session$setInputs(exclude = NULL, flag_share = 0.3, run = 2)
     res <- session$getReturned()()
     expect_equal(res$args$flag_share, 0.3)
-    expect_match(code_of(output$code), "max(1, 0.3 * judged)", fixed = TRUE)
+    expect_match(code_of(output$code), "flag_share = 0.3, flag_fixed = NA", fixed = TRUE)
     expect_false(grepl("要重新執行", output$status$html))
   })
 })

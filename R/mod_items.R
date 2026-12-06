@@ -477,11 +477,12 @@ mod_items_server <- function(id, data, goto) {
       x <- sel()
       d <- used()
       plan <- round()$plan
+      a <- round()$args
       code <- kitsui_code_round(
-        x$scale, d$round_label, fixed = d$fixed, fixed_file = d$fixed_file %||% "fixed_set.zip",
-        data_file = d$data_file, waves = d$waves, flag_share = round()$args$flag_share,
-        flag_fixed = round()$flag_fixed[x$scale] %|NA|% 5, plan = plan, picks = d$picks,
-        log = round()$log
+        x$scale, d$round_label, fixed = d$fixed, fixed_file = d$fixed_zip %||% "fixed_set.zip",
+        data_file = d$data_file, waves = d$waves, flag_share = a$flag_share,
+        flag_fixed = a$flag_fixed, bank_choice = a$bank_choice, exclude = a$exclude,
+        picks = d$picks, study_entry = d$fixed_study
       ) |>
         kitsui_code_drift_plot()
       info <- if (!is.null(x$item)) {

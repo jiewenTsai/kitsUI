@@ -159,12 +159,14 @@ kitsui_links <- function(fixed, names = NULL) {
   rows <- fixed$links
   if (is.null(rows) || nrow(rows) == 0) return(list())
   # 容器：kits 從點重建（kits_linking(study)；重抽過的連結 kits 記著，不再重抽）。
-  # 轉成研究物件時，連結的名稱就是 kitsUI 的名稱（kitsui_fixed_to_kits()）；照名稱排，和 split() 相同
+  # 研究物件裡內部連結叫 "領域 世代"（kitsui_study_key()）；換回 kitsUI 的名稱，照名稱排（和 split() 相同）
   if (kitsui_has_container()) {
     have <- kitsui_link_names(fixed)
     keep <- if (is.null(names)) have else intersect(have, names)
     if (length(keep) == 0) return(stats::setNames(list(), character()))
-    out <- kits::kits_linking(kitsui_fixed_to_kits(fixed), keep)
+    key <- ifelse(keep == "D", "D", kitsui_study_key(keep))
+    out <- kits::kits_linking(kitsui_fixed_to_kits(fixed), key)
+    names(out) <- keep[match(names(out), key)]
     return(out[sort(names(out))])
   }
   if (!is.null(names)) rows <- rows[kitsui_link_key(rows) %in% names, ]
@@ -459,8 +461,8 @@ kitsui_d_state <- function(fixed, links, earlier, anchors) {
     ref <- fixed$version$reference
     # 原文：不適用：參照世代（ | ）的量尺（ | 、
     text <- paste0("\u4e0d\u9069\u7528\uff1a\u53c3\u7167\u4e16\u4ee3\uff08", ref, "\uff09\u7684\u91cf\u5c3a\uff08", paste(anchors$scale, collapse = "\u3001"),
-                   # 原文：）沒有 D 分數的錨題（kits_anchors()），所以不做外部連結。
-                   "\uff09\u6c92\u6709 D \u5206\u6578\u7684\u9328\u984c\uff08kits_anchors()\uff09\uff0c\u6240\u4ee5\u4e0d\u505a\u5916\u90e8\u9023\u7d50\u3002",
+                   # 原文：）沒有 D 分數的錨題（kits 的 gsed_anchors），所以不做外部連結。
+                   "\uff09\u6c92\u6709 D \u5206\u6578\u7684\u9328\u984c\uff08kits \u7684 gsed_anchors\uff09\uff0c\u6240\u4ee5\u4e0d\u505a\u5916\u90e8\u9023\u7d50\u3002",
                    # 原文：分數留在參照世代（ | ）的量尺上；這一回合照常完成。
                    "\u5206\u6578\u7559\u5728\u53c3\u7167\u4e16\u4ee3\uff08", ref, "\uff09\u7684\u91cf\u5c3a\u4e0a\uff1b\u9019\u4e00\u56de\u5408\u7167\u5e38\u5b8c\u6210\u3002")
     return(list(state = "na", link = NULL, text = text))

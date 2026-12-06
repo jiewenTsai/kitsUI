@@ -175,13 +175,13 @@ test_that("偏移把關圖：點照狀態上色，帶子外的步驟就是 kits 
   expect_true(any(use$dropped))
 })
 
-test_that("程式碼：有 kits_drift() 時加上 plot(drift)，自由校準時不變", {
+test_that("程式碼：有題庫（偏移把關）時加上 autoplot(drift)，自由校準時不變", {
   fixed <- lan_chain()[["3"]]$fixed
   code <- kitsui_code_round("lan M03", "6", fixed = fixed)
   out <- kitsui_code_drift_plot(code)
   lines <- strsplit(out, "\n")[[1]]
-  at <- grep("^drift <- kits_drift", lines)
-  expect_match(lines[at + 2], "^plot\\(drift\\)")
+  at <- grep("^drift <- one\\$drift", lines)
+  expect_match(lines[at + 2], "^autoplot\\(drift\\)")
   free <- kitsui_code_round("lan M03", "3")
   expect_identical(kitsui_code_drift_plot(free), free)
 })

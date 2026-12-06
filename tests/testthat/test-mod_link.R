@@ -67,10 +67,10 @@ test_that("內部連結與外部連結各做一次，回傳加上連結的固定
     expect_match(output$d_checks, "link_D")
     expect_false(grepl("object 1", output$d_checks))
     expect_match(output$d_result$html, "外部連結的檢查")
-    expect_match(code_of(output$code), "kits_link_screen")
-    # R 程式讀真的固定檔檔名（這一回合做的連結在 ④ 下載的新固定檔）
-    expect_match(code_of(output$code), "kitsui_fixed_r8.zip")
-    expect_false(grepl("fixed_set.zip", code_of(output$code)))
+    # R 程式：接在 ② 的程式後面，這一回合做的連結用 update(st, anchors = )
+    expect_match(code_of(output$code), 'update(st, anchors = FALSE, link = "lan M36")', fixed = TRUE)
+    expect_match(code_of(output$code), 'update(st, anchors = anchors, link = "D")', fixed = TRUE)
+    expect_false(grepl("unzip|kits_link_screen", code_of(output$code)))
     expect_match(output$links_table, "這一回合")
     # kitsUI 整理的摘要表：中文欄名；連結的係數維持 intercept、slope
     expect_match(output$links_table, "> 回合 </th")
@@ -95,10 +95,9 @@ test_that("內部連結與外部連結各做一次，回傳加上連結的固定
     expect_setequal(vertical()$external$table$source, c("this", "earlier"))
     # 檢查只看這一回合兩個世代的比較：只有一個世代時不放進檢查
     expect_null(vertical_now())
-    # R 程式：讀新固定檔的 wave_summary.csv，照連結換到 D
-    expect_match(code_of(output$code), 'unzip\\("kitsui_fixed_r8.zip"')
-    expect_match(code_of(output$code), "wave_summary.csv")
-    expect_match(code_of(output$code), "`lan M36` = list\\(link_lan_M36, link_D\\)")
+    # R 程式：垂直連結是研究的查詢（之前回合的點也在裡面）
+    expect_match(code_of(output$code), 'as.data.frame(what = "vertical", newdata = responses)', fixed = TRUE)
+    expect_match(code_of(output$code), 'filter(domain == "lan"', fixed = TRUE)
   })
 })
 
@@ -154,8 +153,9 @@ test_that("固定檔裡已有的連結：凍結、沿用，不給建立的按鈕
     expect_match(output$internal_status$html, "之前的回合")
     expect_match(output$internal_status$html, "這一回合開始時的固定檔")
     expect_false(grepl("上傳", output$internal_status$html))
-    # 之前的回合做的連結：R 程式讀上傳的固定檔
-    expect_match(code_of(output$code), 'unzip\\("kitsui_fixed_r7.zip"')
+    # 之前的回合做的連結已經在研究裡：R 程式不再做，只取出來
+    expect_match(code_of(output$code), "之前回合做的連結已經在研究裡")
+    expect_false(grepl("update(st, anchors", code_of(output$code), fixed = TRUE))
     expect_false(grepl("make_internal", output$internal_status$html))
     expect_equal(d_state()$state, "frozen")
     expect_identical(session$returned()$fixed, lk$fixed)

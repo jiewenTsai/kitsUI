@@ -136,11 +136,11 @@ test_that("① 作答設計圖：通過步驟不是 1 的題，通過比例是�
   expect_equal(passed$lana01, as.integer(r$lana01 >= 2))
   expect_equal(passed$lana02, r$lana02)
   expect_identical(kitsui_resp_pass(r, kitsui_steps_vec(NULL)), r)
-  z <- \(p) {
-    b <- plotly::plotly_build(p)$x$data[[1]]
-    b$z[, which(b$x == "lana01")]
+  z <- \(r) {
+    d <- ggplot2::autoplot(r)$data
+    d$pass[d$item_id == "lana01"]
   }
   want <- tapply(r$lana01 >= 2, r$wave_m, mean, na.rm = TRUE)
-  expect_equal(unname(z(plot(passed))), unname(as.numeric(want)))
-  expect_true(all(z(plot(passed)) < z(plot(r))))
+  expect_equal(z(passed), unname(as.numeric(want)))
+  expect_true(all(z(passed) < z(r)))
 })

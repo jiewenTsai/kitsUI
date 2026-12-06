@@ -6,83 +6,118 @@ run_code <- function(code, dir) {
   env
 }
 
-test_that("一回合的程式碼：自由校準與固定校準都能跑，結果相同", {
+# 固定檔寫出時連研究物件（study.rds）一起存（④ 下載的樣子）
+write_study_zip <- function(fixed, path) {
+  kitsui_write_fixed(fixed, path, study = kitsui_fixed_to_kits(fixed))
+  path
+}
+
+test_that("一回合的程式碼：第一回合（新的研究）與之後的回合（讀 study.rds）都能跑，結果和 app 相同", {
   chain <- lan_chain()
   dir <- withr::local_tempdir()
-  code <- kitsui_code_round("lan M03", "3", waves = 3)
-  expect_no_error(parse(text = code))
+  readr::write_csv(kitsui_demo("M03", 3, "lan"), file.path(dir, "w3.csv"))
+  code <- kitsui_code_round("lan M03", "3", data_file = "w3.csv")
+  expect_match(code, 'st <- kits(reference = "M03")', fixed = TRUE)
+  expect_false(grepl("drift", code))
   env <- run_code(code, dir)
-  expect_equal(coef(env$item)$beta, coef(chain[["3"]]$items[["lan M03"]])$beta)
+  expect_equal(coef(env$item), coef(chain[["3"]]$items[["lan M03"]]), ignore_attr = TRUE)
 
-  kitsui_write_fixed(chain[["6"]]$fixed, file.path(dir, "fixed_6.zip"))
-  code <- kitsui_code_round("lan M03", "12", chain[["6"]]$fixed, "fixed_6.zip", waves = 12)
+  f6 <- chain[["6"]]$fixed
+  zip6 <- write_study_zip(f6, file.path(dir, "fixed_6.zip"))
+  readr::write_csv(kitsui_demo("M03", 12, "lan"), file.path(dir, "w12.csv"))
+  code <- kitsui_code_round("lan M03", "12", f6, "fixed_6.zip", data_file = "w12.csv",
+                            study_entry = kitsui_zip_study_entry(zip6))
+  expect_match(code, 'readRDS(gzcon(unz("fixed_6.zip", "study.rds")))', fixed = TRUE)
   env <- run_code(code, dir)
-  expect_equal(coef(env$item), coef(chain[["12"]]$items[["lan M03"]]), ignore_attr = TRUE)
+  want <- chain[["12"]]$items[["lan M03"]]
+  expect_equal(coef(env$item), coef(want), ignore_attr = TRUE)
+  expect_equal(env$drift$items$drift, chain[["12"]]$drift[["lan M03"]]$items$drift)
+  # 舊的固定檔（沒有 study.rds）：用 kitsUI 從 csv 組回來，結果一樣
+  kitsui_write_fixed(f6, file.path(dir, "old_6.zip"))
+  expect_null(kitsui_zip_study_entry(file.path(dir, "old_6.zip")))
+  code <- kitsui_code_round("lan M03", "12", f6, "old_6.zip", data_file = "w12.csv",
+                            study_entry = NULL)
+  expect_match(code, 'kitsui_read_study("old_6.zip")', fixed = TRUE)
+  env <- run_code(code, dir)
+  expect_equal(coef(env$item), coef(want), ignore_attr = TRUE)
 })
 
-test_that("連結與評分的程式碼接在一回合之後能跑，結果相同", {
+test_that("連結與評分的程式碼接在一回合之後能跑：連結、分數、題目表、對照表都和 app 相同", {
   r8 <- round8()
   lk <- linked()
   dir <- withr::local_tempdir()
-  kitsui_write_fixed(lk$fixed, file.path(dir, "fixed_r8.zip"))
+  f48 <- lan_chain()[["48"]]$fixed
+  write_study_zip(f48, file.path(dir, "fixed_48.zip"))
+  readr::write_csv(r8$df, file.path(dir, "r8.csv"))
+  links_code <- kitsui_code_links(lk$fixed)
+  expect_match(links_code, 'st <- update(st, anchors = FALSE, link = "lan M36")', fixed = TRUE)
+  expect_match(links_code, 'filter(key == "gsed2406")', fixed = TRUE)
+  expect_match(links_code, 'coef(links[["D"]])', fixed = TRUE)
   code <- c(
-    kitsui_code_round("lan M36", "r8", lan_chain()[["48"]]$fixed, waves = c(36, 48)),
-    kitsui_code_link(lk$fixed, "lan M36", "fixed_r8.zip"),
-    kitsui_code_link(lk$fixed, "D", "fixed_r8.zip"),
-    kitsui_code_score(lk$fixed, "lan M36")
+    kitsui_code_round("lan M36", "r8", f48, "fixed_48.zip", data_file = "r8.csv"),
+    links_code,
+    kitsui_code_score("lan M36")
   )
   env <- run_code(paste(code, collapse = "\n"), dir)
-  expect_equal(coef(env$link_D), coef(lk$D))
-  expect_equal(coef(env$link_lan_M36), coef(lk$internal))
+  expect_equal(coef(env$item), coef(r8$round$items[["lan M36"]]), ignore_attr = TRUE)
+  expect_equal(coef(env$links$D), coef(lk$D))
+  expect_equal(coef(env$links[["lan M36"]]), coef(lk$internal))
   sc <- kitsui_score(r8$round, r8$df, lk$fixed)
-  score <- sc$scores
-  m36 <- score[score$cohort == "M36", ]
-  expect_equal(env$scores$theta[match(m36$visit_id, env$scores$visit_id)], m36$d_score)
+  m36 <- sc$scores[sc$scores$cohort == "M36", ]
+  at <- match(m36$visit_id, env$scores$visit_id)
+  expect_equal(env$scores$score[at], m36$d_score)
+  expect_equal(env$scores$theta[at], m36$ability)
   tab <- kitsui_item_table(r8$round, r8$df, lk$fixed, "lan M36")
-  expect_equal(env$item_table$D, tab$D)
-  expect_equal(env$item_table$age50, tab$age50)
-  # 分數對照表：程式直接換算表，和 app 的 d 欄相同
+  it <- env$item_table[match(tab$item_id, env$item_table$item_id), ]
+  expect_equal(it$threshold, tab$D)
+  expect_equal(it$age50, tab$age50)
+  # 分數對照表：和 app 的對照表逐列相同
   links <- kitsui_links(lk$fixed)
   raw <- kitsui_raw_table(sc$own[["lan M36"]],
                           kitsui_path_links(lk$fixed, links, "lan M36"),
                           kitsui_path_links(lk$fixed, links, "lan M36", stage = "internal"))
-  expect_equal(as.data.frame(env$raw_d)$theta, raw$d_score)
-  expect_equal(as.data.frame(env$raw_d)$se_total, raw$se_total)
-  expect_equal(as.data.frame(env$raw_theta)$theta, raw$ability_linked)
+  expect_equal(env$raw_table$score, raw$d_score)
+  expect_equal(env$raw_table$se_total, raw$se_total)
+  expect_equal(env$raw_table$theta_ref, raw$ability_linked)
+  # 之前回合做的連結已經在研究裡：只寫 kits_linking()，不再做
+  again <- kitsui_code_links(lk$fixed, earlier = c("lan M36", "D"))
+  expect_false(grepl("update(st, anchors", again, fixed = TRUE))
+  expect_match(again, "links <- kits_linking(st)", fixed = TRUE)
 })
 
-test_that("連結的程式讀真的固定檔檔名：之前的回合做的讀上傳的 zip，這一回合做的讀新的固定檔", {
-  expect_equal(kitsui_link_file("D", "D", "fixed_7.zip", "r8"), "fixed_7.zip")
-  expect_equal(kitsui_link_file("D", character(), "fixed_7.zip", "r8"), "kitsui_fixed_r8.zip")
-  # 這次連線交過來的固定檔（沒有上傳的檔名）：新的固定檔裡也有之前的連結
-  expect_equal(kitsui_link_file("D", "D", NULL, "r8"), "kitsui_fixed_r8.zip")
-  code <- kitsui_code_link(linked()$fixed, "D", "kitsui_fixed_r8.zip")
-  expect_match(code, 'unzip\\("kitsui_fixed_r8.zip"')
-  expect_false(grepl("fixed_set.zip", code))
+test_that("研究的 study.rds 在 zip 裡的路徑：根目錄或唯一的一層資料夾；沒有時 NULL", {
+  dir <- withr::local_tempdir()
+  f <- lan_chain()[["3"]]$fixed
+  expect_equal(kitsui_zip_study_entry(write_study_zip(f, file.path(dir, "a.zip"))), "study.rds")
+  kitsui_write_fixed(f, file.path(dir, "b.zip"))
+  expect_null(kitsui_zip_study_entry(file.path(dir, "b.zip")))
+  expect_null(kitsui_zip_study_entry(file.path(dir, "no.zip")))
 })
 
-test_that("兩個世代垂直連結三個版本的程式碼能跑，和 app 的結果相同", {
+test_that("兩個世代垂直連結三個版本的程式碼能跑，和 app 的點相同", {
   wide <- two_cohorts_linked()
   r <- wide$round
-  code <- kitsui_code_vertical(wide$fixed, c("lan M03", "lan M36"))
-  expect_match(code, 'plot(v_external, type = "median", age_ticks = ticks)', fixed = TRUE)
-  expect_match(code, "kits_convert\\(scores_M36, link_lan_M36, link_D\\)")
-  # 程式需要的東西：兩個世代還沒換算的分數、③ 重建的連結
+  code <- kitsui_code_vertical("lan")
+  expect_match(code, 'as.data.frame(what = "vertical", newdata = responses)', fixed = TRUE)
   env <- new.env(parent = globalenv())
-  persons <- kitsui_persons(wide$df)
-  subj <- \(s) kits::kits_subj(r$data[[s]], r$items[[s]], persons = persons)
-  env$scores_M03 <- subj("lan M03")
-  env$scores_M36 <- subj("lan M36")
-  links <- kitsui_links(wide$fixed)
-  env$link_lan_M36 <- links[["lan M36"]]
-  env$link_D <- links$D
-  eval(parse(text = paste("library(kits)", "library(dplyr)", code, sep = "\n")), envir = env)
+  env$st <- kitsui_fixed_to_kits(wide$fixed)
+  env$responses <- wide$df
+  out <- eval(parse(text = paste("library(kits)", "library(dplyr)", "library(ggplot2)", code,
+                                 sep = "\n")), envir = env)
+  expect_s3_class(out, "ggplot")
   v <- kitsui_verticals(r, wide$df, wide$fixed, "lan")
-  expect_equal(env$v_none, v$none$vertical, ignore_attr = TRUE)
-  expect_equal(env$v_internal, v$internal$vertical, ignore_attr = TRUE)
-  expect_equal(env$v_external, v$external$vertical, ignore_attr = TRUE)
-  only <- kitsui_code_vertical(wide$fixed, c("lan M03", "lan M36"), "none")
-  expect_false(grepl("v_internal", only))
+  for (stage in names(KITSUI_VERTICAL_STAGES)) {
+    app <- v[[stage]]$table
+    got <- env$v[env$v$stage == stage, ]
+    key <- \(x) paste(x$cohort, x$wave_m, x$source)
+    at <- match(key(app), key(got))
+    expect_false(anyNA(at))
+    expect_equal(got$median[at], app$median, tolerance = 1e-10)
+    expect_equal(got$P25[at], app$P25, tolerance = 1e-10)
+    expect_equal(got$P75[at], app$P75, tolerance = 1e-10)
+  }
+  only <- kitsui_code_vertical("lan", "none")
+  expect_match(only, 'stage %in% "none"', fixed = TRUE)
 })
 
 test_that("① 的程式碼能跑：示範資料選波次、一個量尺的作答設計與檢查", {
@@ -99,12 +134,15 @@ test_that("① 的程式碼帶通過步驟：作答設計圖的通過比例和 a
   steps <- c(lana01 = 2L, lana02 = 1L, lana05 = 2L)
   code <- kitsui_code_data("lan M03", waves = c("3", "6"), steps = steps)
   expect_match(code, "steps <- c\\(\n  lana01 = 2, lana05 = 2\n\\)")
-  expect_match(code, "plot(resp_pass)\nkits_check(resp = resp)", fixed = TRUE)
+  expect_match(code, "autoplot(resp_pass)\nkits_check(resp = resp)", fixed = TRUE)
   expect_true(all(nchar(strsplit(code, "\n")[[1]]) <= 100))
   env <- run_code(code, withr::local_tempdir())
   app <- kitsui_resp_pass(env$resp, steps)
   expect_equal(env$resp_pass, app, ignore_attr = TRUE)
-  z <- \(r) plotly::plotly_build(plot(r))$x$data[[1]]$z
+  z <- \(r) {
+    d <- ggplot2::autoplot(r)$data
+    d$pass[d$item_id == "lana01"]
+  }
   expect_equal(z(env$resp_pass), z(app))
   expect_false(identical(z(env$resp_pass), z(env$resp)))
   # 都是 1（或沒有通過步驟）時和原來的程式一樣
@@ -135,16 +173,22 @@ test_that("① 的程式碼：好幾個檔案一起讀（readr 接起來），�
 test_that("借用另一世代題庫的一回合的程式碼能跑，結果和 app 相同", {
   bc <- borrow_chain()
   dir <- withr::local_tempdir()
-  kitsui_write_fixed(bc$fixed, file.path(dir, "fixed_1.zip"))
+  write_study_zip(bc$fixed, file.path(dir, "fixed_1.zip"))
+  readr::write_csv(bc$df2, file.path(dir, "m60.csv"))
   r2 <- bc$r2
-  code <- kitsui_code_round("motor M36", "2", bc$fixed, "fixed_1.zip", waves = 60,
-                            plan = r2$plan[r2$plan$scale == "motor M36", ])
-  expect_match(code, "借用另一世代題庫時人的 cohort 欄不變")
-  expect_match(code, 'keys <- tibble\\(\n  domain = "motor",\n  cohort = "M03",\n  wave_m = 60\n\\)')
+  code <- kitsui_code_round("motor M36", "2", bc$fixed, "fixed_1.zip", data_file = "m60.csv")
+  expect_match(code, 'scales[["motor M36"]]', fixed = TRUE)
   env <- run_code(code, dir)
   expect_equal(coef(env$item), coef(r2$items[["motor M36"]]), ignore_attr = TRUE)
-  score <- kitsui_code_score(r2$fixed, "motor M36", kitsui_round_cohorts(r2, "motor M36"))
-  expect_match(score, 'cohort %in% "M03"')
+  # 手動選題庫、這一回合不做、flag 的條件：寫成 tibble 與 settings 交給 update()
+  code <- kitsui_code_round("motor M36", "2", bc$fixed, "fixed_1.zip", data_file = "m60.csv",
+                            bank_choice = c("motor M03" = "motor M36"), exclude = "lan M03",
+                            flag_share = 0.3)
+  expect_match(code, 'bank <- tibble(\n  domain = "motor",\n  cohort = "M03",\n  bank_cohort = "M36"\n)',
+               fixed = TRUE)
+  expect_match(code, "exclude = exclude", fixed = TRUE)
+  expect_match(code, "flag_share = 0.3, flag_fixed = NA", fixed = TRUE)
+  expect_no_error(parse(text = code))
 })
 
 test_that("程式照勾到的世代 × 波次選資料（只勾 M03 36 時不帶進 M36 36），和 app 相同", {
@@ -159,49 +203,55 @@ test_that("程式照勾到的世代 × 波次選資料（只勾 M03 36 時不帶
   env <- run_code(code, withr::local_tempdir())
   expect_equal(nrow(env$responses), nrow(sel$df))
   expect_setequal(unique(env$responses$cohort), "M03")
-  # 一回合的程式：同樣的選法，自由校準的結果和 app 相同。lanc02 在 36 個月沒有人得 0 分：
-  # app 拿掉它，程式照紀錄也拿掉
-  lan <- dplyr::filter(sel$df, domain == "lan")
-  r <- suppressMessages(kitsui_round(lan, kitsui_fixed_empty(), "1"))
-  code <- kitsui_code_round("lan M03", "1", picks = sel$picks, log = r$log)
-  expect_match(code, 'out <- "lanc02"')
-  env <- run_code(code, withr::local_tempdir())
-  expect_equal(coef(env$item)$beta, coef(r$items[["lan M03"]])$beta)
+  # 一回合的程式：同樣的選法（全部領域交給 kits），lan M03 的結果和 app 相同
+  r <- suppressMessages(kitsui_round(sel$df, kitsui_fixed_empty(), "1"))
+  code <- kitsui_code_round("lan M03", "1", picks = sel$picks)
+  if (isTRUE(r$ok)) {
+    env <- run_code(code, withr::local_tempdir())
+    expect_equal(coef(env$item)$beta, coef(r$items[["lan M03"]])$beta)
+  } else {
+    # 有量尺停下來時 kits 整輪停下，程式也一樣停下（app 請使用者先不做它）
+    expect_error(run_code(code, withr::local_tempdir()), class = "kits_error_round")
+  }
   # 沒有 picks 時照舊照波次選
   expect_match(kitsui_code_data("lan M03", waves = 3), "filter\\(wave_m %in% 3\\)")
 })
 
-test_that("題目表的程式帶通過步驟（step = steps）能跑，和 app 的題目表相同；每行不超過 100 字", {
+test_that("題目表的程式帶這一回合改的通過步驟（update(st, steps = )），和 app 的題目表相同", {
   r8 <- round8()
   lk <- linked()
   dir <- withr::local_tempdir()
-  kitsui_write_fixed(lk$fixed, file.path(dir, "fixed_r8.zip"))
-  item <- r8$round$items[["lan M36"]]
+  f48 <- lan_chain()[["48"]]$fixed
+  write_study_zip(f48, file.path(dir, "fixed_48.zip"))
+  readr::write_csv(r8$df, file.path(dir, "r8.csv"))
   steps <- c(lanb08 = 2L, lanb09 = 3L, lanc01 = 2L)
-  step <- kitsui_item_step_arg(item, steps, lk$fixed$versions)
-  score <- kitsui_code_score(lk$fixed, "lan M36", step = step)
-  expect_match(score, "steps <- c\\(\n  lanb08 = 2, lanb09 = 3, lanc01 = 2\n\\)")
-  expect_match(score, "kits_convert\\(link_lan_M36, link_D\\) \\|>\n  kits_item_table\\(step = steps\\)")
-  code <- c(
-    kitsui_code_round("lan M36", "r8", lan_chain()[["48"]]$fixed, waves = c(36, 48)),
-    kitsui_code_link(lk$fixed, "lan M36", "fixed_r8.zip"),
-    kitsui_code_link(lk$fixed, "D", "fixed_r8.zip"),
-    score
-  )
+  changed <- kitsui_code_step_changes(lk$fixed, steps)
+  expect_equal(changed, steps)
+  score <- kitsui_code_score("lan M36", changed)
+  expect_match(score, "steps <- c(\n  lanb08 = 2, lanb09 = 3, lanc01 = 2\n)", fixed = TRUE)
+  expect_match(score, "st <- update(st, steps = steps)", fixed = TRUE)
+  code <- c(kitsui_code_round("lan M36", "r8", f48, "fixed_48.zip", data_file = "r8.csv"),
+            kitsui_code_links(lk$fixed), score)
   env <- run_code(paste(code, collapse = "\n"), dir)
   tab <- kitsui_item_table(r8$round, r8$df, lk$fixed, "lan M36", steps = steps)
-  expect_equal(env$item_table$D, tab$D)
-  expect_equal(env$item_table$age50, tab$age50)
-  expect_equal(env$item_table$step, tab$step)
+  it <- env$item_table[match(tab$item_id, env$item_table$item_id), ]
+  expect_equal(it$threshold, tab$D)
+  expect_equal(it$age50, tab$age50)
+  expect_equal(it$step, as.integer(tab$step))
+  # 沒有改：不寫；改回 1 也算改
+  done <- kitsui_fixed_pass_steps(lk$fixed, steps, "r8")
+  expect_null(kitsui_code_step_changes(done, steps))
+  expect_equal(kitsui_code_step_changes(done, c(lanb08 = 1L)),
+               c(lanb08 = 1L, lanb09 = 1L, lanc01 = 1L))
   # 很多題：一行放幾題，每行不超過 100 字
   many <- stats::setNames(rep(3L, 30), sprintf("cogD%02d_r12", 1:30))
-  lines <- strsplit(kitsui_code_score(lk$fixed, "lan M36", step = many), "\n")[[1]]
+  lines <- strsplit(kitsui_code_score("lan M36", many), "\n")[[1]]
   expect_true(all(nchar(lines) <= 100))
   expect_no_error(parse(text = kitsui_code_steps(many)))
   expect_null(kitsui_code_steps(1))
 })
 
-test_that("固定校準的程式照紀錄固定或拿掉分數類別有問題的題，結果和 app 相同", {
+test_that("分數類別有問題的題：kits 在 update() 裡處理，程式的結果和 app 相同", {
   # a1 併分數照常判斷偏移；a2 沒有 0 分固定在題庫的值；新題 n1 沒有 0 分拿掉
   sb <- sim_bank()
   betas <- c(sb$betas, list(n1 = c(-1, 0, 1)))
@@ -214,31 +264,30 @@ test_that("固定校準的程式照紀錄固定或拿掉分數類別有問題的
   expect_true(r2$ok)
   dir <- withr::local_tempdir()
   readr::write_csv(df, file.path(dir, "sim.csv"))
-  kitsui_write_fixed(sb$r1$fixed, file.path(dir, "fixed_1.zip"))
-  code <- kitsui_code_round("sim M03", "2", sb$r1$fixed, "fixed_1.zip", data_file = "sim.csv",
-                            log = r2$log)
-  expect_match(code, 'out <- "n1"')
-  expect_match(code, 'kept <- "a2"')
+  write_study_zip(sb$r1$fixed, file.path(dir, "fixed_1.zip"))
+  code <- kitsui_code_round("sim M03", "2", sb$r1$fixed, "fixed_1.zip", data_file = "sim.csv")
   env <- run_code(code, dir)
   expect_equal(coef(env$item), coef(r2$items[["sim M03"]]), ignore_attr = TRUE)
   dr <- r2$drift[["sim M03"]]$items
-  expect_equal(env$moved, dr$item_id[dr$drift %in% TRUE])
+  expect_equal(env$drift$items$drift, dr$drift)
 })
 
-test_that("產生的程式每行不超過 70 欄（app 不用自動斷行）", {
+test_that("產生的程式每行不超過 70 欄（app 不用自動斷行）；只用 kits 匯出的函數", {
   lk <- linked()
-  wide <- two_cohorts_linked()
-  steps <- c(lanb08 = 2L, lanb09 = 3L)
   code <- c(
     kitsui_code_data("lan M03", waves = c("3", "6"), steps = c(lana01 = 2L)),
     kitsui_code_drift_plot(kitsui_code_round("lan M03", "12", lan_chain()[["6"]]$fixed,
-                                             waves = 12)),
-    kitsui_code_link(lk$fixed, "lan M36"),
-    kitsui_code_link(lk$fixed, "D"),
-    kitsui_code_score(lk$fixed, "lan M36", step = steps),
-    kitsui_code_vertical(wide$fixed, c("lan M03", "lan M36")),
-    kitsui_code_vertical_earlier(wide$fixed, c("lan M03", "lan M36"), "external", "f.zip")
+                                             waves = 12, bank_choice = c("motor M03" = "motor M36"),
+                                             exclude = "lan M36", flag_share = 0.3)),
+    kitsui_code_links(lk$fixed),
+    kitsui_code_score("lan M36", c(lanb08 = 2L, lanb09 = 3L)),
+    kitsui_code_vertical("lan")
   )
   lines <- strsplit(paste(code, collapse = "\n"), "\n")[[1]]
   expect_true(all(nchar(lines, type = "width") <= 70), info = lines[nchar(lines, "width") > 70])
+  # 使用者裝的 kits 1.0 只有匯出的函數
+  calls <- unique(unlist(regmatches(lines, gregexpr("kits_[a-z_]+(?=\\()", lines, perl = TRUE))))
+  expect_true(all(calls %in% getNamespaceExports("kits")),
+              info = paste(setdiff(calls, getNamespaceExports("kits")), collapse = ", "))
+  expect_false(any(grepl("^plot\\(", lines)))
 })

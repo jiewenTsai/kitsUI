@@ -338,32 +338,25 @@ test_that("垂直連結：分數算一次（progress 每個世代一次），換
   expect_null(kitsui_vertical_no_common(raw))
 })
 
-test_that("之前回合的點的程式碼能跑：讀 wave_summary.csv、照連結換算，和 app 的點相同", {
+test_that("之前回合的點的程式碼能跑：研究的查詢已經照連結換算，和 app 的點相同", {
   b <- borrow_chain()
   r2 <- b$r2
   v <- kitsui_verticals(r2, b$df2, r2$fixed, "motor")
-  code <- kitsui_code_vertical_earlier(r2$fixed, v$none$scales, "external", "kitsui_fixed_2.zip")
-  expect_match(code, 'unzip\\("kitsui_fixed_2.zip"')
-  expect_match(code, "wave_summary.csv")
-  expect_match(code, "`motor M03` = list\\(link_D\\)")
-  dir <- withr::local_tempdir()
-  kitsui_write_fixed(r2$fixed, file.path(dir, "kitsui_fixed_2.zip"))
-  links <- kitsui_links(r2$fixed)
+  code <- kitsui_code_vertical("motor", "external")
   env <- new.env(parent = globalenv())
-  env$link_motor_M36 <- links[["motor M36"]]
-  env$link_D <- links$D
-  withr::with_dir(dir, {
-    out <- eval(parse(text = paste("library(kits)", "library(dplyr)", code, sep = "\n")),
-                envir = env)
-  })
-  expect_s3_class(out, "plotly")
-  key <- \(x) paste(x$cohort, x$wave_m)
+  env$st <- kitsui_fixed_to_kits(r2$fixed)
+  env$responses <- b$df2
+  out <- eval(parse(text = paste("library(kits)", "library(dplyr)", "library(ggplot2)", code,
+                                 sep = "\n")), envir = env)
+  expect_s3_class(out, "ggplot")
   tab <- v$external$table
-  expect_equal(env$ws$p50[match(key(tab), key(env$ws))], tab$median, tolerance = 1e-10)
-  expect_equal(env$ws$p25[match(key(tab), key(env$ws))], tab$P25, tolerance = 1e-10)
-  # 未連結：不換算
-  none <- kitsui_code_vertical_earlier(r2$fixed, v$none$scales, "none", "kitsui_fixed_2.zip")
-  expect_false(grepl("kits_convert", none))
+  expect_setequal(tab$source, c("this", "earlier"))
+  key <- \(x) paste(x$cohort, x$wave_m, x$source)
+  at <- match(key(tab), key(env$v))
+  expect_false(anyNA(at))
+  expect_equal(env$v$median[at], tab$median, tolerance = 1e-10)
+  expect_equal(env$v$P25[at], tab$P25, tolerance = 1e-10)
+  expect_equal(env$v$P75[at], tab$P75, tolerance = 1e-10)
 })
 
 test_that("同一個波次有一個世代只有 1 人：kits_vertical() 的缺值（if (abs(z) > 2)）不讓垂直連結停下來", {

@@ -160,7 +160,12 @@ test_that("產生的 R 程式能跑，結果和 app 相同；每行不超過 70 
   expect_equal(env$scores$theta, res$scores$theta)
   # 分數對照表：程式一次算所有組合，用 pattern_id、原始分數對回 app 的表
   expect_false(grepl("library(purrr)", code, fixed = TRUE))
-  expect_equal(sum(grepl("kits_subj_table(", lines, fixed = TRUE)), 1)
+  expect_equal(sum(grepl('as.data.frame(what = "raw_table", design = design)', lines, fixed = TRUE)), 1)
+  # 使用者裝的 kits 1.0 只有匯出的函數；圖用 autoplot()
+  calls <- unique(unlist(regmatches(lines, gregexpr("kits_[a-z_]+(?=\\()", lines, perl = TRUE))))
+  expect_true(all(calls %in% getNamespaceExports("kits")),
+              info = paste(setdiff(calls, getNamespaceExports("kits")), collapse = ", "))
+  expect_false(any(grepl("^plot\\(|\\|> plot\\(", lines)))
   key <- c("pattern_id", "raw")
   got <- as.data.frame(env$score_table)[c(key, "theta", "se")] |> dplyr::arrange(.data$pattern_id, .data$raw)
   want <- res$table[c(key, "theta", "se")] |> dplyr::arrange(.data$pattern_id, .data$raw)
@@ -171,7 +176,7 @@ test_that("產生的 R 程式能跑，結果和 app 相同；每行不超過 70 
   code_wide <- env$scores_wide[match(wide$id, env$scores_wide$id), ]
   expect_equal(code_wide$ability_t4, wide$ability_t4)
   expect_equal(code_wide$ability_se_t1, wide$ability_se_t1)
-  flagged <- attr(env$dif, "diff") |> dplyr::filter(abs(diff) >= 0.43, abs(z) >= 1.96)
+  flagged <- env$dif$steps |> dplyr::filter(abs(diff) >= 0.43, abs(z) >= 1.96)
   expect_setequal(unique(flagged$item_id), res$stability$flagged)
 })
 
@@ -246,8 +251,8 @@ test_that("計分時排除某些題：參數不變，能力值、分數對照表
   expect_false(any(grepl("emo3", ex$patterns$items)))
   expect_equal(ex$patterns$n_items, c(4, 3))
   expect_false(isTRUE(all.equal(ex$scores$theta, res$scores$theta)))
-  # 沒有排除時，自己做的分數對照表和 kits_subj_table(item) 相同
-  ref <- as.data.frame(kits::kits_subj_table(res$item))
+  # 沒有排除時，自己做的分數對照表和 kits 的 raw_table 相同
+  ref <- as.data.frame(res$item, what = "raw_table")
   expect_equal(res$table$theta, ref$theta)
   # 表裡的能力值和每一列的能力值對得上（同一個作答組合、同一個原始分數）
   key <- \(x) paste(x$pattern_id, x$raw)
@@ -372,7 +377,7 @@ test_that("測驗資訊：題數、人數、地板、天花板、α、ω、分�
   expect_true(all(rl$omega > 0 & rl$omega < 1))
   # Bechger 信度和 kits 一樣；天花板多的 G4，分離信度被大誤差拉低，Bechger 信度不會
   XG4 <- res$prep$X[res$prep$persons$wave == "G4", ]
-  ref <- kits::kits_marginal_rel(XG4[, colSums(!is.na(XG4)) > 0], res$item)
+  ref <- summary(res$item, data = XG4[, colSums(!is.na(XG4)) > 0], type = "reliability")$reliability
   expect_equal(rl$bechger[4], ref$bechger)
   expect_equal(rl$error_var, (1 - rl$bechger) * rl$var_wle)
   expect_gt(rl$bechger[4] - rl$separation[4], 0.3)
@@ -484,10 +489,10 @@ test_that("分數對照表：所有作答組合一次算，和每個組合各算
   pars <- dplyr::select(res$coef, "item_id", "item_score", "beta")
   for (ex in list(character(), "emo6", c("emo4", "emo5"))) {
     s <- kitsui_simple_score(res$prep, res, ex)
-    # 舊的做法：每個作答組合各呼叫一次 kits_subj_table()
+    # 舊的做法：每個作答組合各呼叫一次 kits_subj_table()（kits 1.0 不匯出，用 :::）
     old <- purrr::pmap(s$patterns, \(pattern_id, items, n_items, ...) {
       ids <- strsplit(items, ", ", fixed = TRUE)[[1]]
-      as.data.frame(kits::kits_subj_table(dplyr::filter(pars, .data$item_id %in% ids))) |>
+      as.data.frame(kits:::kits_subj_table(dplyr::filter(pars, .data$item_id %in% ids))) |>
         dplyr::mutate(pattern_id = .env$pattern_id, items = .env$items, n_items = .env$n_items)
     }) |>
       purrr::list_rbind() |>

@@ -193,6 +193,17 @@ kitsui_fixed_files <- function() c("VERSION", paste0(names(KITSUI_FIXED_COLS), "
 # kitsUI 1.0 起，zip 裡多放的研究物件（kits 的容器，saveRDS()）；舊的固定檔沒有
 KITSUI_STUDY_FILE <- "study.rds"
 
+#' zip 裡 study.rds 的路徑（根目錄或唯一的一層資料夾裡）；沒有時（kitsUI 1.0 以前的固定檔）NULL
+#' 程式碼匯出用：readRDS(unz(zip, 這個路徑))
+#' @noRd
+kitsui_zip_study_entry <- function(zip_path) {
+  names <- tryCatch(suppressWarnings(zip::zip_list(zip_path))$filename, error = \(e) NULL)
+  if (length(names) == 0) return(NULL)
+  names <- names[!kitsui_zip_junk(names)]
+  hit <- names[basename(names) == KITSUI_STUDY_FILE & lengths(strsplit(names, "/")) <= 2]
+  if (length(hit) == 0) NULL else hit[1]
+}
+
 # zip 裡不算數的項目：資料夾本身、macOS 壓縮時加的 __MACOSX/ 與 ._ 檔、.DS_Store
 kitsui_zip_junk <- function(names) {
   grepl("/$", names) | grepl("(^|/)__MACOSX/", names) | grepl("(^|/)\\._", names) |
@@ -494,7 +505,8 @@ kitsui_fixed_to_kits <- function(fixed) {
   l <- fixed$links
   if (is.null(l$key)) l$key <- rep(NA_character_, nrow(l))
   internal <- l$kind == "internal"
-  l$link <- ifelse(internal, l$from_scale, "D")
+  # 內部連結的名稱照 kits："領域 世代"（一般的空白；kitsUI 的量尺名稱在世代有空白時用不斷行空白）
+  l$link <- ifelse(internal, kitsui_study_key(l$from_scale), "D")
   first <- l[!duplicated(l$link), ]
   inner <- first$kind == "internal"
   to <- ifelse(inner, first$to_scale, NA_character_)
