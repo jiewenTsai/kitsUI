@@ -17,17 +17,28 @@ fake_drift <- function() {
   # bsrs2 的第 1 步人夠，有判斷
   pts$judged <- pts$item_score > 1 | pts$item_id == "bsrs2"
   use <- pts[pts$judged, ]
-  sc <- kits::algo_screen(use$thr_new, use$thr_ref, use$item_id)
-  final <- kits::algo_mean_sigma(sc)
+  # kits 1.0 的 kits_drift()：判斷用的線（intercept0、slope0）、帶子（band = cut × 殘差 SD）、
+  # 每一步離判斷用的線的殘差 resid0；這裡照同樣的算法自己算（kits 1.0 不匯出 algo_*()）
+  ms <- function(from, to) {
+    slope <- stats::sd(to) / stats::sd(from)
+    list(slope = slope, intercept = mean(to) - slope * mean(from))
+  }
+  first <- ms(use$thr_new, use$thr_ref)
+  r0 <- use$thr_ref - first$intercept - first$slope * use$thr_new
+  dropped <- abs(r0) > 2 * stats::sd(r0)
+  final <- ms(use$thr_new[!dropped], use$thr_ref[!dropped])
   pts$resid <- pts$thr_ref - final$intercept - final$slope * pts$thr_new
+  pts$resid0 <- NA_real_
+  pts$resid0[pts$judged] <- r0
   pts$dropped <- NA
-  pts$dropped[pts$judged] <- sc$dropped
+  pts$dropped[pts$judged] <- dropped
   items <- data.frame(item_id = ids)
   items$max_abs_resid <- as.vector(tapply(abs(pts$resid), pts$item_id, max)[ids])
   items$drift <- ids == "bsrs1"
   items$suggest_fix <- !items$drift
   items$reason <- ""
   structure(list(items = items, points = pts, intercept = final$intercept, slope = final$slope,
+                 intercept0 = first$intercept, slope0 = first$slope, band = 2 * stats::sd(r0),
                  info = list(settings = list(cut = 2, min_n = 30))),
             class = "kits_drift")
 }
@@ -38,26 +49,20 @@ test_that("情境：偏移的題 max_abs_resid 比沒有偏移的題小（沒有
   expect_true(all(mx["bsrs1"] < mx[c("bsrs3", "bsrs4", "bsrs5")]))
 })
 
-test_that("kitsui_drift_judging()：重算第一條線，和 kits 拿掉的步驟相同；界線 = cut × SD", {
+test_that("kitsui_drift_judging()：kits 的判斷用的線和帶子；界線 = cut × SD", {
   d <- fake_drift()
   jd <- kitsui_drift_judging(d)
   expect_equal(jd$n, 11L)
   expect_equal(jd$cut, 2)
   use <- d$points[d$points$judged, ]
-  first <- kits::algo_mean_sigma(use$thr_new, use$thr_ref)
-  r <- use$thr_ref - first$intercept - first$slope * use$thr_new
+  r <- use$thr_ref - d$intercept0 - d$slope0 * use$thr_new
   expect_equal(jd$points$resid_judging, r)
   expect_equal(jd$limit, 2 * stats::sd(r))
+  expect_equal(jd$sd, stats::sd(r))
   expect_equal(abs(r) > jd$limit, use$dropped)
-  # kits_linking() 的第一條線也一樣
-  lk <- kits::kits_linking(data.frame(item_id = use$item_id, item_score = use$item_score,
-                                      thr = use$thr_new),
-                           data.frame(item_id = use$item_id, item_score = use$item_score,
-                                      thr = use$thr_ref))
-  expect_equal(lk$points$resid, r)
-  # 重算出來和 kits 的判斷不一樣時：NULL（不顯示假的數字）
+  # kits 1.0 以前存的 drift（沒有帶子、判斷用的線）：NULL（不顯示假的數字）
   bad <- d
-  bad$points$dropped[bad$points$judged] <- FALSE
+  bad$band <- NULL
   expect_null(kitsui_drift_judging(bad))
   expect_null(kitsui_drift_judging(NULL))
 })
@@ -106,6 +111,7 @@ test_that("紀錄的說明：寫被拿掉的步驟與它離判斷用的線的距
   expect_false(any(grepl("[^ -~]", x$en)))
   # 重算不出來時：只說被拿掉，不寫數字
   bad <- d
+  bad$band <- NULL
   bad$points$dropped[2] <- TRUE
   y <- kitsui_drift_detail(bad, "bsrs1")
   expect_match(y$zh, "^第 2、3 步被拿掉：離判斷用的線")
@@ -134,7 +140,7 @@ test_that("偏移表（畫面與 csv）與表下面的說明", {
   expect_match(note, "11 個判斷的步驟")
   expect_null(items_drift_note(NULL))
   bad <- d
-  bad$points$dropped[bad$points$judged] <- FALSE
+  bad$band <- NULL
   expect_match(as.character(items_drift_note(bad)), "重算不出 kits 判斷用的線")
 })
 
