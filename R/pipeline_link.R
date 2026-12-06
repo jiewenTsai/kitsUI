@@ -28,15 +28,8 @@ kitsui_link_internal <- function(fixed, domain, cohort = NULL, n_boot = 2000, se
     }
   }
   from <- scale_key(domain, cohort)
-  to <- scale_key(domain, fixed$version$reference)
-  if (kitsui_has_container()) {
-    return(kitsui_link_once(fixed, from, "internal",
-                            \() kitsui_link_kits(fixed, from, paste(domain, cohort), FALSE, n_boot, seed)))
-  }
-  kitsui_link_once(fixed, from, "internal", function() {
-    kits::kits_linking(kitsui_bank_thr(fixed, from), kitsui_bank_thr(fixed, to),
-                       n_boot = n_boot, seed = seed)
-  })
+  kitsui_link_once(fixed, from, "internal",
+                   \() kitsui_link_kits(fixed, from, paste(domain, cohort), FALSE, n_boot, seed))
 }
 
 #' 外部連結：參照世代的各領域 -> D（錨題；kits 要求至少 3 個錨題）
@@ -44,33 +37,13 @@ kitsui_link_internal <- function(fixed, domain, cohort = NULL, n_boot = 2000, se
 #' @noRd
 kitsui_link_D <- function(fixed, anchors = kitsui_gsed_anchors(), n_boot = 2000,
                           seed = 1) {
-  if (kitsui_has_container()) {
-    return(kitsui_link_once(fixed, "D", "D", \() kitsui_link_kits(fixed, "D", "D", anchors, n_boot, seed)))
-  }
-  ref <- kitsui_ref_scales(fixed)
-  kitsui_link_once(fixed, "D", "D", function() {
-    thr <- purrr::map(purrr::set_names(ref, scale_domain(ref)), \(s) kitsui_bank_thr(fixed, s))
-    kits::kits_linking(thr, anchors, n_boot = n_boot, seed = seed)
-  })
+  kitsui_link_once(fixed, "D", "D", \() kitsui_link_kits(fixed, "D", "D", anchors, n_boot, seed))
 }
 
 # 固定檔裡參照世代的量尺（外部連結的起點）
 kitsui_ref_scales <- function(fixed) {
   scales <- fixed$version$scales
   scales[scale_cohort(scales) == fixed$version$reference]
-}
-
-# 題庫的門檻：kits 匯出的 algo_thresholds()（吃 coef 與 vcov）。題庫沒有存 beta 的共變數，
-# vcov 用 beta_se^2 的對角：thr 和 coef(kits_item) 完全相同，thr_se 是近似（連結用 sd 篩點，不用它）
-kitsui_bank_thr <- function(fixed, scale) {
-  b <- fixed$bank |>
-    dplyr::filter(.data$scale == !!scale) |>
-    dplyr::arrange(.data$item_id, .data$item_score)
-  # 原文：固定檔裡沒有  |  的題目參數，請先做這個量尺的題目校準。
-  if (nrow(b) == 0) kitDesign::kit_abort("\u56fa\u5b9a\u6a94\u88e1\u6c92\u6709 ", scale, " \u7684\u984c\u76ee\u53c3\u6578\uff0c\u8acb\u5148\u505a\u9019\u500b\u91cf\u5c3a\u7684\u984c\u76ee\u6821\u6e96\u3002")
-  coef <- data.frame(item_id = b$item_id, item_score = b$item_score, beta = b$beta, se = b$beta_se)
-  thr <- kits::algo_thresholds(list(coef = coef, vcov = diag(b$beta_se^2, nrow(b))))
-  structure(thr, scale = scale)
 }
 
 # 已有就沿用；沒有就做一次，把點寫進 fixed$links（round 是這一回合）。
@@ -113,10 +86,9 @@ kitsui_link_kits <- function(fixed, key, name, anchors, n_boot, seed) {
   list(link = kits::kits_linking(st, name)[[1]], rows = rows[kitsui_link_key(rows) == key, ])
 }
 
-#' 錨題表：kits 1.0 起是套件資料 gsed_anchors，取 gsed2406（kitsUI 一直用的那一版）；之前是 kits_anchors()
+#' 錨題表：kits 的套件資料 gsed_anchors，取 gsed2406（kitsUI 一直用的那一版）
 #' @noRd
 kitsui_gsed_anchors <- function() {
-  if (!kitsui_has_container()) return(kits::kits_anchors())
   a <- kits::gsed_anchors
   a[a$key == "gsed2406", , drop = FALSE]
 }
@@ -160,82 +132,13 @@ kitsui_links <- function(fixed, names = NULL) {
   if (is.null(rows) || nrow(rows) == 0) return(list())
   # 容器：kits 從點重建（kits_linking(study)；重抽過的連結 kits 記著，不再重抽）。
   # 研究物件裡內部連結叫 "領域 世代"（kitsui_study_key()）；換回 kitsUI 的名稱，照名稱排（和 split() 相同）
-  if (kitsui_has_container()) {
-    have <- kitsui_link_names(fixed)
-    keep <- if (is.null(names)) have else intersect(have, names)
-    if (length(keep) == 0) return(stats::setNames(list(), character()))
-    key <- ifelse(keep == "D", "D", kitsui_study_key(keep))
-    out <- kits::kits_linking(kitsui_fixed_to_kits(fixed), key)
-    names(out) <- keep[match(names(out), key)]
-    return(out[sort(names(out))])
-  }
-  if (!is.null(names)) rows <- rows[kitsui_link_key(rows) %in% names, ]
-  purrr::map(split(rows, kitsui_link_key(rows)), \(r) kitsui_link_rebuild(r, fixed))
-}
-
-# 一條連結：links.csv 的幾列 -> kits_link
-kitsui_link_rebuild <- function(r, fixed) {
-  meta <- kitsui_link_meta(r, fixed)
-  cols <- c("id", "item", "from", "to", if (!all(is.na(r$domain))) "domain")
-  pts <- as.data.frame(r[cols])
-  # 外部連結的點是錨題的通過步（kits_linking() 接錨題時 step = 1）
-  if (meta$kind == "anchors") pts$step <- meta$step
-  attr(pts, "link") <- meta
-  link <- kits::kits_link_screen(pts, cut = r$cut[1], spread = r$spread[1], unit = r$unit[1]) |>
-    kits::kits_link_line()
-  if (r$n_boot[1] > 0) link <- kits::kits_link_error(link, r$n_boot[1], r$seed[1])
-  link
-}
-
-# kits_link_points() 記在點上的資訊，從存下來的點與題庫補回來：
-#   n_items 是點裡的題數；items_total 是做連結那一回合為止，題庫裡兩個量尺各有幾題；
-#   外部連結裡沒有錨題的領域（no_anchors）用同一條線
-kitsui_link_meta <- function(r, fixed) {
-  from <- kitsui_split_scales(r$from_scale[1], fixed)
-  to <- r$to_scale[1]
-  if (r$kind[1] == "D") {
-    no_anchors <- setdiff(scale_domain(from), r$domain)
-    return(list(kind = "anchors", step = 1L, no_anchors = if (length(no_anchors)) no_anchors,
-                from_scale = from, to_scale = to, n_items = dplyr::n_distinct(r$item)))
-  }
-  list(kind = "calibration", step = "all", from_scale = from, to_scale = to,
-       n_items = dplyr::n_distinct(r$item),
-       items_total = kitsui_items_total(fixed, c(from = from, to = to), r$round[1]))
-}
-
-# 做連結那一回合為止（含），題庫裡各量尺的題數；round 不明時用整個題庫
-kitsui_items_total <- function(fixed, scales, round) {
-  rounds <- fixed$version$rounds
-  upto <- if (isTRUE(round %in% rounds)) rounds[seq_len(match(round, rounds))] else rounds
-  bank <- dplyr::filter(fixed$bank, .data$round %in% upto)
-  purrr::map_int(scales, \(s) dplyr::n_distinct(bank$item_id[bank$scale == s]))
-}
-
-#' 已凍結的外部連結（到 D）延伸到之後才進題庫的參照世代量尺
-#'
-#' kits 的外部連結是各領域共用的一條線，沒有錨題的領域也用同一條線。所以新的參照世代量尺
-#' （例如之後才校準的 "soc M03"）直接加進外部連結的起點：截距、斜率、點都不變，不重新估計。
-#' @return list(fixed, log)：fixed$links 的 from_scale 加上新的量尺，fixed$checks 與 log 各一列
-#'   （check = "D extended"；log 的 detail 是中文、detail_en 是英文，checks 寫英文）；
-#'   沒有外部連結或沒有新量尺時不變
-#' @noRd
-kitsui_link_D_extend <- function(fixed, round) {
-  d <- fixed$links$kind == "D"
-  from <- if (any(d)) kitsui_split_scales(fixed$links$from_scale[which(d)[1]], fixed)
-  new <- setdiff(kitsui_ref_scales(fixed), from)
-  if (!any(d) || length(new) == 0) return(list(fixed = fixed, log = NULL))
-  fixed$links$from_scale[d] <- paste(c(from, new), collapse = ", ")
-  log <- tibble::tibble(
-    round = round, scale = new, item_id = NA_character_, check = "D extended",
-    # 原文：外部連結延伸到  | ：同一條線（截距、斜率、點都不變），沒有重新估計
-    detail = paste0("\u5916\u90e8\u9023\u7d50\u5ef6\u4f38\u5230 ", new, "\uff1a\u540c\u4e00\u689d\u7dda\uff08\u622a\u8ddd\u3001\u659c\u7387\u3001\u9ede\u90fd\u4e0d\u8b8a\uff09\uff0c\u6c92\u6709\u91cd\u65b0\u4f30\u8a08"),
-    detail_en = paste0("external link extended to ", new,
-                       ": same line (intercept, slope and points unchanged), not re-estimated")
-  )
-  # checks.csv 寫英文
-  checks <- dplyr::mutate(log, detail = .data$detail_en)
-  fixed$checks <- dplyr::bind_rows(fixed$checks, checks[names(KITSUI_FIXED_COLS$checks)])
-  list(fixed = fixed, log = log)
+  have <- kitsui_link_names(fixed)
+  keep <- if (is.null(names)) have else intersect(have, names)
+  if (length(keep) == 0) return(stats::setNames(list(), character()))
+  key <- ifelse(keep == "D", "D", kitsui_study_key(keep))
+  out <- kits::kits_linking(kitsui_fixed_to_kits(fixed), key)
+  names(out) <- keep[match(names(out), key)]
+  out[sort(names(out))]
 }
 
 #' 參照世代各量尺：錨題數、外部連結涵蓋的方式（建立時、第幾回合延伸、還沒有外部連結）
@@ -385,7 +288,7 @@ kitsui_d_hint <- function(fixed, applicable = TRUE) {
 #' 外部連結（到 D）適不適用
 #'
 #' 不適用：還沒有外部連結、題庫裡已經有參照世代的量尺，而且這些量尺沒有任何錨題、
-#' 領域也不是錨題的領域（kits_anchors() 的 lan、motor、cog）。例如 TDCYP 的家庭量表。
+#' 領域也不是錨題的領域（gsed_anchors 的 lan、motor、cog）。例如 TDCYP 的家庭量表。
 #' 題庫裡還沒有參照世代的量尺時還不知道，算適用（照原來的說明）。
 #' @param anchors kitsui_anchor_counts(fixed)
 #' @noRd
@@ -435,7 +338,7 @@ kitsui_frozen_text <- function(from_earlier) {
   paste0("\u9019\u689d\u9023\u7d50", when, "\uff0c\u5df2\u7d93\u51cd\u7d50\u3002\u9019\u4e00\u56de\u5408\u76f4\u63a5\u6cbf\u7528\uff0c\u4e0d\u6703\u91cd\u505a\u3002")
 }
 
-#' 參照世代各量尺的錨題數（kits_anchors() 的題號出現在題庫裡的）
+#' 參照世代各量尺的錨題數（gsed_anchors 的題號出現在題庫裡的）
 #' @return tibble：scale、n_anchors
 #' @noRd
 kitsui_anchor_counts <- function(fixed, anchors = kitsui_gsed_anchors()) {

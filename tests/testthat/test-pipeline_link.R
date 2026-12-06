@@ -1,14 +1,3 @@
-test_that("題庫的門檻（algo_thresholds）和 kits_item 的門檻相同", {
-  # kits 1.0 沒有 algo_thresholds：連結由 kits 做，題庫門檻在 kits 測（test-study-link.R）
-  skip_if(kitsui_has_container(), "kits 1.0: links are made by the study container")
-  r <- round8()$round
-  thr <- kitsui_bank_thr(r$fixed, "lan M36")
-  co <- coef(r$items[["lan M36"]])
-  co <- co[match(paste(thr$item_id, thr$item_score), paste(co$item_id, co$item_score)), ]
-  expect_equal(thr$thr, co$thr, tolerance = 1e-10)
-  expect_equal(attr(thr, "scale"), "lan M36")
-})
-
 test_that("錨題不到 3 個時沒有外部連結，說明原因", {
   out <- kitsui_link_D(lan_chain()[["48"]]$fixed)
   expect_null(out$link)
@@ -150,10 +139,6 @@ test_that("外部連結凍結後，新的 M03 領域沿用同一條外部連結�
   cov <- kitsui_d_coverage(r9$fixed, kitsui_anchor_counts(r9$fixed))
   expect_equal(cov$external_link[cov$scale == "soc M03"], "第 r9 回合延伸（同一條線）")
   expect_equal(cov$external_link[cov$scale == "lan M03"], "建立外部連結時（第 r8 回合）")
-  # 再一回合沒有新的 M03 量尺：不再延伸
-  again <- kitsui_link_D_extend(r9$fixed, "r10")
-  expect_null(again$log)
-  expect_identical(again$fixed, r9$fixed)
 })
 
 test_that("連結公式：一行文字與 intercept、slope 的 linking error", {
@@ -181,14 +166,9 @@ test_that("外部連結：參照世代有五個領域（錨題只在 lan、motor
   expect_true(d$new)
   expect_setequal(d$link$from_scale, ref)
   expect_setequal(d$link$settings$no_anchors, c("cog", "emo", "soc"))
-  # 直接呼叫 kits 也一樣（容器：直接用研究物件做）
-  direct <- if (kitsui_has_container()) {
-    st <- stats::update(kitsui_fixed_to_kits(r$fixed), anchors = kitsui_gsed_anchors())
-    kits::kits_linking(st, "D")$D
-  } else {
-    thr <- purrr::map(purrr::set_names(ref, scale_domain(ref)), \(s) kitsui_bank_thr(r$fixed, s))
-    kits::kits_linking(thr, kits::kits_anchors(), n_boot = 2000, seed = 1)
-  }
+  # 直接用 kits 的研究物件做也一樣
+  st <- stats::update(kitsui_fixed_to_kits(r$fixed), anchors = kitsui_gsed_anchors())
+  direct <- kits::kits_linking(st, "D")$D
   expect_equal(coef(d$link), coef(direct))
   # 從點重建：係數、沒有錨題的領域都相同；五個量尺的分數都換到 D
   re <- kitsui_links(d$fixed)$D

@@ -632,12 +632,9 @@ items_result_ui <- function(ns, sc, pick, n_rows = length(sc), has_attention = T
   )
 }
 
-#' 進度條：kitsui_round() 每個量尺開始前呼叫一次
+#' 進度條：kitsui_round() 每個量尺開始前呼叫一次（kits 的 options(kits.progress = )）
 #' @noRd
 items_progress <- function(i, n, scale) {
-  # 容器（kits 1.0）一次做完所有量尺：開始時呼叫一次，i 是 0
-  # 原文：校準 %d 個量尺：%s
-  if (i == 0) return(shiny::incProgress(0.5, detail = sprintf("\u6821\u6e96 %d \u500b\u91cf\u5c3a\uff1a%s", n, scale)))
   # 原文：校準第 %d 個量尺（共 %d 個）：%s
   shiny::incProgress(1 / n, detail = sprintf("\u6821\u6e96\u7b2c %d \u500b\u91cf\u5c3a\uff08\u5171 %d \u500b\uff09\uff1a%s", i, n, scale))
 }
@@ -943,7 +940,7 @@ items_excluded_note <- function(excluded, log = NULL) {
   )
 }
 
-#' ② 的「可固定的題少於幾題」：空白（NA）或不是正數時依量尺題數（kitsui_flag_fixed()）
+#' ② 的「可固定的題少於幾題」：空白（NA）或不是正數時依量尺題數（kits 依量尺題數決定）
 #' @noRd
 items_flag_fixed <- function(x) {
   if (length(x) != 1 || is.na(x) || x < 1) NA else x

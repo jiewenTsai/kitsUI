@@ -137,40 +137,9 @@ test_that("併分數與分數類別一致：題庫最高步沒有人得到時併
   co <- coef(r2$items[["sim M03"]])
   expect_equal(sum(co$item_id == "a2"), 1)
   expect_identical(r2$fixed$bank, sb$r1$fixed$bank)
-  # 直接看 kitsui_cap()
-  bank <- tibble::tibble(item_id = "x", item_score = 1L)
-  X <- matrix(c(0L, 2L, 3L, 0L), ncol = 1, dimnames = list(NULL, "x"))
-  expect_equal(as.vector(kitsui_cap(X, bank)$X), c(0, 1, 1, 0))
-  X[2, 1] <- 1L
-  expect_equal(as.vector(kitsui_cap(X, bank)$X), c(0, 1, 1, 0))
-  X[3, 1] <- 2L
-  expect_equal(as.vector(kitsui_cap(X, bank)$X), c(0, 1, 2, 0))
-  expect_equal(as.vector(kitsui_cap(X, bank, no_new = "x")$X), c(0, 1, 1, 0))
 })
 
-test_that("kits 說估不出來的題：讀出題號；自由校準時這一回合不放進來", {
-  ids <- c("a1", "a12", "a2", "x1", "x2")
-  err <- \(msg) simpleError(msg)
-  expect_equal(kitsui_error_items(err("Item(s) with no 0 score: a2. Scores must start at 0"), ids),
-               "a2")
-  expect_equal(kitsui_error_items(err("Item a12 has scores 0, 2, 3 (missing 1)."), ids), "a12")
-  expect_equal(kitsui_error_items(err(paste(
-    "Item(s) with a gap in their observed scores: a12 (0, 2, 3).",
-    "Scores must be consecutive; recode first."
-  )), ids), "a12")
-  no_cml <- err(paste("Item step(s) with no finite CML estimate: x1:1 (reached by none),",
-                      "x2:1 (missed by none). Only person-waves"))
-  expect_equal(kitsui_error_items(no_cml, ids), c("x1", "x2"))
-  expect_equal(kitsui_error_items(err("Fewer than 2 items"), ids), character())
-  ev <- kitsui_error_events(no_cml, c("x1", "x2"), c(TRUE, FALSE))
-  expect_equal(ev$check, c("no CML estimate, kept fixed", "category problem, left out"))
-  expect_match(ev$detail[2], "估不出有限的 CML 估計值.*這一回合不放進來")
-  expect_equal(ev$detail_en, paste0(KITSUI_NO_CML_EN, c("; no new version, kept at the bank values",
-                                                       "; not in the bank, left out this round")))
-  gap <- kitsui_error_events(err("Item a12 has scores 0, 2, 3 (missing 1)."), "a12", TRUE)
-  expect_equal(gap$detail_en, paste0("kits reports a score category problem (kits message: ",
-                                     "Item a12 has scores 0, 2, 3 (missing 1).); not judged for",
-                                     " drift, kept at the bank values"))
+test_that("kits 說估不出來的題：自由校準時這一回合不放進來", {
   # 自由校準：a10 只有全對的人以外都通過，CML 估不出來
   sb <- sim_bank()
   X <- kits::kits_sim(seq(-3, 3, length.out = 1000), sb$betas, prefix = "h", seed = 16)

@@ -448,20 +448,7 @@ KITSUI_CHECK_IDS <- c(
   "estimate warning" = "estimate_warning"
 )
 
-# 容器（kits 1.0）才有 update.kits()；kitsUI 0.9.9 用的 kits 0.3x 的 kits() 是另一個東西
-kitsui_has_container <- function() {
-  exists("update.kits", envir = asNamespace("kits"), inherits = FALSE)
-}
-
-kitsui_need_container <- function() {
-  if (kitsui_has_container()) return(invisible(TRUE))
-  # 原文：要 kits 1.0 以上，才能把固定檔轉成研究物件（現在的 kits 是 | ）。
-  kitDesign::kit_abort("\u8981 kits 1.0 \u4ee5\u4e0a\uff0c\u624d\u80fd\u628a\u56fa\u5b9a\u6a94\u8f49\u6210\u7814\u7a76\u7269\u4ef6\uff08\u73fe\u5728\u7684 kits \u662f ",
-                       as.character(utils::packageVersion("kits")), "\uff09\u3002")
-}
-
 kitsui_check_study <- function(study) {
-  kitsui_need_container()
   if (!inherits(study, "kits")) stop("`study` must be a kits study (kits::kits()).", call. = FALSE)
   invisible(study)
 }
@@ -492,7 +479,6 @@ kitsui_csv_order <- function(d, rounds, reference) {
 #' @return kits 的研究物件（kits::kits()）
 #' @noRd
 kitsui_fixed_to_kits <- function(fixed) {
-  kitsui_need_container()
   v <- fixed$version
   rounds <- as.character(v$rounds)
   df <- \(...) data.frame(..., stringsAsFactors = FALSE)
@@ -637,7 +623,6 @@ kitsui_write_study <- function(st, zip_path) {
 #' @return kits 的研究物件
 #' @noRd
 kitsui_read_study <- function(zip_path, allow_modified = FALSE, exact = TRUE) {
-  kitsui_need_container()
   open <- kitsui_open_fixed(zip_path)
   fixed <- kitsui_read_fixed(zip_path, allow_modified, open = open, exact = exact)
   st <- if (!is.null(open$study)) tryCatch(readRDS(open$study), error = \(e) NULL)

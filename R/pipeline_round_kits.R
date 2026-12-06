@@ -18,8 +18,11 @@ kitsui_round_kits <- function(df, fixed, round_label, flag_share = 0.2, flag_fix
   bank_choice <- bank_choice[!names(bank_choice) %in% ex$excluded]
   plan <- kitsui_round_plan(ex$df, fixed, bank_choice)
   scales <- unique(plan$scale)
-  # 容器一次做完所有量尺，進度條只在開始時動一次
-  if (!is.null(progress)) progress(0L, length(scales), paste(scales, collapse = ", "))
+  # 進度：kits 在每個量尺開始前呼叫 options(kits.progress = ) 的函數（i、n、量尺名稱）
+  if (!is.null(progress)) {
+    old_opt <- options(kits.progress = progress)
+    on.exit(options(old_opt), add = TRUE)
+  }
   st0 <- kitsui_study_settings(study %||% kitsui_fixed_to_kits(fixed), flag_share, flag_fixed)
   st1 <- tryCatch(
     stats::update(st0, data = df, label = round_label, bank = kitsui_bank_df(bank_choice),
@@ -138,7 +141,7 @@ kitsui_log_patch <- function(log, drift, ex_log) {
   at <- which(log$id == "excluded")
   hit <- match(s[at], ex_log$scale)
   log$detail[at[!is.na(hit)]] <- ex_log$detail_en[hit[!is.na(hit)]]
-  # 外部連結延伸：checks.csv 照 kitsUI 的說法（kitsui_link_D_extend()）
+  # 外部連結延伸：checks.csv 照 kitsUI 的說法
   at <- which(log$id == "d_extended")
   log$detail[at] <- paste0("external link extended to ", s[at],
                            ": same line (intercept, slope and points unchanged), not re-estimated")

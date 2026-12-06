@@ -37,21 +37,6 @@ kitsui_wave_summary <- function(own, scale, round_label = NA_character_) {
     dplyr::select(dplyr::all_of(names(KITSUI_FIXED_COLS$wave_summary)))
 }
 
-#' 這一回合各量尺的摘要（kitsui_round() 用）
-#'
-#' 分數用 kitsui_own_scores() 算，存在 memo：之後 ②、③、④ 直接拿，不重算。
-#' 一個量尺算不出分數時，那個量尺沒有摘要（不影響這一回合）。
-#' @param ok 沒停下來的量尺（kitsui_round_try() 的結果，有 item 與 X）
-#' @noRd
-kitsui_round_summary <- function(ok, persons, round_label, memo) {
-  round <- list(items = purrr::map(ok, "item"), data = purrr::map(ok, "X"), memo = memo)
-  purrr::map(names(ok), \(s) {
-    own <- tryCatch(kitsui_own_scores(round, s, persons), error = \(e) NULL)
-    if (!is.null(own)) kitsui_wave_summary(own, s, round_label)
-  }) |>
-    purrr::list_rbind()
-}
-
 #' 之前回合的摘要：這個領域、不是這一回合的列；同一個量尺 × 世代 × 波次只留最新的回合
 #' @param label 這一回合的名稱
 #' @noRd

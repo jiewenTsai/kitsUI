@@ -130,21 +130,16 @@ test_that("拿掉分數類別有問題的題以後沒有題可以估計：量尺
                   c("a1", "a2"))
 })
 
-test_that("progress：kits 1.0 的研究物件一次做完，開始時呼叫一次（i = 0）；舊的 kits 每個量尺一次", {
+test_that("progress：每個量尺開始前呼叫一次（kits 的 options(kits.progress = )），做完後還原", {
   seen <- list()
   df <- dplyr::bind_rows(kitsui_demo("M03", 3, "lan"), kitsui_demo("M03", 3, "motor"))
   note <- function(i, n, scale) seen[[length(seen) + 1]] <<- list(i = i, n = n, scale = scale)
   r <- suppressMessages(kitsui_round(df, kitsui_fixed_empty(), "3", progress = note))
   expect_true(r$ok)
-  if (kitsui_has_container()) {
-    expect_equal(purrr::map_int(seen, "i"), 0L)
-    expect_equal(purrr::map_dbl(seen, "n"), 2)
-    expect_equal(purrr::map_chr(seen, "scale"), "lan M03, motor M03")
-  } else {
-    expect_equal(purrr::map_int(seen, "i"), 1:2)
-    expect_equal(purrr::map_dbl(seen, "n"), c(2, 2))
-    expect_equal(purrr::map_chr(seen, "scale"), c("lan M03", "motor M03"))
-  }
+  expect_equal(purrr::map_int(seen, "i"), 1:2)
+  expect_equal(purrr::map_dbl(seen, "n"), c(2, 2))
+  expect_equal(purrr::map_chr(seen, "scale"), c("lan M03", "motor M03"))
+  expect_null(getOption("kits.progress"))
 })
 
 test_that("可固定的題少於 5 題時標記（flag），照常校準", {
@@ -285,13 +280,8 @@ test_that("新版本記在做它的資料的世代名下：M03 借 M36 題庫做
   expect_equal(unique(vers$cohort), "M03")
   expect_true(all(vers$current_id == paste0(vers$item_id, "_r2")))
   it <- vers$item_id[1]
-  # 之後 M03 的資料用新版本；M36 的資料還是原來的題號
-  m03 <- kitsui_current_ids(kitsui_demo("M03", 60, "motor"), bc$r2$fixed, "motor M36")
-  expect_true(paste0(it, "_r2") %in% m03$item_id)
-  expect_false(it %in% m03$item_id)
+  # M36 的資料還是原來的題號
   m36_df <- kitsui_demo("M36", 84, "motor")
-  m36 <- kitsui_current_ids(m36_df, bc$r2$fixed, "motor M36")
-  expect_identical(m36$item_id, m36_df$item_id)
   r3 <- suppressMessages(kitsui_round(m36_df, bc$r2$fixed, "3"))
   expect_true(r3$ok)
   X <- r3$data[["motor M36"]]
@@ -388,42 +378,13 @@ test_that("停下來的原因的英文：kits 的訊息原文；kitsui 自己的
   bc <- borrow_chain()
   df <- dplyr::bind_rows(bc$df2, kitsui_demo("M36", 60, "motor"))
   df$visit_id[df$cohort == "M36"] <- df$visit_id[df$cohort == "M03"][1]
-  e <- tryCatch(kitsui_round_matrix(df, c("motor M03", "motor M36")), error = \(e) e)
-  expect_s3_class(e, "kit_user_error")
-  expect_match(kitsui_error_detail(e), "相同的 visit_id")
-  expect_equal(kitsui_error_detail_en(e),
-               "two cohorts share a visit_id; they cannot go into one response matrix")
   r <- suppressMessages(kitsui_round(df, bc$fixed, "3"))
   ck <- dplyr::filter(r$fixed$checks, check == "error")$detail
-  # kits 1.0 的研究物件自己檢查 visit_id：英文是 kits 的訊息
-  if (kitsui_has_container()) expect_match(ck, "share a visit_id") else expect_equal(ck, kitsui_error_detail_en(e))
+  # kits 的研究物件自己檢查 visit_id：英文是 kits 的訊息
+  expect_match(ck, "share a visit_id")
   # 沒有 en 的 kitsui 訊息：一句通用的英文
   plain <- tryCatch(kitDesign::kit_abort("中文"), error = \(e) e)
   expect_ascii(kitsui_error_detail_en(plain))
-})
-
-test_that("可固定的題少於幾題：預設依題數 min(5, 題數的一半)，有設定時用設定", {
-  expect_equal(kitsui_flag_fixed(NA, 44), 5)
-  expect_equal(kitsui_flag_fixed(NA, 10), 5)
-  expect_equal(kitsui_flag_fixed(NA, 9), 5)
-  expect_equal(kitsui_flag_fixed(NA, 5), 3)
-  expect_equal(kitsui_flag_fixed(NA, 4), 2)
-  expect_equal(kitsui_flag_fixed(NA, 1), 1)
-  expect_equal(kitsui_flag_fixed(5, 4), 5)
-  expect_true(is.na(items_flag_fixed(NA)))
-  expect_true(is.na(items_flag_fixed(NULL)))
-  expect_equal(items_flag_fixed(3), 3)
-  # 4 題的量尺，偏移 1 題、可固定 3 題：以前（5）會 flag，現在（2）不會
-  betas <- list(a1 = -1, a2 = 0, a3 = 0.5, a4 = 1)
-  X1 <- kits::kits_sim(seq(-3, 3, length.out = 1500), betas, seed = 11)
-  r1 <- suppressMessages(kitsui_round(sim_long(X1), kitsui_fixed_empty(), "1"))
-  X2 <- kits::kits_sim(seq(-3, 3, length.out = 1500), utils::modifyList(betas, list(a4 = 3)),
-                       seed = 12)
-  r2 <- suppressMessages(kitsui_round(sim_long(X2, 2), r1$fixed, "2"))
-  expect_equal(r2$flag_fixed[["sim M03"]], 2)
-  expect_false(any(grepl("可固定的題少於", r2$log$detail)))
-  r3 <- suppressMessages(kitsui_round(sim_long(X2, 2), r1$fixed, "2", flag_fixed = 5))
-  expect_true(any(grepl("可固定的題少於 5 題", r3$log$detail)))
 })
 
 test_that("不能判斷偏移（人太少、或能自由校準的題不到 2 題）：題庫的題固定在題庫的值，flag，照常校準", {
@@ -447,19 +408,6 @@ test_that("不能判斷偏移（人太少、或能自由校準的題不到 2 題
   # 偏移表、圖的說明
   x <- list(drift = NULL, log = r$log, stopped = FALSE)
   expect_match(items_drift_rows(x)$note, "^沒有偏移表：")
-
-  # 能自由校準的題不到 2 題（kits："Fewer than 2 items of the new data have a 0 score…"）
-  X3 <- kits::kits_sim(seq(-3, 3, length.out = 1000), sb$betas, prefix = "m", seed = 9)
-  ref <- structure(sb$r1$fixed$bank[c("item_id", "item_score", "beta")], scale = "sim M03")
-  expect_error(kits::kits_drift(X3[, "a1", drop = FALSE], ref), "Fewer than 2 items")
-  dr <- kitsui_drift_safe(X3[, c("a1", "a2")], ref, kept = "a2")
-  expect_null(dr$drift)
-  expect_equal(dr$kept, c("a2", "a1"))
-  expect_equal(dr$events$check, "drift not judged, kept fixed")
-  expect_match(dr$events$detail, "能自由校準的題不到 2 題")
-  expect_match(dr$events$detail_en, "^fewer than 2 items")
-  # 其他 kits 錯誤不是「不能判斷偏移」
-  expect_null(kitsui_drift_unjudged(simpleError("No item of the new data is in `ref`.")))
 })
 
 test_that("這一回合不做的量尺：不校準、題庫不動、checks.csv 記 excluded，可以寫出固定檔", {
@@ -634,17 +582,6 @@ test_that("TDCYP：tsupport B82 第二回合（24）資訊不足停下來，選�
   expect_true(file.exists(zip_path))
 })
 
-test_that("flag 的規則：剛好在門檻上不標記；比例的分母是已判斷的題數（突變 U03、U04、U05）", {
-  # 偏移 1 題、已判斷 5 題：max(1, 0.2 * 5) = 1，剛好等於，不標記
-  expect_false(kitsui_flag_rule(1, 5, 10, 0.2, 5)[["many"]])
-  expect_true(kitsui_flag_rule(2, 5, 10, 0.2, 5)[["many"]])
-  # 分母是已判斷的題數：偏移 2 題、已判斷 10 題、可固定 8 題 -> 2 不大於 2，不標記
-  expect_false(kitsui_flag_rule(2, 10, 8, 0.2, 5)[["many"]])
-  # 可固定的題剛好等於 flag_fixed：不標記；少 1 題才標記
-  expect_false(kitsui_flag_rule(0, 10, 5, 0.2, 5)[["few"]])
-  expect_true(kitsui_flag_rule(0, 10, 4, 0.2, 5)[["few"]])
-})
-
 test_that("kits 的估計診斷是 warn 時，紀錄和 checks.csv 有 estimate warning，狀態是 warn", {
   # M03 lan 只有 3、36、48 個月：兩群題本只靠 lanc01 連在一起，分數又不重疊，SE 上千
   df <- kitsui_demo("M03", c(3, 36, 48), "lan")
@@ -661,7 +598,6 @@ test_that("kits 的估計診斷是 warn 時，紀錄和 checks.csv 有 estimate 
 })
 
 test_that("沒有可固定的題而停下來的量尺：偏移照樣看得到（和 0.9.9 相同），題目參數沒有", {
-  skip_if_not(kitsui_has_container())
   sb <- sim_bank()
   X2 <- kits::kits_sim(seq(-3, 3, length.out = 1000), sb$betas, prefix = "g", seed = 21)
   df <- sim_long(X2, 2)

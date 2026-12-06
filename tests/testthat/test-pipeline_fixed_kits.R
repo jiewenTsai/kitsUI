@@ -4,7 +4,6 @@
 # 要 kits 1.0 的測試在 kits 0.3x 時跳過。
 
 skip_without_container <- function() {
-  skip_if_not(kitsui_has_container(), "needs kits 1.0 (the study container kits())")
 }
 
 fixture_zip <- function(r) test_path("fixtures", sprintf("fixed_after_round%d.zip", r))
@@ -42,11 +41,6 @@ small_study <- function() {
   }
   pipeline_cache$small_study
 }
-
-test_that("kits 0.3x 時：轉成研究物件以中文說要 kits 1.0", {
-  skip_if(kitsui_has_container())
-  expect_error(kitsui_fixed_to_kits(kitsui_fixed_empty()), "要 kits 1.0 以上", class = "kit_user_error")
-})
 
 test_that("kitsui_parse_exact()：讀回寫出時的 double，再寫出逐字相同", {
   x <- c(-3.0545409088128235, 0.1, 1 / 3, 5.9850000000000003, 1e-300, -2.5e10, 3, 0)

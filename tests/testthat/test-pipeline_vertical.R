@@ -43,7 +43,7 @@ test_that("同一個波次再校準時兩列都留，畫圖用最新的回合", 
 
 # 對照用：kits 本身的 kits_vertical()（kits 1.0 不匯出，summary(scores, by = ) 內部用它）
 kits_vertical_ref <- function(s) {
-  if (kitsui_has_container()) kits:::kits_vertical(s) else getExportedValue("kits", "kits_vertical")(s)
+  kits:::kits_vertical(s)
 }
 
 test_that("摘要和 kits_vertical() 的 n、P25、中位數、P75 完全相同；分數存在 memo", {

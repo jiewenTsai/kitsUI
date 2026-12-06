@@ -21,18 +21,6 @@ kitsui_category_problems <- function(df) {
     kitsui_problem_rows()
 }
 
-#' 作答矩陣每一欄（題）的分數類別問題
-#' @param X 作答矩陣（每一列是一個列次 visit_id，每一欄是一題）
-#' @param scale 寫進結果的量尺
-#' @return 和 kitsui_category_problems() 一樣的 tibble
-#' @noRd
-kitsui_matrix_problems <- function(X, scale) {
-  scores <- purrr::map(colnames(X), \(it) sort(unique(stats::na.omit(X[, it]))))
-  tibble::tibble(scale = scale, item_id = colnames(X), scores = scores) |>
-    dplyr::filter(lengths(.data$scores) > 0) |>
-    kitsui_problem_rows()
-}
-
 # 每題一列（scale、item_id、scores 是排好的分數）-> 只留有問題的題，
 #   加上 problem、detail_zh、detail_en
 kitsui_problem_rows <- function(tab) {
