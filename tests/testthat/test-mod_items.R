@@ -295,6 +295,9 @@ test_that("選題：預設前 9 題，換頁、自己選；圖上面說畫了哪
   expect_equal(items_shown(ids, NULL), ids[1:9])
   expect_equal(items_shown(ids, c("i12", "i10")), c("i10", "i12"))
   expect_equal(items_shown(ids, "x"), ids[1:9])
+  # 一張圖最多一頁（9 題）：選了全部也只畫前 9 題（記憶體；格子太小也看不清楚）
+  expect_equal(items_shown(ids, ids), ids[1:9])
+  expect_equal(items_shown(ids, rev(ids[5:20])), ids[5:13])
   expect_equal(items_page_ids(ids, 3), ids[19:20])
   expect_equal(items_shown_text(ids, ids[1:9]), "這張圖畫了第 1–9 題（共 20 題）。")
   expect_equal(items_shown_text(ids, ids[19:20]), "這張圖畫了第 19–20 題（共 20 題）。")
@@ -307,7 +310,10 @@ test_that("選題：預設前 9 題，換頁、自己選；圖上面說畫了哪
   expect_match(html, "第 1–9 題")
   expect_match(html, "第 10–18 題")
   expect_match(html, "第 19–20 題")
-  betas <- purrr::set_names(as.list(seq(-2, 2, length.out = 20)), sprintf("s%02d", 1:20))
+  # 自己選題的選單最多選 9 題
+  expect_match(html, "或自己選題（最多 9 題）")
+  expect_match(html, '"maxItems":9')
+  betas <-purrr::set_names(as.list(seq(-2, 2, length.out = 20)), sprintf("s%02d", 1:20))
   X <- kits::kits_sim(seq(-3, 3, length.out = 400), betas, seed = 21)
   d <- items_data(sim_long(X))
   shiny::testServer(mod_items_server, args = list(data = shiny::reactive(d), goto = \(tab) NULL), {

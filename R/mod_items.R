@@ -1359,11 +1359,14 @@ items_page_ids <- function(ids, page) {
   ids[seq(from, min(length(ids), from + ITEMS_PAGE - 1))]
 }
 
-#' 要畫的題：選了的（照 ids 的順序）；沒有選或選的都不在這個量尺時是第 1 頁
+#' 要畫的題：選了的（照 ids 的順序，最多 ITEMS_PAGE 題）；沒有選或選的都不在這個量尺時是第 1 頁
+#'
+#' 一張圖最多畫一頁的題：題很多（例如 74 題）時畫在同一張圖上，記憶體要多好幾百 MB，格子也小到看不清楚。
+#' 選單本身也最多選 ITEMS_PAGE 題；這裡再擋一次。
 #' @noRd
 items_shown <- function(ids, picked) {
   hit <- ids[ids %in% picked]
-  if (length(hit) == 0) items_page_ids(ids, 1) else hit
+  if (length(hit) == 0) items_page_ids(ids, 1) else utils::head(hit, ITEMS_PAGE)
 }
 
 #' 畫的題在全部的第幾題：連續時 c(from, to)，不連續時 NULL
@@ -1415,9 +1418,10 @@ items_picker_ui <- function(ns, ids, shown) {
       shiny::radioButtons(ns("plot_page"), "\u770b\u54ea\u5e7e\u984c", stats::setNames(seq_len(n_page), pages),
                           selected = if (length(now) == 1) now else character(), inline = TRUE)
     },
-    # 原文：或自己選題（可以選好幾題）
-    shiny::selectizeInput(ns("plot_items"), "\u6216\u81ea\u5df1\u9078\u984c\uff08\u53ef\u4ee5\u9078\u597d\u5e7e\u984c\uff09", ids, shown,
-                          multiple = TRUE, width = "100%")
+    # 原文：或自己選題（最多 %d 題）
+    shiny::selectizeInput(ns("plot_items"), sprintf("\u6216\u81ea\u5df1\u9078\u984c\uff08\u6700\u591a %d \u984c\uff09", ITEMS_PAGE),
+                          ids, shown, multiple = TRUE, width = "100%",
+                          options = list(maxItems = ITEMS_PAGE))
   )
 }
 
