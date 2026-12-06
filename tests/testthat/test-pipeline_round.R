@@ -659,3 +659,30 @@ test_that("kits 的估計診斷是 warn 時，紀錄和 checks.csv 有 estimate 
   ok <- suppressMessages(kitsui_round(kitsui_demo("M03", c(3, 6, 12), "lan"), kitsui_fixed_empty(), "1"))
   expect_false("estimate warning" %in% ok$log$check)
 })
+
+test_that("沒有可固定的題而停下來的量尺：偏移照樣看得到（和 0.9.9 相同），題目參數沒有", {
+  skip_if_not(kitsui_has_container())
+  sb <- sim_bank()
+  X2 <- kits::kits_sim(seq(-3, 3, length.out = 1000), sb$betas, prefix = "g", seed = 21)
+  df <- sim_long(X2, 2)
+  # kits 的偏移判斷改成每一題都偏移：沒有題可以固定
+  real <- get("study_drift_safe", envir = asNamespace("kits"))
+  testthat::local_mocked_bindings(study_drift_safe = function(X, ref, kept, settings) {
+    d <- real(X, ref, kept, settings)
+    if (!is.null(d$drift)) {
+      d$drift$items$drift <- TRUE
+      d$drift$fix <- d$drift$fix[0, , drop = FALSE]
+    }
+    d
+  }, .package = "kits")
+  r <- suppressMessages(kitsui_round(df, sb$r1$fixed, "2"))
+  expect_false(r$ok)
+  expect_equal(r$stopped, "sim M03")
+  expect_s3_class(r$drift[["sim M03"]], "kits_drift")
+  expect_null(r$items[["sim M03"]])
+  expect_null(r$data[["sim M03"]])
+  expect_match(r$log$detail[r$log$check == "stop"], "沒有可固定的題")
+  # 偏移題的說明是 kitsUI 的中文（寫拿掉的步驟）
+  expect_true(all(r$log$detail[r$log$check == "drift"] != ""))
+  expect_equal(sum(r$log$check == "drift"), 12)
+})

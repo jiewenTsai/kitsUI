@@ -100,9 +100,16 @@ test_that("舊的 zip（0.9.9）-> 研究物件 -> 寫出：csv 逐字相同（l
     kitsui_write_fixed(kitsui_kits_to_fixed(st), out)
     old <- unzip_to(zip_path)
     new <- unzip_to(out)
-    for (f in c(setdiff(paste0(names(KITSUI_FIXED_COLS), ".csv"), "links.csv"), "README.txt")) {
+    for (f in setdiff(paste0(names(KITSUI_FIXED_COLS), ".csv"), "links.csv")) {
       expect_identical(bytes(file.path(new, f)), bytes(file.path(old, f)), label = sprintf("round %d %s", r, f))
     }
+    # README：只有 VERSION 的 md5 那一句改了（Sources 有資料的 md5 和上傳檔案的 md5 兩種），其他逐字相同
+    rd_old <- readLines(file.path(old, "README.txt"))
+    rd_new <- readLines(file.path(new, "README.txt"))
+    changed <- setdiff(rd_new, rd_old)
+    expect_length(changed, 1)
+    expect_match(changed, "file \"data\" is the md5 of the data itself", fixed = TRUE)
+    expect_identical(rd_new[rd_new != changed], rd_old[!startsWith(rd_old, "VERSION: ")])
     links <- readLines(file.path(old, "links.csv"))
     expect_identical(readLines(file.path(new, "links.csv")),
                      paste0(links, c(",key", rep(",", length(links) - 1))))
@@ -110,8 +117,8 @@ test_that("舊的 zip（0.9.9）-> 研究物件 -> 寫出：csv 逐字相同（l
     v_old <- readLines(file.path(old, "VERSION"))
     v_new <- readLines(file.path(new, "VERSION"))
     expect_identical(setdiff(v_new, v_old)[1], "WaveUnit: months")
-    expect_true(all(grepl(" (VERSION|links\\.csv)$", setdiff(v_new, v_old)[-1])))
-    expect_true(all(grepl(" (VERSION|links\\.csv)$", setdiff(v_old, v_new))))
+    expect_true(all(grepl(" (VERSION|links\\.csv|README\\.txt)$", setdiff(v_new, v_old)[-1])))
+    expect_true(all(grepl(" (VERSION|links\\.csv|README\\.txt)$", setdiff(v_old, v_new))))
   }
 })
 

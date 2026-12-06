@@ -81,7 +81,8 @@ kitsui_round_kits <- function(df, fixed, round_label, flag_share = 0.2, flag_fix
   }
   ff <- purrr::map_dbl(sc, "flag_fixed")
   list(
-    items = purrr::map(sc, "item"), drift = drift, data = purrr::map(sc, "X"), fixed = fixed,
+    # 停下來的量尺（沒有可固定的題）在 details 裡只有 drift：items、data 不放（和 0.9.9 相同）
+    items = purrr::compact(purrr::map(sc, "item")), drift = drift, data = purrr::compact(purrr::map(sc, "X")), fixed = fixed,
     stopped = stopped, ok = !stopped_round, log = log, plan = plan, memo = memo,
     excluded = ex$excluded, flag_fixed = if (any(!is.na(ff))) ff[!is.na(ff)],
     study = if (!stopped_round) st1, label = round_label
