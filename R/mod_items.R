@@ -416,15 +416,15 @@ mod_items_server <- function(id, data, goto) {
       # 原文：畫圖中…
       p <- shiny::withProgress(message = "\u756b\u5716\u4e2d\u2026", value = 0.5, tryCatch(switch(
         type,
-        wright = kitsui_wright_legend(plot(x$item, type = "wright", scores = scores())),
+        wright = kitsui_wright_legend(kitsui_plotly(ggplot2::autoplot(x$item, type = "wright", scores = scores()))),
         observed = kit_chart_categorical(
-          plot(x$item, type = "observed", data = x$X, group = "wave", persons = persons(),
-               scores = scores(), items = shown()),
-          skip = "model"
+          kitsui_plotly(ggplot2::autoplot(x$item, type = "observed", data = x$X, group = "wave",
+                                          persons = persons(), scores = scores(), items = shown())),
+          skip = "Model"
         ),
         fit = items_fit_plot(x$item$itemfit),
         drift = kitsui_drift_plot(x$drift, status()$tab),
-        kit_chart_categorical(plot(x$item, type = "category", items = shown()))
+        kit_chart_categorical(kitsui_plotly(ggplot2::autoplot(x$item, type = "category", items = shown())))
       ), error = \(e) e))
       if (inherits(p, "error")) {
         # 原文：這張圖畫不出來。請換一種圖或別的量尺；R 的原文：
@@ -1414,7 +1414,7 @@ items_picker_ui <- function(ns, ids, shown) {
 
 #' 適配度圖：infit 與 outfit 各自上色（kits 的圖用整題的 flag，infit 好好的也會是橘色）
 #'
-#' 用 kits 的 plot()：只留 infit（outfit 設成 NA）畫一次，只留 outfit 畫一次，再把點放在一起。
+#' 用 kits 的 autoplot()：只留 infit（outfit 設成 NA）畫一次，只留 outfit 畫一次，再把點放在一起。
 #' 圖例是「infit: ok」「outfit: underfit」這樣，顏色只看那個統計量。
 #' @param itemfit kits_item()$itemfit
 #' @noRd
@@ -1422,10 +1422,21 @@ items_fit_plot <- function(itemfit) {
   one <- \(keep) {
     x <- itemfit
     x[[setdiff(c("infit", "outfit"), keep)]] <- NA_real_
-    plot(x, type = keep)
+    p <- kitsui_plotly(ggplot2::autoplot(x, type = keep))
+    # 有名字的是點（灰色的範圍帶子沒有名字）；名字前面加上統計量
+    p$x$data <- lapply(p$x$data, \(tr) {
+      if (!is.character(tr$name) || !nzchar(tr$name)) return(tr)
+      # 名字後面的統計量（形狀的圖例）拿掉，改放在前面：infit: ok
+      flag <- sub(paste0(" · ", keep, "$"), "", tr$name)
+      tr$name <- tr$legendgroup <- paste0(keep, ": ", flag)
+      tr
+    })
+    p
   }
   p <- one("infit")
-  p$x$data <- c(p$x$data, one("outfit")$x$data)
+  out <- one("outfit")$x$data
+  named <- vapply(out, \(tr) is.character(tr$name) && nzchar(tr$name), NA)
+  p$x$data <- c(p$x$data, out[named])
   p
 }
 

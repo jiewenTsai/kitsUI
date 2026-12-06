@@ -577,7 +577,7 @@ mod_data_server <- function(id, goto, handover = NULL) {
         }
       )))
       # 通過比例照固定檔的通過步驟（示範資料、沒有固定檔時每題都是 1）
-      p <- plot(kitsui_resp_pass(r, kitsui_steps_vec(fixed()$pass_steps)))
+      p <- kitsui_plotly(ggplot2::autoplot(kitsui_resp_pass(r, kitsui_steps_vec(fixed()$pass_steps))))
       # 圖的字照 kits 的英文；最後套上 KIT 的樣子（kitDesign::kit_plotly_style()）
       kitDesign::kit_plotly_style(kitsui_wave_axis(p, kitsui_wave_unit(fixed())))
     })

@@ -923,43 +923,41 @@ simple_plot_labels <- function(items) {
   stats::setNames(make.unique(short, sep = ""), items)
 }
 
-# 設計圖：kits 的 plot(kits_resp())，y 軸換成波次的名稱（圖上的字用英文）
+# 設計圖：kits 的 autoplot(kits_resp())，y 軸換成波次的名稱（圖上的字用英文）
 simple_design_plot <- function(p) {
   waves <- if (p$has_wave) p$waves else "all"
   time <- if (p$has_wave) p$persons$time else rep(1L, nrow(p$X))
   X <- p$X
   colnames(X) <- simple_plot_labels(colnames(X))[colnames(X)]
   resp <- kits::kits_resp(X, persons = tibble::tibble(visit_id = rownames(X), wave_m = time))
-  g <- plotly::plotly_build(plot(resp))
-  tr <- g$x$data[[1]]
-  at <- as.integer(as.character(tr$y))
-  g$x$data[[1]]$y <- waves[at]
-  g$x$data[[1]]$text <- matrix(sub("^wave [0-9]+", "", tr$text), nrow(tr$text))
-  g$x$data[[1]]$text[] <- paste0(rep(waves[at], ncol(tr$text)), g$x$data[[1]]$text)
-  plotly::layout(g, yaxis = list(title = "Wave"),
-                 title = list(text = "Design: the items of each wave (colour = share scoring 1 or more)"))
+  # kits 的 y 軸是波次（照 wave_m 排）；這裡的 wave_m 是第幾波，換成波次的名稱
+  g <- ggplot2::autoplot(resp) +
+    ggplot2::scale_y_discrete(labels = waves[sort(unique(time))]) +
+    ggplot2::labs(y = "Wave", title = "Design: the items of each wave (colour = share scoring 1 or more)")
+  kitsui_plotly(g)
 }
 
-# Wright map：kits 的 plot(item, type = "wright")，能力值是每一列（一人一波）
+# Wright map：kits 的 autoplot(item, type = "wright")，能力值是每一列（一人一波）
 simple_wright_plot <- function(res) {
   item <- res$item
   lab <- simple_plot_labels(unique(item$thresholds$item_id))
   item$thresholds$item_id <- unname(lab[item$thresholds$item_id])
-  kitsui_wright_legend(plot(item, type = "wright", scores = res$scores))
+  kitsui_wright_legend(kitsui_plotly(ggplot2::autoplot(item, type = "wright", scores = res$scores)))
 }
 
-# 各波次能力值的中位數與 P25、P75：kits 的 plot(kits_vertical(), type = "median")
+# 各波次能力值的中位數與 P25、P75：kits 的 autoplot(kits_vertical(), type = "median")
 simple_growth_plot <- function(res) {
   waves <- res$prep$waves
   shiny::req(length(waves) > 1)
   s <- res$scores
   v <- kits::kits_vertical(data.frame(theta = s$theta, wave_m = s$time))
-  plot(v, type = "median", age_ticks = seq_along(waves)) |>
-    plotly::layout(
-      title = list(text = "Ability of each wave: median (bars = P25 to P75)"),
-      xaxis = list(title = "Wave", tickvals = seq_along(waves), ticktext = waves),
-      yaxis = list(title = "ability (logit)")
-    )
+  # x 軸換成波次的名稱（kits 的 x 尺度換掉，ggplot2 會說「已經有 x 尺度」，不必顯示）
+  g <- suppressMessages(
+    ggplot2::autoplot(v, type = "median", age_ticks = seq_along(waves)) +
+      ggplot2::scale_x_continuous(breaks = seq_along(waves), labels = waves) +
+      ggplot2::labs(x = "Wave", y = "ability (logit)", title = "Ability of each wave: median (bars = P25 to P75)")
+  )
+  kitsui_plotly(g)
 }
 
 # 判斷依據：跨波穩定性的判斷規則、限制與文獻

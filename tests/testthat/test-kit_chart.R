@@ -1,4 +1,4 @@
-# 圖：kits 的 plot() → kit_chart_categorical()（KIT 的類別色）→ kitDesign::kit_plotly_style()
+# 圖：kits 的 autoplot() → kitsui_plotly() → kit_chart_categorical()（KIT 的類別色）→ kitDesign::kit_plotly_style()
 
 test_that("類別色：同一組同一個顏色，依序取 Okabe–Ito；跳過的組不換；偏移把關圖的顏色", {
   p <- plotly::plot_ly() |>
@@ -25,10 +25,12 @@ test_that("資料裡的中文名字（題號、領域、世代）在套好樣子
   r <- suppressMessages(kitsui_round(df, kitsui_fixed_empty("三月"), "1"))
   expect_named(r$items, "語言 三月")
   ids <- utils::head(unique(df$item_id), 2)
-  p <- kitDesign::kit_plotly_style(kit_chart_categorical(plot(r$items[[1]], type = "category",
-                                                             items = ids)))
+  p <- kitDesign::kit_plotly_style(kit_chart_categorical(kitsui_plotly(
+    ggplot2::autoplot(r$items[[1]], type = "category", items = ids)
+  )))
+  # 分格的標題是題號（ggplotly 也把分格圖的軸標題放在 annotations 裡）
   panels <- unlist(lapply(p$x$layout$annotations, `[[`, "text"))
-  expect_setequal(panels, ids)
+  expect_true(all(ids %in% panels))
   expect_equal(p$x$layout$title$text, "<b>Category probability curves of each item</b>")
   expect_true("Score 0" %in% purrr::map_chr(p$x$data, \(tr) as.character(tr$name)[1]))
   # 自己畫的 plotly 圖：標題、軸、圖例、x 的值都是使用者的中文，只多了粗體的標題

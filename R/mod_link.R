@@ -412,8 +412,8 @@ link_outputs <- function(output, session, key, link, name) {
   out <- \(x) paste0(key, "_", x)
   # 原文：外部連結 | 內部連結
   kind <- if (key == "d") "\u5916\u90e8\u9023\u7d50" else "\u5167\u90e8\u9023\u7d50"
-  # 畫面與下載的 HTML 是同一張圖：kits 的 plot()，套上 KIT 的樣子
-  p <- shiny::reactive(kitDesign::kit_plotly_style(plot(shiny::req(link()))))
+  # 畫面與下載的 HTML 是同一張圖：kits 的 autoplot() 轉成 plotly，套上 KIT 的樣子
+  p <- shiny::reactive(kitDesign::kit_plotly_style(kitsui_plotly(ggplot2::autoplot(shiny::req(link())))))
   output[[out("plot")]] <- plotly::renderPlotly(p())
   output[[out("plot_dl_ui")]] <- render_download_plot(
     # 原文：下載 | 圖（HTML）

@@ -195,7 +195,7 @@ KITSUI_DRIFT_LOOKS <- list(
                   name = "Step not judged (too few people above/below)")
 )
 
-#' 偏移把關圖：kits 的 plot(drift)（新的門檻對題庫的門檻、連結線），點改成 kitsUI 的狀態上色，
+#' 偏移把關圖：kits 的 autoplot(drift)（新的門檻對題庫的門檻、連結線），點改成 kitsUI 的狀態上色，
 #' 加上灰色帶子（判斷用的線 ± cut 個殘差標準差；帶子外的步驟被拿掉）
 #'
 #' 沒有判斷的步驟（上下的人不夠）另外畫成灰色空心圓：它們在帶子外也不算偏移。
@@ -204,7 +204,7 @@ KITSUI_DRIFT_LOOKS <- list(
 #' @param status kitsui_item_status()（key、status、kind）
 #' @noRd
 kitsui_drift_plot <- function(drift, status) {
-  p <- plot(drift, type = "scatter")
+  p <- kitsui_plotly(ggplot2::autoplot(drift, type = "scatter"))
   pts <- as.data.frame(drift$points)
   at <- match(pts$item_id, status$key)
   pts$kind <- dplyr::coalesce(status$kind[at], "other")

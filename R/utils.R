@@ -23,7 +23,7 @@ kit_error_text <- function(e, action) {
   paste0(action, "\u6642\u505c\u4e0b\u4f86\u4e86\u3002", KITSUI_KITS_SAYS, conditionMessage(e))
 }
 
-# pandoc（kits::kits_save_plot() 存 html 要用） ----
+# pandoc（kitsui_save_html() 存自足的 html 要用） ----
 
 #' 常見的 pandoc 資料夾：RStudio 與 Quarto 附的（Linux、macOS、Windows）
 #' @noRd

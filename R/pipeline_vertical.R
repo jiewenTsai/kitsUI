@@ -381,7 +381,7 @@ kitsui_vertical_table <- function(v, earlier, label) {
 
 #' 一個版本的垂直連結圖：中位數，線段是 P25 到 P75，顏色是世代
 #'
-#' 只有這一回合時就是 plot(kits_vertical(), type = "median")。有之前回合的點時，用同一張圖畫
+#' 只有這一回合時就是 autoplot(kits_vertical(), type = "median")。有之前回合的點時，用同一張圖畫
 #' 全部的列（x 軸是波次，因為摘要沒有實際月齡）：之前回合的點是空心、較淡，滑鼠移上去看回合。
 #' @param v kitsui_verticals() 的一個版本
 #' @noRd
@@ -392,18 +392,17 @@ kitsui_vertical_plot <- function(v) {
   if (unit != "months" && !is.null(tab)) tab$age_med <- NA_real_
   if (unit == "months" && (is.null(tab) || !any(tab$source == "earlier"))) {
     ticks <- kitsui_vertical_ticks(as.data.frame(v$vertical)$wave_m)
-    return(kitsui_vertical_axis(plot(v$vertical, type = "median", age_ticks = ticks)))
+    return(kitsui_vertical_axis(kitsui_plotly(ggplot2::autoplot(v$vertical, type = "median", age_ticks = ticks))))
   }
   keep <- c("cohort", "wave_m", "n", "median", "P25", "P75")
   obj <- as.data.frame(tab[keep])
   # 點畫在實際月齡的中位數；沒有的列（舊的固定檔）退回名義月齡
   obj$age_med <- kitsui_vertical_age(tab)
   obj <- structure(obj, class = class(v$vertical), scale = attr(v$vertical, "scale"))
-  p <- plot(obj, type = "median", age_ticks = kitsui_vertical_ticks(tab$wave_m))
+  p <- kitsui_plotly(ggplot2::autoplot(obj, type = "median", age_ticks = kitsui_vertical_ticks(tab$wave_m)))
   p <- kitsui_vertical_axis(p, unit)
-  # kits 的圖可能已經 build 過（p$x$data）；沒有時改還沒 build 的 p$x$attrs
-  slot <- if (length(p$x$data) > 0) "data" else "attrs"
-  p$x[[slot]] <- purrr::map(p$x[[slot]], \(tr) kitsui_vertical_marks(tr, tab))
+  x <- if (kitsui_vertical_actual(tab)) as.numeric(tab$age_med) else tab$wave_m
+  p$x$data <- lapply(p$x$data, \(tr) kitsui_vertical_marks(tr, tab, x))
   p
 }
 
@@ -445,17 +444,22 @@ kitsui_vertical_ticks <- function(waves) {
   sort(unique(waves[is.finite(waves)]))
 }
 
-# 一個世代的線：之前回合的點空心、較淡，滑鼠移上去多一行回合（點的順序和 tab 裡這個世代的列相同）
-kitsui_vertical_marks <- function(tr, tab) {
-  if (is.null(tr$name)) return(tr)
-  rows <- tab[tab$cohort %in% tr$name, ]
-  if (nrow(rows) != length(tr$x)) return(tr)
+# 一個世代的點：之前回合的點空心、較淡，滑鼠移上去多一行回合。只改畫點的 trace，
+# 而且點的 x 要和 tab 裡這個世代的列一一對上（順序相同），對不上就不改
+# @param x tab 每一列的 x（實際月齡的中位數，或名義月齡）
+kitsui_vertical_marks <- function(tr, tab, x) {
+  if (!is.character(tr$name) || !grepl("markers", tr$mode %||% "")) return(tr)
+  at <- tab$cohort %in% tr$name
+  rows <- tab[at, ]
+  if (nrow(rows) == 0 || nrow(rows) != length(tr$x) ||
+      !isTRUE(all.equal(as.numeric(tr$x), as.numeric(x[at])))) return(tr)
   old <- rows$source == "earlier"
-  tr$marker$symbol <- paste0(tr$marker$symbol, ifelse(old, "-open", ""))
+  symbol <- tr$marker$symbol %||% "circle"
+  tr$marker$symbol <- paste0(sub("-open$", "", symbol), ifelse(old, "-open", ""))
   tr$marker$opacity <- ifelse(old, 0.6, 1)
-  tr$hovertext <- paste0(tr$hovertext, ifelse(
-    old, paste0("<br>Earlier round (fixed file): ", rows$round),
-    paste0("<br>This round: ", rows$round)
+  tr$text <- paste0(tr$text %||% "", ifelse(
+    old, paste0("<br />Earlier round (fixed file): ", rows$round),
+    paste0("<br />This round: ", rows$round)
   ))
   tr
 }

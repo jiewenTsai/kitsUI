@@ -278,7 +278,7 @@ ui_download_off <- function(label, why) {
   )
 }
 
-#' 存一張圖（kits::kits_save_plot()）；不行時用 kit_abort() 停下來
+#' 存一張圖（kitsui_save_html()）；不行時用 kit_abort() 停下來
 #'
 #' 通知由 kitDesign 的下載跳（一次）；圖畫不出來時說的是 validate() 的原因。
 #' @param p plotly 圖，或傳回它的函式
@@ -292,7 +292,7 @@ plot_save <- function(p, file, pandoc_ok = kit_pandoc_ok()) {
     # 原文：這張圖還沒有內容。請先完成這一頁的步驟。
     kitDesign::kit_abort(if (nzchar(why)) why else "\u9019\u5f35\u5716\u9084\u6c92\u6709\u5167\u5bb9\u3002\u8acb\u5148\u5b8c\u6210\u9019\u4e00\u9801\u7684\u6b65\u9a5f\u3002")
   }
-  out <- tryCatch(kits::kits_save_plot(p, file), error = \(e) e)
+  out <- tryCatch(kitsui_save_html(p, file), error = \(e) e)
   # 原文：存圖檔（HTML）
   if (inherits(out, "error")) kitDesign::kit_abort(kit_error_text(out, "\u5b58\u5716\u6a94\uff08HTML\uff09"))
   invisible(file)

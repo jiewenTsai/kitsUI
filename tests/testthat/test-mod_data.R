@@ -453,6 +453,13 @@ test_that("頁面：「加一個新的波次」預設收起來；欄位表只有
   expect_false(grepl("（csv）|（html）|固定集|漂移|人次", html))
 })
 
+# 作答設計圖上一題各波次的通過比例：從滑鼠提示讀（"Item: lana01<br />...<br />pass: 0.157"）
+design_pass <- function(p, item) {
+  txt <- unlist(lapply(plotly::plotly_build(p)$x$data, \(tr) as.character(tr$text)))
+  txt <- txt[!is.na(txt) & grepl(paste0(": ", item, "<br />"), txt, fixed = TRUE)]
+  sort(as.numeric(sub("^.*pass: ([0-9.]+).*$", "\\1", txt)))
+}
+
 test_that("作答設計圖：通過比例照固定檔的通過步驟；有不是 1 的題時一句說明", {
   fixed <- kitsui_fixed_empty()
   fixed$pass_steps <- tibble::tibble(item_id = "lana01", step = 2L, round = "R1")
@@ -461,10 +468,10 @@ test_that("作答設計圖：通過比例照固定檔的通過步驟；有不是
     session$setInputs(source = "demo", domains = "lan", round_label = "")
     session$setInputs(waves = c("M03 3", "M03 6"), design_scale = "lan M03")
     expect_match(output$design_steps$html, "1 題的通過步驟不是 1：lana01（2 分以上）")
-    b <- plotly::plotly_build(design_plot())$x$data[[1]]
     r <- design_resp()
     want <- tapply(r$lana01 >= 2, r$wave_m, mean, na.rm = TRUE)
-    expect_equal(unname(b$z[, which(b$x == "lana01")]), unname(as.numeric(want)))
+    # 提示裡的數字取到三位
+    expect_equal(design_pass(design_plot(), "lana01"), sort(round(unname(as.numeric(want)), 3)))
     # 作答本身不改（kits_check 用的）
     expect_true(any(r$lana01 >= 2, na.rm = TRUE))
   })
@@ -473,9 +480,8 @@ test_that("作答設計圖：通過比例照固定檔的通過步驟；有不是
     session$setInputs(source = "demo", domains = "lan", round_label = "")
     session$setInputs(waves = "M03 3", design_scale = "lan M03")
     expect_null(output$design_steps)
-    b <- plotly::plotly_build(design_plot())$x$data[[1]]
     r <- design_resp()
-    expect_equal(unname(b$z[, which(b$x == "lana01")]), mean(r$lana01 >= 1, na.rm = TRUE))
+    expect_equal(design_pass(design_plot(), "lana01"), round(mean(r$lana01 >= 1, na.rm = TRUE), 3))
   })
 })
 
