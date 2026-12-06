@@ -41,13 +41,20 @@ test_that("同一個波次再校準時兩列都留，畫圖用最新的回合", 
   expect_equal(earlier$p50[earlier$wave_m == 3], three$p50[2])
 })
 
+# 對照用：kits 本身的 kits_vertical()（kits 1.0 不匯出，summary(scores, by = ) 內部用它）
+kits_vertical_ref <- function(s) {
+  if (kitsui_has_container()) kits:::kits_vertical(s) else getExportedValue("kits", "kits_vertical")(s)
+}
+
 test_that("摘要和 kits_vertical() 的 n、P25、中位數、P75 完全相同；分數存在 memo", {
   r8 <- round8()
   persons <- kitsui_persons(r8$df)
   # kitsui_round() 算過的分數存在 memo，之後各分頁直接拿
   expect_true(exists("own_scores:lan M36", envir = r8$round$memo))
   own <- kitsui_own_scores(r8$round, "lan M36", persons)
-  kv <- kits::kits_vertical(own)
+  kv <- kits_vertical_ref(own)
+  # kitsUI 的包裝（kits 1.0 走 summary(by = )）和 kits 本身相同
+  expect_equal(as.data.frame(kitsui_vertical_kits(own)), as.data.frame(kv), ignore_attr = TRUE)
   ws <- r8$round$fixed$wave_summary
   ws <- ws[ws$scale == "lan M36", ]
   expect_identical(ws$wave_m, kv$wave_m)
@@ -209,8 +216,10 @@ test_that("這一回合只有一個世代：之前回合的點（固定檔的摘
   # 還沒有連結時：未連結畫得出來，內部連結後說明原因
   plain <- kitsui_verticals(r8$round, r8$df, r8$round$fixed, "lan")
   expect_true(inherits(kitsui_vertical_plot(plain$none), "ggplot"))
-  # 只有這一回合的點：沒有空心點，也沒有說明
-  expect_null(kitsui_vertical_plot(plain$none)$labels$caption)
+  # 只有這一回合的點：沒有空心點，也沒有說明（r8 的固定檔有之前回合 lan M03 的點，拿掉它們來看）
+  only <- plain$none
+  only$table <- only$table[only$table$source == "this", ]
+  expect_null(kitsui_vertical_plot(only)$labels$caption)
   expect_match(plain$internal$why, "lan M36 還沒有內部連結")
   # motor：只有一個世代、沒有之前的點：只畫未連結
   one <- kitsui_verticals(r8$round, r8$df, lk$fixed, "motor")
@@ -370,7 +379,7 @@ test_that("同一個波次有一個世代只有 1 人：kits_vertical() 的缺�
   # kits 0.26.1 起 kits_vertical() 不停下來（檢查註記 z 算不出來）：照 kits 的結果，不拿掉格
   if (utils::packageVersion("kits") >= "0.26.1") {
     v <- kitsui_kits_vertical(s)
-    expect_identical(strip(v), strip(kits::kits_vertical(s)))
+    expect_identical(strip(v), strip(kits_vertical_ref(s)))
     expect_null(attr(v, "dropped"))
   }
   # kits 0.25 的錯誤（"missing value where TRUE/FALSE needed"）：拿掉 1 人的格再算一次
@@ -379,12 +388,12 @@ test_that("同一個波次有一個世代只有 1 人：kits_vertical() 的缺�
   expect_s3_class(v, "kits_vertical")
   expect_equal(attr(v, "dropped"), tibble::tibble(cohort = "B", wave_m = 36, n = 1L))
   # 其他的格和拿掉那一格以後的 kits_vertical() 完全相同
-  ref <- kits::kits_vertical(s[!(s$cohort == "B" & s$wave_m == 36), ])
+  ref <- kits_vertical_ref(s[!(s$cohort == "B" & s$wave_m == 36), ])
   expect_equal(strip(v), strip(ref))
   expect_match(kitsui_vertical_dropped_note(v), "有 1 個世代 × 波次只有 1 人，算不出分布，圖上不畫：B 的 36 個月（1 人）")
   # 沒有這個問題時：和 kits_vertical() 一模一樣，沒有 dropped
   ok <- s[s$cohort == "A", ]
-  expect_identical(strip(kitsui_kits_vertical(ok)), strip(kits::kits_vertical(ok)))
+  expect_identical(strip(kitsui_kits_vertical(ok)), strip(kits_vertical_ref(ok)))
   expect_null(attr(kitsui_kits_vertical(ok), "dropped"))
   expect_null(kitsui_vertical_dropped_note(kitsui_kits_vertical(ok)))
   # 別的錯誤照樣停下來

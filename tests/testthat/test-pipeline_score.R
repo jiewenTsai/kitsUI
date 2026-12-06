@@ -20,7 +20,7 @@ test_that("這一回合的分數換算到 D，合成一張表", {
     kits::kits_convert(lk$internal, lk$D)
   expect_equal(s$d_score[s$cohort == "M36"], m36$theta)
   expect_equal(s$d_score_se[s$cohort == "M36"], m36$se)
-  expect_s3_class(kits::kits_subj_table(out$subj[["lan M36"]]), "kits_subj_table")
+  expect_s3_class(kitsui_subj_table_kits(out$subj[["lan M36"]]), "kits_subj_table")
 })
 
 test_that("沒有連結時分數留在校準的量尺", {
@@ -104,14 +104,14 @@ test_that("分數對照表：ability 在校準的量尺上、ability_linked 經�
   tab <- kitsui_raw_table(sc$own[["lan M36"]], path, internal)
   expect_true(all(c("ability", "ability_se", "ability_linked", "ability_linked_se", "d_score",
                     "d_score_se", "se_link", "se_total") %in% names(tab)))
-  own <- kits::kits_subj_table(sc$own[["lan M36"]])
+  own <- kitsui_subj_table_kits(sc$own[["lan M36"]])
   expect_equal(tab$ability, as.data.frame(own)$theta)
   # ability_linked：經過內部連結（M36 -> M03）
   inner_t <- as.data.frame(kits::kits_convert(own, lk$internal))
   expect_equal(tab$ability_linked, inner_t$theta)
   expect_equal(tab$ability_linked_se, inner_t$se)
   # d：和換算後的分數再做一次 kits_subj_table() 每一欄都相同
-  conv <- as.data.frame(kits::kits_subj_table(sc$subj[["lan M36"]]))
+  conv <- as.data.frame(kitsui_subj_table_kits(sc$subj[["lan M36"]]))
   expect_equal(tab$d_score, conv$theta)
   expect_equal(tab$d_score_se, conv$se)
   expect_equal(tab$se_link, conv$se_link)

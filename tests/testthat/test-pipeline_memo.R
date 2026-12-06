@@ -8,7 +8,7 @@ test_that("kitsui_own_scores()：和 kits_subj() 相同，第二次直接拿存�
   first <- kitsui_own_scores(r, s, persons)
   direct <- kits::kits_subj(r$data[[s]], r$items[[s]], persons = persons)
   expect_equal(as.data.frame(first), as.data.frame(direct), ignore_attr = TRUE)
-  expect_match(kits::kits_info(first)$call, "kits_subj(X, item, persons = persons)", fixed = TRUE)
+  expect_match(kitsui_info_kits(first)$call, "kits_subj(X, item, persons = persons)", fixed = TRUE)
   expect_true(exists(paste0("own_scores:", s), envir = r$memo))
   # 存好的就是同一個物件；改了 data 也不重算（同一回合的資料不會變）
   r2 <- r

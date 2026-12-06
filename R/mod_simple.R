@@ -950,7 +950,7 @@ simple_growth_plot <- function(res) {
   waves <- res$prep$waves
   shiny::req(length(waves) > 1)
   s <- res$scores
-  v <- kits::kits_vertical(data.frame(theta = s$theta, wave_m = s$time))
+  v <- kitsui_vertical_kits(data.frame(theta = s$theta, wave_m = s$time))
   # x 軸換成波次的名稱（kits 的 x 尺度換掉，ggplot2 會說「已經有 x 尺度」，不必顯示）
   suppressMessages(
     ggplot2::autoplot(v, type = "median", age_ticks = seq_along(waves)) +

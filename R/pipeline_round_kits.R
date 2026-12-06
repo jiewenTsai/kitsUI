@@ -60,9 +60,12 @@ kitsui_round_kits <- function(df, fixed, round_label, flag_share = 0.2, flag_fix
   at <- which(log$check == "excluded")
   hit <- match(log$scale[at], ex$log$scale)
   log$detail[at[!is.na(hit)]] <- ex$log$detail[hit[!is.na(hit)]]
-  # 各波次的能力值摘要研究物件已經算好；分數（kitsui_own_scores()）等分頁要用時才算，存在 memo。
-  # 這裡不先算：kits 算摘要時已經算過一次，再算一次要多花一成的時間
+  # 分數（kitsui_own_scores()）：kits 算波次摘要時已經算過（details 的 scores，和 kits_subj(X, item,
+  # persons = ) 相同），直接放進 memo，④ 評分不用再算一次（和 0.9.9 在校準時算好放進 memo 一樣）
   memo <- new.env(parent = emptyenv())
+  for (k in names(sc)) {
+    if (!is.null(sc[[k]]$scores)) assign(paste0("own_scores:", k), sc[[k]]$scores, envir = memo)
+  }
   if (stopped_round) {
     # 題庫、版本不動（容器整輪不算）；這一回合的紀錄照樣加進 checks（英文），畫面看得到停下來的原因。
     # 帶 attr(, "stopped")，不能寫出

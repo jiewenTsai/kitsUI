@@ -208,7 +208,7 @@ kitsui_verticals <- function(round, df, fixed, domain, links = NULL, persons = N
 #' @param s kits_subj（或 rbind() 的結果）
 #' @noRd
 kitsui_kits_vertical <- function(s) {
-  tryCatch(kits::kits_vertical(s), error = \(e) kitsui_vertical_retry(s, e))
+  tryCatch(kitsui_vertical_kits(s), error = \(e) kitsui_vertical_retry(s, e))
 }
 
 #' kits_vertical() 出錯以後：是 kits 的缺值錯誤時，拿掉只有 1 人的世代 × 波次再算一次；
@@ -229,7 +229,7 @@ kitsui_vertical_retry <- function(s, v) {
   for (a in setdiff(names(attributes(s)), c("names", "row.names", "class"))) {
     attr(part, a) <- attr(s, a)
   }
-  out <- kits::kits_vertical(part)
+  out <- kitsui_vertical_kits(part)
   at <- match(few, key)
   dropped <- tibble::tibble(cohort = cohort[at], wave_m = d$wave_m[at], n = as.integer(n[few]))
   # 沒有有限值的格 kits 本來就不算，不用說明
@@ -271,7 +271,7 @@ kitsui_vertical_raw <- function(raw, earlier, label) {
     dplyr::bind_rows()
   attr(s, "scale") <- NULL
   # 呼叫的寫法照舊（kits 把呼叫記在 info 裡）；只有 kits 的缺值錯誤時才走退路
-  v <- tryCatch(kits::kits_vertical(s), error = \(e) kitsui_vertical_retry(s, e))
+  v <- tryCatch(kitsui_vertical_kits(s), error = \(e) kitsui_vertical_retry(s, e))
   earlier$cohort <- kitsui_vertical_series(earlier$cohort, earlier$scale)
   list(vertical = v, table = kitsui_vertical_table(v, earlier, label), scale = NA_character_,
        why = NULL)
@@ -304,7 +304,7 @@ kitsui_vertical_linked <- function(raw, earlier, fixed, links, stage, label) {
     na <- stage == "external" && !kitsui_d_applicable(fixed)
     return(c(kitsui_vertical_none(names(raw), why), list(na = na)))
   }
-  v <- tryCatch(kits::kits_vertical(do.call(rbind, unname(converted))),
+  v <- tryCatch(kitsui_vertical_kits(do.call(rbind, unname(converted))),
                 error = \(e) kitsui_vertical_retry(do.call(rbind, unname(converted)), e))
   list(vertical = v, table = kitsui_vertical_table(v, before, label), scale = target, why = NULL)
 }

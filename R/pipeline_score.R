@@ -343,7 +343,7 @@ kitsui_item_table <- function(round, df, fixed, scale, links = NULL, persons = N
   ages <- if (kitsui_wave_unit(fixed) == "months") {
     kitsui_item_ages(round$data[[scale]], persons, kitsui_round_cohorts(round, scale))
   }
-  tab <- kits::kits_item_table(item, data = ages, step = step)
+  tab <- kitsui_item_table_kits(item, data = ages, step = step)
   attr(tab, "thresholds") <- kitsui_item_thresholds(item, fixed, links, scale, step)
   tab
 }
@@ -354,7 +354,7 @@ kitsui_item_table <- function(round, df, fixed, scale, links = NULL, persons = N
 #' @noRd
 kitsui_item_thresholds <- function(item, fixed, links, scale, step = 1) {
   first <- function(path, name) {
-    tab <- kits::kits_item_table(kitsui_convert_path(item, path), step = step)
+    tab <- kitsui_item_table_kits(kitsui_convert_path(item, path), step = step)
     stats::setNames(tibble::tibble(item_id = tab$item_id, threshold = tab$D), c("item_id", name))
   }
   inner <- kitsui_path_links(fixed, links, scale, "internal")
@@ -693,7 +693,7 @@ kitsui_item_ages <- function(X, persons, cohorts) {
 kitsui_raw_table <- function(own, path = list(), internal = list()) {
   keys <- c("wave_m", "n_items", "raw")
   counts <- c("n", "pct", "cum_pct", "wave_n", "form_pct")
-  table <- kits::kits_subj_table(own)
+  table <- kitsui_subj_table_kits(own)
   # ability：校準的量尺上（和分數表的 ability 相同，各世代分開估計）
   out <- as.data.frame(table) |>
     dplyr::select(dplyr::all_of(c(keys, "theta", "se", counts))) |>

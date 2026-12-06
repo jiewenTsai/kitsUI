@@ -485,7 +485,7 @@ mod_items_server <- function(id, data, goto) {
       ) |>
         kitsui_code_drift_plot()
       info <- if (!is.null(x$item)) {
-        paste("#", utils::capture.output(print(kits::kits_info(x$item))))
+        paste("#", utils::capture.output(print(kitsui_info_kits(x$item))))
       }
       choice <- if (!is.null(plan) && any(plan$manual)) {
         # 原文：# 這一次手動選了題庫（kitsui_round(bank_choice = )）：
