@@ -1,3 +1,16 @@
+# kitsUI 1.0.3
+
+* run.bat uses the newest R on the computer. Before, it took the R the registry or PATH named
+  first, which can be an older R that the R installer left as the default (a computer with R 4.5.3
+  and 4.6.2 used 4.5.3). The new `scripts/find_r.ps1` looks at every R in the registry and in the
+  usual folders and prints the one with the highest version; the kitverse installer follows the
+  same rule. When PowerShell is blocked, run.bat searches in the old order.
+* `scripts/run_app.R` installs the other packages from the same place as the kitverse installers:
+  pre-built packages from Posit Package Manager on Windows and Ubuntu, CRAN elsewhere. CRAN's
+  Windows pre-built packages can be a day or two behind their source (openssl, S7, lavaan), and
+  without Rtools R then installed the older version.
+* No change to the app.
+
 # kitsUI 1.0.2
 
 * Simple mode: 「開始計算」 no longer runs the structural validity (one-factor CFA per wave). The
