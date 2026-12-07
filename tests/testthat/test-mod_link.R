@@ -203,9 +203,9 @@ test_that("兩個世代都在這一回合時可以做獨立檢核；下載連結
     expect_match(body, "內部連結後：lan M36 換到 lan M03")
     expect_match(body, "還沒有外部連結")
     expect_true(file.exists(kit_test_dl_file(output, session, "vertical_internal_dl")))
-    expect_match(code_of(output$code), "v_none <- kits_vertical\\(raw\\)")
-    expect_match(code_of(output$code), "v_internal <- rbind\\(")
-    expect_false(grepl("v_external", code_of(output$code)))
+    expect_match(code_of(output$code), 'as\\.data\\.frame\\(what = "vertical", newdata = responses\\)')
+    expect_match(code_of(output$code), 'filter\\(stage %in% c\\("none", "internal"\\)\\)')
+    expect_false(grepl('"external"', code_of(output$code), fixed = TRUE))
     expect_match(output$internal_result$html, "做獨立檢核")
     # 不是每次都要做：收在預設收起來的 details 裡
     expect_match(output$internal_result$html, "<details class=\"kit-detail\">", fixed = TRUE)
