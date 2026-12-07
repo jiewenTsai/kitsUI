@@ -1,3 +1,14 @@
+# kitsUI 1.0.2
+
+* Simple mode: 「開始計算」 no longer runs the structural validity (one-factor CFA per wave). The
+  test information tab has a button 「計算結構效度」 for it. With many items the CFA took minutes
+  and a lot of memory (about k^4 / 4 numbers for k items): a student with 197 items had the app
+  killed for running out of memory. A wave with more than 60 items now gets only the eigenvalues
+  and the parallel analysis, and the method paragraph says so (no CFA sentences or references).
+* Simple mode, 「分開估計」: when only one pair of waves is flagged for an item, the default is the
+  later wave (G2–G3 → G3). Before, both waves were split, the new item still differed between
+  them, and pressing the button again gave the same result.
+
 # kitsUI 1.0.1
 
 * run.bat installs the KIT packages (Remotes) from the KIT release on GitHub, the same tarballs

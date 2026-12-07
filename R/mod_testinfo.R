@@ -41,10 +41,28 @@ mod_testinfo_server <- function(id, simple) {
       testinfo_body_ui(ns, res)
     })
     output$table <- kit_table(testinfo_display(shiny::req(simple())$reliability))
-    output$validity <- kit_table(validity_display(shiny::req(simple())$validity))
+    # Structural validity: only when the button is pressed (the CFA takes minutes with many items).
+    # It belongs to one result: a new run or other excluded items show the button again
+    validity <- shiny::reactiveVal(NULL)
+    shiny::observeEvent(input$run_validity, {
+      res <- shiny::req(simple())
+      # 原文：計算結構效度中…
+      v <- shiny::withProgress(message = "\u8a08\u7b97\u7d50\u69cb\u6548\u5ea6\u4e2d\u2026", value = 0.3,
+                               kitsui_simple_validity_of(res))
+      validity(list(res = res, v = v))
+    })
+    current_validity <- shiny::reactive({
+      st <- validity()
+      if (!is.null(st) && identical(st$res, simple())) st$v
+    })
+    output$validity_block <- shiny::renderUI({
+      v <- current_validity()
+      if (is.null(v)) validity_start_ui(ns) else validity_ui(ns, v)
+    })
+    output$validity <- kit_table(validity_display(shiny::req(current_validity())))
     # 原文：下載結構效度（CSV）
     output$dl_validity_ui <- render_download_csv(session, "dl_validity", "\u4e0b\u8f09\u7d50\u69cb\u6548\u5ea6\uff08CSV\uff09",
-                                                 \() shiny::req(simple())$validity, "structural_validity")
+                                                 \() shiny::req(current_validity()), "structural_validity")
     # 原文：下載測驗資訊（CSV）
     output$dl_testinfo_ui <- render_download_csv(session, "dl_testinfo", "\u4e0b\u8f09\u6e2c\u9a57\u8cc7\u8a0a\uff08CSV\uff09",
                                                  \() testinfo_csv(shiny::req(simple())$reliability), "test_info")
@@ -81,7 +99,7 @@ testinfo_body_ui <- function(ns, res) {
       # 原文：各欄的意思見最下面的名詞小辭典。
       "\u5404\u6b04\u7684\u610f\u601d\u898b\u6700\u4e0b\u9762\u7684\u540d\u8a5e\u5c0f\u8fad\u5178\u3002"
     )),
-    validity_ui(ns, res$validity),
+    shiny::uiOutput(ns("validity_block")),
     # 原文：單指標信度校正（SI）
     shiny::h4("\u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08SI\uff09"),
     shiny::tags$p(class = "kit-hint", paste0(
@@ -192,6 +210,22 @@ testinfo_wave_map <- function(rl) {
 }
 
 # 結構效度（單向度）：提醒、表、說明、方法段落
+# 結構效度還沒算：說明和按鈕
+validity_start_ui <- function(ns) {
+  shiny::tagList(
+    # 原文：結構效度（單向度）
+    shiny::h4("\u7d50\u69cb\u6548\u5ea6\uff08\u55ae\u5411\u5ea6\uff09"),
+    shiny::tags$p(class = "kit-hint", paste0(
+      # 原文：看題目是不是只測一個能力：每一波做一個單因素驗證性因素分析（CFA）與平行分析。
+      "\u770b\u984c\u76ee\u662f\u4e0d\u662f\u53ea\u6e2c\u4e00\u500b\u80fd\u529b\uff1a\u6bcf\u4e00\u6ce2\u505a\u4e00\u500b\u55ae\u56e0\u7d20\u9a57\u8b49\u6027\u56e0\u7d20\u5206\u6790\uff08CFA\uff09\u8207\u5e73\u884c\u5206\u6790\u3002",
+      # 原文：題目多時要幾分鐘，所以按了才算。一波超過 | 題時只做平行分析（CFA 會用掉太多記憶體）。
+      "\u984c\u76ee\u591a\u6642\u8981\u5e7e\u5206\u9418\uff0c\u6240\u4ee5\u6309\u4e86\u624d\u7b97\u3002\u4e00\u6ce2\u8d85\u904e ", KITSUI_CFA_MAX_ITEMS,
+      " \u984c\u6642\u53ea\u505a\u5e73\u884c\u5206\u6790\uff08CFA \u6703\u7528\u6389\u592a\u591a\u8a18\u61b6\u9ad4\uff09\u3002")),
+    # 原文：計算結構效度
+    shiny::actionButton(ns("run_validity"), "\u8a08\u7b97\u7d50\u69cb\u6548\u5ea6", class = kitDesign::kit_btn_class("secondary"))
+  )
+}
+
 validity_ui <- function(ns, v) {
   if (is.null(v) || nrow(v) == 0) return(NULL)
   issues <- kitsui_validity_issues(v)

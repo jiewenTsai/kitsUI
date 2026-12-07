@@ -151,9 +151,15 @@ test_that("測驗資訊分頁：還沒算時是說明；算好後有表、提醒
                 "ability_t1 是 G1、ability_t2 是 G2", "照你要做的分析選語法檔", "y ~ trait", "自我迴歸潛在軌跡模式（ALT; Bollen",
                 "G4 不做 SI，原因見 si.R", "G4 滿分 25%，這一波不做校正",
                 "縱貫分析：", "G1、G2、G3 可以放進成長模式；G4 不建議（原因見下面的【要處理】）", "【要處理】", "名詞小辭典",
-                "論文要報的信度", "這不代表測驗壞掉", "TLI 大於 1 是正常的")) {
+                "論文要報的信度", "這不代表測驗壞掉")) {
       expect_match(html, s, fixed = TRUE)
     }
+    # 結構效度按了才算
+    expect_match(output$validity_block$html, "計算結構效度", fixed = TRUE)
+    expect_false(grepl("TLI 大於 1 是正常的", output$validity_block$html, fixed = TRUE))
+    session$setInputs(run_validity = 1)
+    expect_match(output$validity_block$html, "TLI 大於 1 是正常的", fixed = TRUE)
+    expect_equal(kit_test_dl_csv(output, session, "dl_validity")$wave, c("G1", "G2", "G3", "G4"))
     expect_false(grepl("橘色", html, fixed = TRUE))
     # bechger 在 alpha 前面
     expect_lt(regexpr("bechger", output$table), regexpr("alpha", output$table))
@@ -163,6 +169,10 @@ test_that("測驗資訊分頁：還沒算時是說明；算好後有表、提醒
     d <- kit_test_dl_csv(output, session, "dl_testinfo")
     expect_equal(nrow(d), 4)
     expect_true(all(c("bechger", "error_var", "var_wle", "latent_sd") %in% names(d)))
+    # 結果換了，舊的結構效度不再顯示
+    res(kitsui_simple_run(kitsui_simple_prepare(kitsui_simple_demo(), "id", "wave", paste0("emo", 1:5))))
+    session$flushReact()
+    expect_match(output$validity_block$html, "計算結構效度", fixed = TRUE)
   })
 })
 
@@ -200,7 +210,6 @@ test_that("結果頁不再計分一次；排除題目時信度等到要看才算
     for (k in c("scores", "table", "patterns", "waves", "reliability", "exclude", "n_unscored")) {
       expect_equal(ex[[k]], direct[[k]], info = k)
     }
-    expect_equal(dplyr::select(ex$validity, -"n_parallel"), dplyr::select(direct$validity, -"n_parallel"))
     # 換回全部的題：用計算時的結果，不再算
     session$setInputs(score_mode = "all")
     output$table

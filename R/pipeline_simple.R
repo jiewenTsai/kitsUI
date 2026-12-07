@@ -536,13 +536,14 @@ kitsui_simple_error <- function(e) {
   paste0(zh, "\uff08kits \u7684\u8a0a\u606f\uff1a", msg, "\uff09")
 }
 
-#' 建議分開的波次：這題每一對標「注意」的波次都有的那個（例如 G1–G4、G2–G4、G3–G4 -> G4）
+#' 建議分開的波次：這題每一對標「注意」的波次都有的那個（例如 G1–G4、G2–G4、G3–G4 -> G4）。
+#' 只有一對時是後面那一波（G2–G3 -> G3）：兩波都分開的話，分出來的題在這兩波之間照樣不一樣
 #' @noRd
 kitsui_simple_split_suggest <- function(st, item) {
   pairs <- st$steps[st$steps$item_id == item & st$steps$flag, c("group_1", "group_2")]
   if (nrow(pairs) == 0) return(character())
-  common <- Reduce(intersect, purrr::map(seq_len(nrow(pairs)), \(i) unlist(pairs[i, ])))
-  intersect(st$waves, common)
+  common <- intersect(st$waves, Reduce(intersect, purrr::map(seq_len(nrow(pairs)), \(i) unlist(pairs[i, ]))))
+  if (nrow(pairs) == 1) utils::tail(common, 1) else common
 }
 
 #' 計算：一次校準、適配、共同題跨波穩定性、能力值、分數對照表
@@ -658,6 +659,11 @@ kitsui_cfa_one <- function(Xw) {
   empty <- list(df = NA_real_, chisq = NA_real_, cfi = NA_real_, tli = NA_real_, rmsea = NA_real_,
                 rmsea_lo = NA_real_, rmsea_hi = NA_real_, srmr = NA_real_, cfa_note = "")
   if (ncol(Xw) < 3) return(utils::modifyList(empty, list(cfa_note = "fewer than 3 items")))
+  # WLSMV keeps a matrix with one row and column per threshold and polychoric correlation: about
+  # k^4 / 4 numbers for k items. 60 items take 2 minutes and 1.7 GB per wave; 200 items, tens of GB
+  if (ncol(Xw) > KITSUI_CFA_MAX_ITEMS) {
+    return(utils::modifyList(empty, list(cfa_note = sprintf("more than %d items: CFA not run", KITSUI_CFA_MAX_ITEMS))))
+  }
   d <- as.data.frame(Xw)
   names(d) <- paste0("x", seq_len(ncol(d)))   # lavaan 的變數名稱只用英文與數字
   model <- paste("f =~", paste(names(d), collapse = " + "))
@@ -693,6 +699,10 @@ kitsui_eigen_one <- function(Xw) {
        n_parallel = if (is.null(pa)) NA_integer_ else as.integer(out$ncomp))
 }
 
+# The most items per wave for the one-factor CFA (kitsui_cfa_one()); with more, only the eigenvalues and
+# the parallel analysis
+KITSUI_CFA_MAX_ITEMS <- 60L
+
 # 單向度的門檻：CFI、TLI 至少 .95，RMSEA 至多 .06，SRMR 至多 .08（Hu & Bentler, 1999）
 KITSUI_FIT_CUT <- list(cfi = 0.95, tli = 0.95, rmsea = 0.06, srmr = 0.08)
 
@@ -726,6 +736,8 @@ kitsui_simple_validity_method <- function(v) {
     if (zh) sprintf("%s \u5230 %s", r2(min(x)), r2(max(x))) else sprintf("%s to %s", r2(min(x)), r2(max(x)))
   }
   many <- nrow(v) > 1
+  # No CFA in any wave (more than KITSUI_CFA_MAX_ITEMS items, or fewer than 4): eigenvalues only
+  cfa <- any(!is.na(v$cfi))
   par1 <- all(v$n_parallel %in% c(1L, NA))
   ver <- tryCatch(as.character(utils::packageVersion("psych")), error = \(e) "")
   year <- tryCatch(utils::citation("psych")$year, error = \(e) NULL) %||% format(Sys.Date(), "%Y")
@@ -734,6 +746,7 @@ kitsui_simple_validity_method <- function(v) {
                               "https://CRAN.R-project.org/package=psych"), year, ver)
   list(
     zh = paste0(
+      if (cfa) paste0(
       # 原文：結構效度以單因素驗證性因素分析（confirmatory factor analysis, CFA）檢驗單向度：
       "\u7d50\u69cb\u6548\u5ea6\u4ee5\u55ae\u56e0\u7d20\u9a57\u8b49\u6027\u56e0\u7d20\u5206\u6790\uff08confirmatory factor analysis, CFA\uff09\u6aa2\u9a57\u55ae\u5411\u5ea6\uff1a",
       # 原文：題目視為次序變項，以加權最小平方平均數與變異數校正法（WLSMV; Flora & Curran, 2004）估計，
@@ -747,7 +760,9 @@ kitsui_simple_validity_method <- function(v) {
       # 原文：（良好適配是 CFI、TLI ≥ .95，RMSEA ≤ .06，SRMR ≤ .08; Hu & Bentler, 1999）。
       "\uff08\u826f\u597d\u9069\u914d\u662f CFI\u3001TLI \u2265 .95\uff0cRMSEA \u2264 .06\uff0cSRMR \u2264 .08; Hu & Bentler, 1999\uff09\u3002",
       # 原文：另以 R 套件 psych（Revelle, %s）計算多分格相關矩陣的特徵值，
-      sprintf("\u53e6\u4ee5 R \u5957\u4ef6 psych\uff08Revelle, %s\uff09\u8a08\u7b97\u591a\u5206\u683c\u76f8\u95dc\u77e9\u9663\u7684\u7279\u5fb5\u503c\uff0c", year),
+      sprintf("\u53e6\u4ee5 R \u5957\u4ef6 psych\uff08Revelle, %s\uff09\u8a08\u7b97\u591a\u5206\u683c\u76f8\u95dc\u77e9\u9663\u7684\u7279\u5fb5\u503c\uff0c", year)) else
+        # 原文：結構效度以 R 套件 psych（Revelle, %s）計算多分格相關矩陣的特徵值檢驗單向度：
+        sprintf("\u7d50\u69cb\u6548\u5ea6\u4ee5 R \u5957\u4ef6 psych\uff08Revelle, %s\uff09\u8a08\u7b97\u591a\u5206\u683c\u76f8\u95dc\u77e9\u9663\u7684\u7279\u5fb5\u503c\u6aa2\u9a57\u55ae\u5411\u5ea6\uff1a", year),
       # 原文：第一與第二特徵值的比%s， | 到 | 在  |  之間
       sprintf("\u7b2c\u4e00\u8207\u7b2c\u4e8c\u7279\u5fb5\u503c\u7684\u6bd4%s\uff0c", if (grepl("\u5230", rng(v$eigen_ratio))) paste0("\u5728 ", rng(v$eigen_ratio), " \u4e4b\u9593") else
         # 原文：是 
@@ -757,18 +772,20 @@ kitsui_simple_validity_method <- function(v) {
         # 原文：建議的成分數是 %s | 、
         sprintf("\u5efa\u8b70\u7684\u6210\u5206\u6578\u662f %s", paste(unique(stats::na.omit(v$n_parallel)), collapse = "\u3001")))),
     en = paste0(
+      if (cfa) paste0(
       "Structural validity was examined by a one-factor confirmatory factor analysis (CFA) for unidimensionality, ",
       "with the items treated as ordinal and estimated by WLSMV (Flora & Curran, 2004) in the R package lavaan ",
       sprintf("(Rosseel, 2012). CFI %s, TLI %s, RMSEA %s and SRMR %s%s ",
               rng(v$cfi, FALSE), rng(v$tli, FALSE), rng(v$rmsea, FALSE), rng(v$srmr, FALSE),
               if (many) " across waves" else ""),
       "(good fit: CFI and TLI at least .95, RMSEA at most .06, SRMR at most .08; Hu & Bentler, 1999). ",
-      sprintf("The eigenvalues of the polychoric correlation matrix were computed with the R package psych (Revelle, %s); ", year),
+      sprintf("The eigenvalues of the polychoric correlation matrix were computed with the R package psych (Revelle, %s); ", year)) else
+        sprintf("Unidimensionality was examined with the eigenvalues of the polychoric correlation matrix, computed with the R package psych (Revelle, %s); ", year),
       sprintf("the ratio of the first to the second eigenvalue %s %s, and parallel analysis (Horn, 1965) ",
               if (grepl("to", rng(v$eigen_ratio, FALSE))) "ranged from" else "was", rng(v$eigen_ratio, FALSE)),
       if (par1) "suggested one component." else
         sprintf("suggested %s components.", paste(unique(stats::na.omit(v$n_parallel)), collapse = " or "))),
-    refs = sort(c(unname(KITSUI_SIMPLE_REFS[c("flora_curran", "rosseel2012", "hu_bentler", "horn")]), psych_ref))
+    refs = sort(c(unname(KITSUI_SIMPLE_REFS[c(if (cfa) c("flora_curran", "rosseel2012", "hu_bentler"), "horn")]), psych_ref))
   )
 }
 
@@ -822,7 +839,7 @@ kitsui_simple_score <- function(prep, res, exclude = character(), cache = NULL) 
   quick <- kitsui_simple_score_quick(prep, res, exclude)
   slow <- kitsui_simple_score_slow(prep, res, quick, cache)
   list(scores = quick$scores, table = slow$table, patterns = quick$patterns, waves = quick$waves,
-       reliability = slow$reliability, validity = slow$validity,
+       reliability = slow$reliability,
        exclude = quick$exclude,
        n_unscored = quick$n_unscored)
 }
@@ -841,7 +858,7 @@ kitsui_simple_score_x <- function(prep, exclude = character()) {
 
 #' The fast part of kitsui_simple_score(): abilities, patterns, wave means
 #'
-#' What the results page shows at once. The score table, reliability and validity
+#' What the results page shows at once. The score table and reliability
 #' (kitsui_simple_score_slow()) are slow on large data, so the app computes them only when shown.
 #' @return list(scores, patterns, waves, exclude, n_unscored)
 #' @noRd
@@ -861,12 +878,14 @@ kitsui_simple_score_quick <- function(prep, res, exclude = character()) {
        n_unscored = sum(!sx$keep))
 }
 
-#' The slow part of kitsui_simple_score(): score table, test information (reliability), validity
+#' The slow part of kitsui_simple_score(): score table, test information (reliability)
 #'
-#' cache (an environment, or NULL) keeps each pattern's table and each wave's reliability and
-#' validity, so items left out later recompute only the patterns and waves they change.
+#' cache (an environment, or NULL) keeps each pattern's table and each wave's reliability, so items
+#' left out later recompute only the patterns and waves they change. Structural validity is not part
+#' of it: its CFA takes minutes and many GB with many items, so it runs only when asked for
+#' (kitsui_simple_validity_of(), the button on the test information tab).
 #' @param quick kitsui_simple_score_quick() with the same exclude
-#' @return list(table, reliability, validity)
+#' @return list(table, reliability)
 #' @noRd
 kitsui_simple_score_slow <- function(prep, res, quick, cache = NULL) {
   X <- kitsui_simple_score_x(prep, quick$exclude)$X
@@ -881,8 +900,15 @@ kitsui_simple_score_slow <- function(prep, res, quick, cache = NULL) {
     dplyr::mutate(raw_original = .data$raw + prep$shift * .data$n_items) |>
     dplyr::select("pattern_id", "items", "n_items", "raw", "raw_original", "theta", "se")
   list(table = table,
-       reliability = kitsui_simple_reliability(X, prep$persons, quick$scores, res$item, cache),
-       validity = kitsui_simple_validity(X, prep$persons, cache))
+       reliability = kitsui_simple_reliability(X, prep$persons, quick$scores, res$item, cache))
+}
+
+#' Structural validity of a simple-mode result, with the items it scores (exclude applied)
+#' @param res kitsui_simple_run() or kitsui_simple_score() merged into it (prep, exclude)
+#' @noRd
+kitsui_simple_validity_of <- function(res, cache = NULL) {
+  X <- kitsui_simple_score_x(res$prep, res$exclude)$X
+  kitsui_simple_validity(X, res$prep$persons, cache)
 }
 
 #' Score tables (raw, theta, se) for item sets, the new ones in one call

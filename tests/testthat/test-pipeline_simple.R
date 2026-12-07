@@ -29,6 +29,15 @@ test_that("示範資料：猜對欄位，四個波次一次校準，emo3 在 G4 
   expect_equal(res$patterns$n_items, c(5, 4))
   expect_match(kitsui_simple_stability_text(res$stability), "^注意：emo3")
   expect_equal(kitsui_simple_split_suggest(res$stability, "emo3"), "G4")
+  # 只有一對標「注意」：分後面那一波（兩波都分的話，分出來的題在這兩波之間照樣不一樣）
+  st <- list(waves = paste0("G", 1:4),
+             steps = data.frame(item_id = "x", group_1 = c("G1", "G2", "G1"), group_2 = c("G2", "G3", "G3"),
+                                flag = c(FALSE, TRUE, FALSE)))
+  expect_equal(kitsui_simple_split_suggest(st, "x"), "G3")
+  # 兩對沒有共同的波次：不建議
+  st$steps$flag <- c(TRUE, FALSE, FALSE)
+  st$steps <- rbind(st$steps, data.frame(item_id = "x", group_1 = "G3", group_2 = "G4", flag = TRUE))
+  expect_equal(kitsui_simple_split_suggest(st, "x"), character())
   expect_equal(kitsui_simple_status(res)$state, "warning")
 })
 
@@ -429,7 +438,9 @@ test_that("提醒的分級：超過 15% 是 extreme，超過 5% 到 15% 是 mild
 
 test_that("結構效度：每一波一個單因素 CFA（WLSMV）與多分格特徵值、平行分析", {
   res <- kitsui_simple_run(demo_prep())
-  v <- res$validity
+  # 計算時不做（題目多時很慢、很佔記憶體），按了才算
+  expect_null(res$validity)
+  v <- kitsui_simple_validity_of(res)
   expect_equal(v$wave, c("G1", "G2", "G3", "G4"))
   expect_true(all(c("cfi", "tli", "rmsea", "rmsea_lo", "rmsea_hi", "srmr", "eigen_ratio", "first_share",
                     "n_parallel") %in% names(v)))
@@ -456,6 +467,29 @@ test_that("結構效度：每一波一個單因素 CFA（WLSMV）與多分格特
   expect_equal(kitsui_validity_issues(bad), c("G1 RMSEA .09", "G1 平行分析建議 2 個成分"))
 })
 
+test_that("結構效度：一波超過 60 題時不跑 CFA（太佔記憶體），只做特徵值與平行分析", {
+  set.seed(1)
+  k <- KITSUI_CFA_MAX_ITEMS + 1
+  X <- matrix(sample(0:2, 200 * k, replace = TRUE), 200, k)
+  called <- FALSE
+  testthat::local_mocked_bindings(cfa = function(...) { called <<- TRUE; stop("no") }, .package = "lavaan")
+  one <- kitsui_cfa_one(X)
+  expect_false(called)
+  expect_true(is.na(one$cfi))
+  expect_match(one$cfa_note, "more than 60 items")
+  v <- data.frame(wave = c("G1", "G2"), n = 200, n_items = k, df = NA_real_, cfi = NA_real_, tli = NA_real_,
+                  rmsea = NA_real_, rmsea_lo = NA_real_, rmsea_hi = NA_real_, srmr = NA_real_,
+                  cfa_note = one$cfa_note, eigen_ratio = c(4.2, 5.1), first_share = 0.3, n_parallel = 1L)
+  m <- kitsui_simple_validity_method(v)
+  expect_match(m$zh, "^結構效度以 R 套件 psych")
+  expect_match(m$zh, "在 4.20 到 5.10 之間", fixed = TRUE)
+  expect_false(grepl("CFA|WLSMV|Hu & Bentler", m$zh))
+  expect_match(m$en, "^Unidimensionality was examined")
+  expect_false(grepl("CFA|WLSMV|Hu & Bentler", m$en))
+  expect_false(any(grepl("Rosseel|Flora|Hu, L", m$refs)))
+  expect_length(kitsui_validity_issues(v), 0)
+})
+
 test_that("計分：快取的結果和重算的一樣；沒有變的波次與作答組合不重算", {
   prep <- demo_prep()
   cache <- new.env()
@@ -470,7 +504,8 @@ test_that("計分：快取的結果和重算的一樣；沒有變的波次與作
     a <- kitsui_simple_score(res$prep, res, ex, cache)
     b <- kitsui_simple_score(res$prep, res, ex)
     expect_equal(a[parts], b[parts], info = paste(ex, collapse = ","))
-    expect_equal(dplyr::select(a$validity, -"n_parallel"), dplyr::select(b$validity, -"n_parallel"))
+    expect_equal(dplyr::select(kitsui_simple_validity_of(c(a, list(prep = res$prep)), cache), -"n_parallel"),
+                 dplyr::select(kitsui_simple_validity_of(c(b, list(prep = res$prep))), -"n_parallel"))
     # 快兩半合起來就是 kitsui_simple_score()
     q <- kitsui_simple_score_quick(res$prep, res, ex)
     expect_equal(c(q, kitsui_simple_score_slow(res$prep, res, q, cache))[names(a)], a)

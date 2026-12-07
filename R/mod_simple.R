@@ -273,7 +273,7 @@ mod_simple_server <- function(id) {
     result <- shiny::reactiveVal(NULL)
     shiny::observeEvent(prep(), result(NULL), ignoreNULL = FALSE)
     run_with <- function(p, split = list()) {
-      # Keeps this run's per-wave reliability and validity and score tables for later exclusions
+      # Keeps this run's per-wave reliability and score tables for later exclusions
       cache <- new.env(parent = emptyenv())
       # 原文：計算中…
       res <- shiny::withProgress(message = "\u8a08\u7b97\u4e2d\u2026", value = 0.3, tryCatch(
@@ -362,18 +362,18 @@ mod_simple_server <- function(id) {
       if (identical(kitsui_simple_score_x(r$prep, ex)$exclude, r$exclude)) return(r)
       quick <- kitsui_simple_score_quick(r$prep, r, ex)
       r[names(quick)] <- quick
-      r[c("table", "reliability", "validity")] <- list(NULL)
+      r[c("table", "reliability")] <- list(NULL)
       r
     })
-    # Everything, with the score table, reliability and validity. Slow on large data, so it is
+    # Everything, with the score table and reliability. Slow on large data, so it is
     # read only by what needs it: the score table and method (closed until opened), the code,
     # the zip and the test information tab. Waves and patterns the exclusion does not change
     # come from the run's cache.
     full <- shiny::reactive({
       r <- scored()
       if (!is.null(r$reliability)) return(r)
-      # 原文：計算分數對照表、信度與結構效度中…
-      slow <- shiny::withProgress(message = "\u8a08\u7b97\u5206\u6578\u5c0d\u7167\u8868\u3001\u4fe1\u5ea6\u8207\u7d50\u69cb\u6548\u5ea6\u4e2d\u2026",
+      # 原文：計算分數對照表與信度中…
+      slow <- shiny::withProgress(message = "\u8a08\u7b97\u5206\u6578\u5c0d\u7167\u8868\u8207\u4fe1\u5ea6\u4e2d\u2026",
                                   value = 0.3, kitsui_simple_score_slow(r$prep, r, r, result()$cache))
       r[names(slow)] <- slow
       r
