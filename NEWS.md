@@ -1,5 +1,7 @@
-# kitsUI 1.0.3
+# kitsUI 1.0.4
 
+* Needs kits 1.0.2 (alpha and omega of the raw total score); Remotes and manifest.json point at
+  `jiewenTsai/kits@v1.0.2`.
 * Simple mode, an SPSS file uploaded as it is (codes 8888, 9999 still in the items): the red box
   says the items have 8888, 9999, that they look like missing-value codes, and what to type in
   「遺漏值代碼」. Before, it said fewer than 2 items could be computed "see below" with nothing
@@ -41,6 +43,21 @@
   and their order in test_info.csv do not change.
 * Manual: a section on simple mode and test information; the version lines are current, and the
   footer says the screenshots of the two tasks are from 0.8.2.
+
+# kitsUI 1.0.3
+
+* run.bat uses the newest R on the computer. Before, it took the R the registry or PATH named
+  first, which can be an older R that the R installer left as the default (a computer with R 4.5.3
+  and 4.6.2 used 4.5.3). The new `scripts/find_r.ps1` looks at every R in the registry and in the
+  usual folders and prints the one with the highest version; the kitverse installer follows the
+  same rule. When PowerShell is blocked, run.bat searches in the old order.
+* `scripts/run_app.R` installs the other packages from the same place as the kitverse installers:
+  pre-built packages from Posit Package Manager on Windows and Ubuntu, CRAN elsewhere. CRAN's
+  Windows pre-built packages can be a day or two behind their source (openssl, S7, lavaan), and
+  without Rtools R then installed the older version.
+* Remotes point at kitDesign 0.11.1 (`jiewenTsai/kitDesign@v0.11.1`), which opens the Windows
+  browser when the app runs in WSL.
+* No change to the app.
 
 # kitsUI 1.0.2
 
