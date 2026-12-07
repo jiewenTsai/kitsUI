@@ -283,11 +283,12 @@ kitsui_simple_prepare <- function(df, id, wave = "", items, missing = "", wave_o
   prep$common <- kitsui_simple_common(prep)
   prep$warn_data <- warnings
   prep$warnings <- c(warnings, kitsui_simple_design_warnings(prep))
+  prep$problems <- kitsui_simple_cost_problem(kitsui_simple_cost(X))
   if (!kitsui_simple_connected(prep)) {
     # 原文：各波次之間沒有共同的題，接不到同一把尺上（每一波至少要和另一波有一題
-    prep$problems <- paste0("\u5404\u6ce2\u6b21\u4e4b\u9593\u6c92\u6709\u5171\u540c\u7684\u984c\uff0c\u63a5\u4e0d\u5230\u540c\u4e00\u628a\u5c3a\u4e0a\uff08\u6bcf\u4e00\u6ce2\u81f3\u5c11\u8981\u548c\u53e6\u4e00\u6ce2\u6709\u4e00\u984c",
+    prep$problems <- c(prep$problems, paste0("\u5404\u6ce2\u6b21\u4e4b\u9593\u6c92\u6709\u5171\u540c\u7684\u984c\uff0c\u63a5\u4e0d\u5230\u540c\u4e00\u628a\u5c3a\u4e0a\uff08\u6bcf\u4e00\u6ce2\u81f3\u5c11\u8981\u548c\u53e6\u4e00\u6ce2\u6709\u4e00\u984c",
                             # 原文：一樣）。請確認題目欄有沒有勾對，或各波次的題目欄名是否一致。
-                            "\u4e00\u6a23\uff09\u3002\u8acb\u78ba\u8a8d\u984c\u76ee\u6b04\u6709\u6c92\u6709\u52fe\u5c0d\uff0c\u6216\u5404\u6ce2\u6b21\u7684\u984c\u76ee\u6b04\u540d\u662f\u5426\u4e00\u81f4\u3002")
+                            "\u4e00\u6a23\uff09\u3002\u8acb\u78ba\u8a8d\u984c\u76ee\u6b04\u6709\u6c92\u6709\u52fe\u5c0d\uff0c\u6216\u5404\u6ce2\u6b21\u7684\u984c\u76ee\u6b04\u540d\u662f\u5426\u4e00\u81f4\u3002"))
   }
   prep
 }
@@ -388,9 +389,62 @@ kitsui_simple_common <- function(prep) {
   Reduce(intersect, answered)
 }
 
-# 作答設計要注意的事：波次欄像不像波次、共同題夠不夠、題目是不是很少
+# How long the calibration takes, and how much memory, before Start. CML computes every item
+# pattern (a set of items answered; scattered missing responses make one per person) separately,
+# and its Hessian takes time about patterns x steps^3 and memory about patterns x steps^2 (steps:
+# the score categories above 0, summed over the items). Measured on a 2024 Mac (kits 1.0.1) for
+# the whole simple-mode run (calibration, stability across waves, scores); a slower computer takes
+# longer. See KITSUI_COST.
+# @return list(n_items, n_patterns, n_steps, seconds, gb)
+kitsui_simple_cost <- function(X) {
+  n_patterns <- nrow(unique(!is.na(X)))
+  top <- suppressWarnings(apply(X, 2, max, na.rm = TRUE))
+  n_steps <- sum(pmax(top[is.finite(top)], 0))
+  list(n_items = ncol(X), n_patterns = n_patterns, n_steps = n_steps,
+       seconds = KITSUI_COST$seconds * n_patterns * n_steps^3,
+       gb = KITSUI_COST$gb0 + KITSUI_COST$gb * n_patterns * n_steps^2)
+}
+
+# Seconds per pattern x steps^3, and GB as gb0 + gb x pattern x steps^2 (kitsui_simple_cost()).
+# Measured on the 1-5 items of a 3-wave file with 9% missing: 25 items (2201 patterns) took 84 s
+# for the whole run, and the calibration 4.1 GB at most; 35 items (3679 patterns) 6.3 GB. Above
+# `warn` seconds the check says how long it takes; above `stop_seconds` or `stop_gb` it stops
+KITSUI_COST <- list(seconds = 3.8e-8, gb0 = 3.1, gb = 4.4e-8, warn = 60, stop_seconds = 20 * 60, stop_gb = 8)
+
+# 估計時間的說法：「約 3 分鐘」「約 2 小時」
+kitsui_duration <- function(seconds) {
+  # 原文：約 %s 分鐘 | 約 %s 小時
+  if (seconds < 90 * 60) sprintf("\u7d04 %s \u5206\u9418", max(1, round(seconds / 60))) else
+    sprintf("\u7d04 %s \u5c0f\u6642", kitDesign::kit_num(round(seconds / 3600)))
+}
+
+# 估計太久或太佔記憶體時停下來的說明（給 kitsui_simple_prepare() 的 problems）；可以算時是 character()
+kitsui_simple_cost_problem <- function(cost) {
+  if (cost$seconds <= KITSUI_COST$stop_seconds && cost$gb <= KITSUI_COST$stop_gb) return(character())
+  sprintf(paste0(
+    # 原文：這份資料一次算不完：%s 題、%s 種作答組合（每個人缺的題不一樣，每一種要各算一次），
+    "\u9019\u4efd\u8cc7\u6599\u4e00\u6b21\u7b97\u4e0d\u5b8c\uff1a%s \u984c\u3001%s \u7a2e\u4f5c\u7b54\u7d44\u5408\uff08\u6bcf\u500b\u4eba\u7f3a\u7684\u984c\u4e0d\u4e00\u6a23\uff0c\u6bcf\u4e00\u7a2e\u8981\u5404\u7b97\u4e00\u6b21\uff09\uff0c",
+    # 原文：估計要%s、%s GB 記憶體以上，電腦可能會當掉。
+    "\u4f30\u8a08\u8981%s\u3001%s GB \u8a18\u61b6\u9ad4\u4ee5\u4e0a\uff0c\u96fb\u8166\u53ef\u80fd\u6703\u7576\u6389\u3002",
+    # 原文：請把題目分成幾個量尺，一次勾一個量尺的題分開算；同一個量尺的題才放在一起。
+    "\u8acb\u628a\u984c\u76ee\u5206\u6210\u5e7e\u500b\u91cf\u5c3a\uff0c\u4e00\u6b21\u52fe\u4e00\u500b\u91cf\u5c3a\u7684\u984c\u5206\u958b\u7b97\uff1b\u540c\u4e00\u500b\u91cf\u5c3a\u7684\u984c\u624d\u653e\u5728\u4e00\u8d77\u3002"),
+    cost$n_items, kitDesign::kit_num(cost$n_patterns), kitsui_duration(cost$seconds), max(1, round(cost$gb)))
+}
+
+# 估計要一分鐘以上時的提醒（給 kitsui_simple_design_warnings()）
+kitsui_simple_cost_warning <- function(cost) {
+  if (cost$seconds <= KITSUI_COST$warn || length(kitsui_simple_cost_problem(cost)) > 0) return(character())
+  sprintf(paste0(
+    # 原文：這份資料要算比較久（估計%s，電腦比較慢時更久）：%s 題、%s 種作答組合
+    "\u9019\u4efd\u8cc7\u6599\u8981\u7b97\u6bd4\u8f03\u4e45\uff08\u4f30\u8a08%s\uff0c\u96fb\u8166\u6bd4\u8f03\u6162\u6642\u66f4\u4e45\uff09\uff1a%s \u984c\u3001%s \u7a2e\u4f5c\u7b54\u7d44\u5408",
+    # 原文：（每個人缺的題不一樣，每一種要各算一次）。按「開始計算」之後請等它算完。
+    "\uff08\u6bcf\u500b\u4eba\u7f3a\u7684\u984c\u4e0d\u4e00\u6a23\uff0c\u6bcf\u4e00\u7a2e\u8981\u5404\u7b97\u4e00\u6b21\uff09\u3002\u6309\u300c\u958b\u59cb\u8a08\u7b97\u300d\u4e4b\u5f8c\u8acb\u7b49\u5b83\u7b97\u5b8c\u3002"),
+    kitsui_duration(cost$seconds), cost$n_items, kitDesign::kit_num(cost$n_patterns))
+}
+
+# 作答設計要注意的事：波次欄像不像波次、共同題夠不夠、題目是不是很少，和要算多久
 kitsui_simple_design_warnings <- function(prep) {
-  w <- character()
+  w <- kitsui_simple_cost_warning(kitsui_simple_cost(prep$X))
   n_w <- length(prep$waves)
   n_people <- length(unique(prep$persons$id))
   if (prep$has_wave && n_w > 1 && (n_w > 12 || n_w > n_people / 2)) {

@@ -111,8 +111,8 @@ simple_choices_ui <- function(ns) {
     # 原文：3. 開始計算
     shiny::h5("3. \u958b\u59cb\u8a08\u7b97"),
     shiny::tags$small(class = "kit-hint d-block",
-                      # 原文：用部分計分模式一次估計全部的題，約幾秒到一分鐘。
-                      "\u7528\u90e8\u5206\u8a08\u5206\u6a21\u5f0f\u4e00\u6b21\u4f30\u8a08\u5168\u90e8\u7684\u984c\uff0c\u7d04\u5e7e\u79d2\u5230\u4e00\u5206\u9418\u3002"),
+                      # 原文：用部分計分模式一次估計全部的題，一般約幾秒到一分鐘；題目多、缺答又分散時會久很多（右邊會先估計）。
+                      "\u7528\u90e8\u5206\u8a08\u5206\u6a21\u5f0f\u4e00\u6b21\u4f30\u8a08\u5168\u90e8\u7684\u984c\uff0c\u4e00\u822c\u7d04\u5e7e\u79d2\u5230\u4e00\u5206\u9418\uff1b\u984c\u76ee\u591a\u3001\u7f3a\u7b54\u53c8\u5206\u6563\u6642\u6703\u4e45\u5f88\u591a\uff08\u53f3\u908a\u6703\u5148\u4f30\u8a08\uff09\u3002"),
     shiny::uiOutput(ns("ready")),
     shiny::tags$small(class = "kit-hint d-block",
                       # 原文：按「開始計算」會從頭算一次（之前的分開估計會取消）。

@@ -582,3 +582,29 @@ test_that("結構效度的提醒：四捨五入後等於界線時寫三位小數
   expect_true("W1 RMSEA .061" %in% iss)
   expect_true("W2 RMSEA .09" %in% iss)
 })
+
+test_that("開始計算之前先估計要算多久：久的提醒，算不完的停下來", {
+  X <- matrix(c(0, 1, NA, 2, 0, 1, 1, NA, 2, 0, 1, 2), 4, 3)
+  cost <- kitsui_simple_cost(X)
+  expect_equal(cost[c("n_items", "n_patterns", "n_steps")], list(n_items = 3L, n_patterns = 3L, n_steps = 5))
+  expect_length(kitsui_simple_cost_problem(cost), 0)
+  expect_length(kitsui_simple_cost_warning(cost), 0)
+  # 一份隨機缺答的資料：每個人缺的題不一樣
+  sim <- function(n, k) {
+    set.seed(1)
+    d <- as.data.frame(matrix(sample(0:4, n * k, replace = TRUE), n, k, dimnames = list(NULL, paste0("q", 1:k))))
+    d[matrix(stats::runif(n * k) < 0.1, n, k)] <- NA
+    cbind(id = seq_len(n), wave = rep(c("t1", "t2"), length.out = n), d)
+  }
+  d <- sim(200, 60)
+  p <- kitsui_simple_prepare(d, "id", "wave", paste0("q", 1:60))
+  expect_length(p$problems, 0)
+  expect_match(p$warnings, "這份資料要算比較久（估計約 2 分鐘，電腦比較慢時更久）：60 題、200 種作答組合", fixed = TRUE, all = FALSE)
+  d <- sim(500, 120)
+  p <- kitsui_simple_prepare(d, "id", "wave", paste0("q", 1:120))
+  expect_match(p$problems, "^這份資料一次算不完：120 題、500 種作答組合")
+  expect_match(p$problems, "請把題目分成幾個量尺")
+  expect_false(any(grepl("比較久", p$warnings)))
+  expect_equal(kitsui_duration(c(30, 600, 3 * 3600)[1]), "約 1 分鐘")
+  expect_equal(kitsui_duration(3 * 3600), "約 3 小時")
+})

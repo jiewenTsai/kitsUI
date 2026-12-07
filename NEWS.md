@@ -5,6 +5,12 @@
   and a lot of memory (about k^4 / 4 numbers for k items): a student with 197 items had the app
   killed for running out of memory. A wave with more than 60 items now gets only the eigenvalues
   and the parallel analysis, and the method paragraph says so (no CFA sentences or references).
+* Simple mode estimates, before 「開始計算」, how long the calibration takes. CML computes each item
+  pattern (the set of items a person answered) separately, so scattered missing responses on many
+  items make it slow: about patterns x steps^3. Over a minute, the check says how long; over 20
+  minutes or 8 GB of memory, it stops and asks to calibrate the scales one at a time (197 items of
+  1-5 with 9% missing: about 27 hours and 145 GB). The hint under 「開始計算」 no longer promises
+  under a minute.
 * Simple mode, 「分開估計」: when only one pair of waves is flagged for an item, the default is the
   later wave (G2–G3 → G3). Before, both waves were split, the new item still differed between
   them, and pressing the button again gave the same result.
