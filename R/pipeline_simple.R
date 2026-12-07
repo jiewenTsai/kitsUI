@@ -131,6 +131,34 @@ kitsui_simple_suspect <- function(v) {
   list(code = top, n = sum(v == top, na.rm = TRUE), min = min(rest), max = max(rest))
 }
 
+# 欄名像人的資料、不像題目（勾成題目時提醒）。kits 的人的欄（KEEP_PERSON_COLS）也在裡面：
+# 設計圖的 kits_resp() 不收這些名字的題
+KITSUI_SIMPLE_PERSON_COLS <- c("visit_id", "subj_id", "wave_m", "age_m", "sex", "cohort", "gender", "age")
+
+# 一題裡比其他分數大很多的值（最大的跳躍：大 10 以上、是下面的值的 3 倍以上），例如 1–5 分的題裡的
+# 8888、9999。沒有時 numeric(0)
+kitsui_simple_big_values <- function(v) {
+  u <- sort(unique(v[!is.na(v)]))
+  if (length(u) < 2) return(numeric())
+  jump <- which(u[-1] - u[-length(u)] >= 10 & u[-1] >= 3 * pmax(u[-length(u)], 1))
+  if (length(jump) == 0) numeric() else u[(min(jump) + 1):length(u)]
+}
+
+# 能計算的題目少於 2 題時紅框的字：大得不像分數的值（像遺漏值代碼）先說；否則列出每一題的原因
+kitsui_simple_too_few <- function(raw, reasons) {
+  big <- sort(unique(unlist(lapply(raw, kitsui_simple_big_values))))
+  if (length(big) > 0) {
+    # 原文：能計算的題目少於 2 題：題目裡有 %s，比其他分數大很多，應該是代表遺漏的代碼。
+    return(sprintf(paste0("\u80fd\u8a08\u7b97\u7684\u984c\u76ee\u5c11\u65bc 2 \u984c\uff1a\u984c\u76ee\u88e1\u6709 %s\uff0c\u6bd4\u5176\u4ed6\u5206\u6578\u5927\u5f88\u591a\uff0c\u61c9\u8a72\u662f\u4ee3\u8868\u907a\u6f0f\u7684\u4ee3\u78bc\u3002",
+                          # 原文：請在「遺漏值代碼」填 %s（會當成空白）。
+                          "\u8acb\u5728\u300c\u907a\u6f0f\u503c\u4ee3\u78bc\u300d\u586b %s\uff08\u6703\u7576\u6210\u7a7a\u767d\uff09\u3002"),
+                   # 原文：、
+                   paste(big, collapse = "\u3001"), paste(big, collapse = ", ")))
+  }
+  # 原文：能計算的題目少於 2 題： | ；
+  paste0("\u80fd\u8a08\u7b97\u7684\u984c\u76ee\u5c11\u65bc 2 \u984c\uff1a", paste(reasons, collapse = "\uff1b"), "\u3002")
+}
+
 # 波次的順序：每個值裡的數字（阿拉伯數字或一、二、三…）都不同時照數字排，否則照文字排
 kitsui_simple_wave_order <- function(x) {
   u <- unique(as.character(x))
@@ -223,6 +251,12 @@ kitsui_simple_prepare <- function(df, id, wave = "", items, missing = "", wave_o
   persons <- tibble::tibble(visit_id = key, id = ids, wave = waves, time = match(waves, order))
   notes <- character()
   warnings <- character()
+  person <- items[tolower(items) %in% KITSUI_SIMPLE_PERSON_COLS]
+  if (length(person) > 0) {
+    # 原文：「%s」的欄名像是人的資料（性別、年齡、世代、編號），不像題目。不是題目的話請取消勾選。 | 」「
+    warnings <- c(warnings, sprintf("\u300c%s\u300d\u7684\u6b04\u540d\u50cf\u662f\u4eba\u7684\u8cc7\u6599\uff08\u6027\u5225\u3001\u5e74\u9f61\u3001\u4e16\u4ee3\u3001\u7de8\u865f\uff09\uff0c\u4e0d\u50cf\u984c\u76ee\u3002\u4e0d\u662f\u984c\u76ee\u7684\u8a71\u8acb\u53d6\u6d88\u52fe\u9078\u3002",
+                                    paste(person, collapse = "\u300d\u300c")))
+  }
   if (length(codes) > 0) {
     # 原文：遺漏值代碼 %s：共 %s 格當成空白。 | 、
     notes <- c(notes, sprintf("\u907a\u6f0f\u503c\u4ee3\u78bc %s\uff1a\u5171 %s \u683c\u7576\u6210\u7a7a\u767d\u3002", paste(codes, collapse = "\u3001"),
@@ -252,6 +286,12 @@ kitsui_simple_prepare <- function(df, id, wave = "", items, missing = "", wave_o
     ))
     X <- X[, !colnames(X) %in% dropped$item_id, drop = FALSE]
   }
+  # Fewer than 2 items left: say why in the red box (the reasons are not shown below it),
+  # before rows that only became empty because their items were dropped are counted
+  if (ncol(X) < 2) {
+    return(list(problems = kitsui_simple_too_few(raw[dropped$item_id], dropped$reason),
+                warnings = character(), notes = notes))
+  }
   # 某一波的最高分比其他波次高很多（例如 1–5 分的題在 W5 出現 7 分）：可能那一波換了題目或量尺
   if (has_wave) warnings <- c(warnings, kitsui_simple_range_warnings(X, waves, shift))
   empty <- rowSums(!is.na(X)) == 0
@@ -270,11 +310,6 @@ kitsui_simple_prepare <- function(df, id, wave = "", items, missing = "", wave_o
       "\u8acb\u78ba\u8a8d\u662f\u4e0d\u662f\u9078\u932f\u6b04\uff08\u4f8b\u5982 id \u548c\u6ce2\u6b21\u9078\u53cd\u4e86\uff09\u3002"
     ), kitDesign::kit_num(n_w), kitDesign::kit_num(length(unique(persons$id)))),
     warnings = warnings, notes = notes))
-  }
-  if (ncol(X) < 2) {
-    # 原文：能計算的題目少於 2 題（其他題的分數有問題，見下面的說明）。
-    return(list(problems = "\u80fd\u8a08\u7b97\u7684\u984c\u76ee\u5c11\u65bc 2 \u984c\uff08\u5176\u4ed6\u984c\u7684\u5206\u6578\u6709\u554f\u984c\uff0c\u898b\u4e0b\u9762\u7684\u8aaa\u660e\uff09\u3002",
-                warnings = warnings, notes = notes))
   }
   prep <- list(X = X, persons = persons, items = colnames(X), dropped = dropped, shift = shift,
                codes = codes, n_coded = n_coded, has_wave = has_wave,

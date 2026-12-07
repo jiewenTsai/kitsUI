@@ -1,3 +1,21 @@
+# kitsUI 1.0.3
+
+* Simple mode, an SPSS file uploaded as it is (codes 8888, 9999 still in the items): the red box
+  says the items have 8888, 9999, that they look like missing-value codes, and what to type in
+  「遺漏值代碼」. Before, it said fewer than 2 items could be computed "see below" with nothing
+  below, and a note said 200 rows had no answers (they only became empty because every item was
+  dropped). Which data can be computed does not change.
+* Simple mode: an item column named like a person column (sex, age_m, cohort, subj_id...) gets a
+  Chinese warning to untick it if it is not an item. The design plot is drawn for it; before, the
+  plot's place showed kits' English error.
+* Simple mode, a file with many columns (items not ticked first): type the start of the column
+  names (for example emo) and press 「勾開頭是這個的欄」 to tick that scale's items, or 「全部取消」.
+  The hint mentions SPSS variable labels only when the file has them.
+* Test information: the hint under the table says alpha and omega use only the people who answered
+  every item (n_complete in the downloaded CSV).
+* Manual: a section on simple mode and test information; the version lines are current, and the
+  footer says the screenshots of the two tasks are from 0.8.2.
+
 # kitsUI 1.0.2
 
 * Simple mode: 「開始計算」 no longer runs the structural validity (one-factor CFA per wave). The

@@ -1,5 +1,5 @@
 <title>kitsUI 操作手冊</title>
-<meta name="description" content="KIT 量尺建構工具（kitsUI 0.8.2）的操作手冊：過去波次的基礎計分與新增波次的計分。">
+<meta name="description" content="KIT 量尺建構工具（kitsUI 1.0）的操作手冊：過去波次的基礎計分、新增波次的計分，以及一般量表用的簡易模式。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
@@ -133,7 +133,7 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--rule);
 
 <div class="wrap">
 <header class="top">
-  <div class="eyebrow">KIT 量尺建構工具 · kitsUI 0.8.2</div>
+  <div class="eyebrow">KIT 量尺建構工具 · kitsUI 1.0</div>
   <h1>kitsUI 操作手冊</h1>
   <p class="lede">kitsUI 把 KIT 的作答資料校準、連結，算成每個孩子的分數。這份手冊分成兩個任務：第一次建立量尺時的<strong>基礎計分</strong>，以及之後每收到一波資料時的<strong>新增波次計分</strong>。</p>
   <div class="meta">
@@ -168,6 +168,7 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--rule);
   <a class="t2" href="#t2-score">④ 受試者評分</a>
   <a class="t2" href="#t2-next">再下一波</a>
   <div class="h">其他</div>
+  <a href="#simple">簡易模式與測驗資訊</a>
   <a href="#faq">常見問題</a>
 </nav>
 
@@ -228,7 +229,7 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--rule);
     <li>有座標軸的圖還有放大、縮小、還原的按鈕。</li>
   </ul>
   <p>圖的下面有「下載…（HTML）」按鈕，存成可以互動的單一網頁，打開後工具列一樣能用。這個按鈕只在圖畫得出來時才出現。</p>
-  <p>頁首的版本行寫著 app 的名稱和版本，例如 <code>kitsUI v0.8.2 · 2026-11-01 · kits 0.25.2</code>。回報問題時請一起附上。</p>
+  <p>頁首的版本行寫著 app 的名稱和版本，例如 <code>kitsUI v1.0.2 · kits v1.0.1 · 2026-12-07</code>。回報問題時請一起附上。</p>
 </section>
 
 <section id="data">
@@ -640,6 +641,19 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--rule);
   </div>
 </section>
 
+<section id="simple">
+  <h2>簡易模式與測驗資訊</h2>
+  <p>簡易模式給一般的量表用（不是 KIT），不用做量尺連結。放上作答資料，照左邊三步做，就得到題目參數、題目適配、共同題跨波穩定性、每個人每一波的能力值，還有可以貼進論文的方法描述與文獻。</p>
+  <ol>
+    <li><strong>1. 放上作答資料</strong>（CSV 或 SAV）。一列是一個人的一次施測，一欄是一題；沒有作答的格子留空白。分數要是整數，1–5 分或 0–4 分都可以，但全部的題要從同一個分數開始。</li>
+    <li><strong>2. 選欄位</strong>：哪一欄是 id、哪一欄是波次（只施測一次就不用選）、哪些欄是題目、遺漏值代碼（例如 9，或 8888, 9999）。檔案的欄很多時，題目不會先勾：在「欄名開頭」填 emo 這類開頭，按一下就勾好同一個量表的題。</li>
+    <li><strong>3. 按「開始計算」</strong>。一般幾秒到一分鐘。題目多、缺答又分散時會久很多，右邊會先估計時間；估計太久時會停下來，請把題目分成幾個量尺，一次算一個量尺。</li>
+  </ol>
+  <p>共同題在兩個波次之間標「注意」時，可以按「分開估計，重新計算」。下載有每一張表，也可以下載全部結果（zip）：裡面有方法描述、重現結果的 R 程式、成長模式與單指標信度校正（SI）的語法。</p>
+  <h4>測驗資訊</h4>
+  <p>算完之後到「測驗資訊」頁，看每一波的題數、人數、0 分與滿分的比例（地板、天花板）和信度。論文報 Bechger 信度；alpha、omega 只用每一題都有作答的人。結構效度（單向度）要按「計算結構效度」才算，題目多時要幾分鐘；一波超過 60 題時不做 CFA，只看特徵值與平行分析。</p>
+</section>
+
 <section id="faq">
   <h2>常見問題</h2>
   <h4>【停下來】和【完成，但請注意】差在哪裡？</h4>
@@ -670,6 +684,6 @@ footer { margin-top: 64px; padding-top: 18px; border-top: 1px solid var(--rule);
   <p>每一頁最下面的「用 R 怎麼做」列出這一步背後的 kits 程式碼，是依目前的設定產生的簡化示範。按「複製」可以貼到 R 裡重跑。</p>
 </section>
 
-<footer>kitsUI 0.8.2（2026-11-01）· kits 0.25.2 · 截圖用 app 內建的示範資料（kits::kitm03、kits::kitm36）。</footer>
+<footer>kitsUI 1.0.2 · kits 1.0.1 · 任務一、任務二的截圖是 kitsUI 0.8.2 拍的，用 app 內建的示範資料（kits::kitm03、kits::kitm36）；畫面細節可能和現在的版本略有不同。</footer>
 </main>
 </div>

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>kitsUI 操作手冊</title>
-<meta name="description" content="KIT 量尺建構工具（kitsUI 0.8.2）的操作手冊：過去波次的基礎計分與新增波次的計分。">
+<meta name="description" content="KIT 量尺建構工具（kitsUI 1.0）的操作手冊：過去波次的基礎計分、新增波次的計分，以及一般量表用的簡易模式。">
 <link href="https://fonts.googleapis.com/css2?family=Chiron%20GoRound%20TC:wght@400;500;700;900&amp;display=swap" rel="stylesheet"/>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains%20Mono:wght@400;700&amp;display=swap" rel="stylesheet"/>
 <style>:root{--bslib-bootstrap-version: 5;--bslib-preset-name: brite;--bslib-preset-type: bootswatch}/*!
@@ -1430,7 +1430,7 @@ body { padding: 1rem 1.5rem 2rem; }
 <div class="kit-manual">
 <div class="km-wrap">
 <header class="km-top">
-  <div class="km-eyebrow">KIT 量尺建構工具 · kitsUI 0.8.2</div>
+  <div class="km-eyebrow">KIT 量尺建構工具 · kitsUI 1.0</div>
   <h1>kitsUI 操作手冊</h1>
   <p class="km-lede">kitsUI 把 KIT 的作答資料校準、連結，算成每個孩子的分數。這份手冊分成兩個任務：第一次建立量尺時的<strong>基礎計分</strong>，以及之後每收到一波資料時的<strong>新增波次計分</strong>。</p>
   <div class="km-meta">
@@ -1465,6 +1465,7 @@ body { padding: 1rem 1.5rem 2rem; }
   <a class="km-t2" href="#man-t2-score">④ 受試者評分</a>
   <a class="km-t2" href="#man-t2-next">再下一波</a>
   <div class="km-h">其他</div>
+  <a href="#man-simple">簡易模式與測驗資訊</a>
   <a href="#man-faq">常見問題</a>
 </nav>
 
@@ -1517,10 +1518,15 @@ body { padding: 1rem 1.5rem 2rem; }
   </div>
   <p>kits 的英文原文收在狀態框裡的「kits 的原文」，要看再點開。</p>
   <p>校準和計算分數做完時，右下角會跳出一句短的通知，頁面也會自動捲到狀態框。分頁上做完的步驟會打 ✓；還不能做的步驟是灰色的。</p>
-  <h4>圖的下載</h4>
-  <p>圖的下面有「下載…（PNG）」按鈕。PNG 一律 1600×1000 像素，和視窗大小無關。這個按鈕只在圖畫得出來時才出現。</p>
-  <p>偏移把關圖和連結圖可以用滑鼠看：移到點上，會顯示題目和數值。移到圖上，右上角有工具列，可以放大、縮小、還原，也可以存 PNG 或 SVG。</p>
-  <p>頁首的版本行寫著 app 的名稱和版本，例如 <code>kitsUI v0.8.2 · 2026-11-01 · kits 0.25.2</code>。回報問題時請一起附上。</p>
+  <h4>圖的工具列與下載</h4>
+  <p>滑鼠移到圖上，右上角會出現工具列：</p>
+  <ul>
+    <li><strong>相機圖示</strong>：下載 PNG。一律 2100 像素寬，檔案裡寫 300 dpi（7 吋寬，雙欄論文的寬度），和視窗大小無關。插進 Word 就是 7 吋寬。</li>
+    <li><strong>第二個圖示</strong>：下載 SVG 向量圖。期刊要 600 dpi 以上、EPS 或 PDF 時用它，再用 Inkscape 或 Illustrator 轉。SVG 的字用打開它的電腦裡有的字型。</li>
+    <li>有座標軸的圖還有放大、縮小、還原的按鈕。</li>
+  </ul>
+  <p>圖的下面有「下載…（HTML）」按鈕，存成可以互動的單一網頁，打開後工具列一樣能用。這個按鈕只在圖畫得出來時才出現。</p>
+  <p>頁首的版本行寫著 app 的名稱和版本，例如 <code>kitsUI v1.0.2 · kits v1.0.1 · 2026-12-07</code>。回報問題時請一起附上。</p>
 </section>
 
 <section id="man-data">
@@ -1605,7 +1611,7 @@ body { padding: 1rem 1.5rem 2rem; }
   <p>量尺表下面有一排可以點開的細節：固定檔的內容、作答設計、預覽、kits 的檢查、用 R 怎麼做。</p>
   <p>點開<strong>作答設計</strong>：每一格是一個波次、一題的通過比例，空白表示那一波沒有施測。上方的<strong>量尺</strong>選單可以換量尺。可以用它確認題目和波次有沒有放錯。</p>
   <p>通過比例是「得分達到<a href="#man-t1-steps">通過步驟</a>以上」的比例。預設每題的通過步驟是 1，也就是得 1 分以上。固定檔裡有別的設定時，圖會照它算，圖的上方也會寫出來。</p>
-  <figure class="km-shot km-narrow"><img src="img/t1_data_design.webp" alt="作答設計熱圖：橫軸是題號，縱軸是波次，顏色是通過比例"><figcaption>作答設計（lan M03）。圖可以下載成 PNG。</figcaption></figure>
+  <figure class="km-shot km-narrow"><img src="img/t1_data_design.webp" alt="作答設計熱圖：橫軸是題號，縱軸是波次，顏色是通過比例"><figcaption>作答設計（lan M03）。圖可以下載成 HTML。</figcaption></figure>
 
   <h3 id="man-t1-items"><span class="km-step-no">②</span> 題目校準</h3>
   <ol>
@@ -1624,9 +1630,9 @@ body { padding: 1rem 1.5rem 2rem; }
   <figure class="km-shot"><img src="img/t1_items_coef.webp" alt="題目參數表：item_id、item_score、difficulty、difficulty_se、threshold、threshold_se"></figure>
 
   <h4>圖與適配度</h4>
-  <p>圖有五種：類別機率曲線、題目與受試者分布（Wright map）、適配度、觀察與預期（依波次）、偏移把關圖。題目多時可以分頁看（每頁 9 題），或自己選題（一張圖最多 9 題）。偏移把關圖只有固定校準（任務二）才有；第一回合選它時，圖的位置會說明為什麼沒有圖。</p>
-  <figure class="km-shot"><img src="img/t1_items_plot.webp" alt="類別機率曲線：每題一小圖，曲線是各得分的機率"><figcaption>類別機率曲線：每題一小圖，曲線是各得分的機率。</figcaption></figure>
-  <p>適配度表的 <span class="km-col">infit</span>、<span class="km-col">outfit</span> 接近 1 最好。兩個都在 0.6–1.4 之間時 flag 是 ok；任一個大於 1.4 是 underfit（作答比模式預期亂），小於 0.6 是 overfit（比模式預期整齊）。</p>
+  <p>圖有五種：類別機率曲線、題目與受試者分布（Wright map）、適配度、觀察與預期（依波次）、偏移把關圖。題目多時可以分頁看，或自己選題。偏移把關圖只有固定校準（任務二）才有；第一回合選它時，圖的位置會說明為什麼沒有圖。</p>
+  <figure class="km-shot"><img src="img/t1_items_plot.webp" alt="類別機率曲線：每題一小圖，曲線是各得分的機率；右上角是工具列"><figcaption>滑鼠移到圖上，右上角有工具列（PNG、SVG、放大、縮小、還原）。</figcaption></figure>
+  <p>適配度表的 <span class="km-col">infit</span>、<span class="km-col">outfit</span> 接近 1 最好。兩個都在 0.6–1.4 之間時 flag 是 ok；任一個大於 1.4 是 underfit（作答比模型預期亂），小於 0.6 是 overfit（比模型預期整齊）。</p>
   <figure class="km-shot"><img src="img/t1_items_fit.webp" alt="題目適配度表：item_id、n、pvalue、rir、infit、outfit、flag"></figure>
   <p>沒有【停下來】時，按右下角的<strong>下一步：連結</strong>。</p>
 
@@ -1928,6 +1934,19 @@ body { padding: 1rem 1.5rem 2rem; }
   </div>
 </section>
 
+<section id="man-simple">
+  <h2>簡易模式與測驗資訊</h2>
+  <p>簡易模式給一般的量表用（不是 KIT），不用做量尺連結。放上作答資料，照左邊三步做，就得到題目參數、題目適配、共同題跨波穩定性、每個人每一波的能力值，還有可以貼進論文的方法描述與文獻。</p>
+  <ol>
+    <li><strong>1. 放上作答資料</strong>（CSV 或 SAV）。一列是一個人的一次施測，一欄是一題；沒有作答的格子留空白。分數要是整數，1–5 分或 0–4 分都可以，但全部的題要從同一個分數開始。</li>
+    <li><strong>2. 選欄位</strong>：哪一欄是 id、哪一欄是波次（只施測一次就不用選）、哪些欄是題目、遺漏值代碼（例如 9，或 8888, 9999）。檔案的欄很多時，題目不會先勾：在「欄名開頭」填 emo 這類開頭，按一下就勾好同一個量表的題。</li>
+    <li><strong>3. 按「開始計算」</strong>。一般幾秒到一分鐘。題目多、缺答又分散時會久很多，右邊會先估計時間；估計太久時會停下來，請把題目分成幾個量尺，一次算一個量尺。</li>
+  </ol>
+  <p>共同題在兩個波次之間標「注意」時，可以按「分開估計，重新計算」。下載有每一張表，也可以下載全部結果（zip）：裡面有方法描述、重現結果的 R 程式、成長模式與單指標信度校正（SI）的語法。</p>
+  <h4>測驗資訊</h4>
+  <p>算完之後到「測驗資訊」頁，看每一波的題數、人數、0 分與滿分的比例（地板、天花板）和信度。論文報 Bechger 信度；alpha、omega 只用每一題都有作答的人。結構效度（單向度）要按「計算結構效度」才算，題目多時要幾分鐘；一波超過 60 題時不做 CFA，只看特徵值與平行分析。</p>
+</section>
+
 <section id="man-faq">
   <h2>常見問題</h2>
   <h4>【停下來】和【完成，但請注意】差在哪裡？</h4>
@@ -1949,14 +1968,16 @@ body { padding: 1rem 1.5rem 2rem; }
   <h4>一個 M36 量尺沒做內部連結會怎樣？</h4>
   <p>它的分數會停在 M36 自己的量尺上，d_score 是空白。③ 頁尾會寫「還可以建立：…」，列出還沒做的連結。</p>
   <h4>投稿要高解析度的圖？</h4>
-  <p>app 的 PNG 是 1600×1000 像素，看報告夠用。投稿要更高解析度或向量圖時，在 R 用 kits 畫同一張圖，再用 <code>ggplot2::ggsave()</code> 存成 PDF、SVG 或 600 dpi 的 PNG。見<a href="#man-screen">畫面怎麼看</a>。</p>
+  <p>用圖右上角工具列的 PNG（2100 像素寬、300 dpi）或 SVG（向量圖）。見<a href="#man-screen">畫面怎麼看</a>。</p>
+  <h4>下載圖（HTML）失敗？</h4>
+  <p>本機版存 HTML 圖要用 pandoc。kitverse 會裝好它：在 R 執行 <code>kitverse::kitverse_update()</code>，再用 <code>kitverse::kitverse_check()</code> 確認。裝了 RStudio 或 Quarto 的電腦也有。找不到 pandoc 時，app 最上方會有提醒。雲端版不受影響。</p>
   <h4>不小心關掉頁面？</h4>
   <p>有結果時，離開頁面前瀏覽器會先問一次。關掉之後要從 ① 重新做這一回合；已經下載的固定檔和分數表不受影響。</p>
   <h4>想看 R 程式碼？</h4>
   <p>每一頁最下面的「用 R 怎麼做」列出這一步背後的 kits 程式碼，是依目前的設定產生的簡化示範。按「複製」可以貼到 R 裡重跑。</p>
 </section>
 
-<footer>kitsUI 0.8.2（2026-11-01）· kits 0.25.2 · 截圖用 app 內建的示範資料（kits::kitm03、kits::kitm36）。</footer>
+<footer>kitsUI 1.0.2 · kits 1.0.1 · 任務一、任務二的截圖是 kitsUI 0.8.2 拍的，用 app 內建的示範資料（kits::kitm03、kits::kitm36）；畫面細節可能和現在的版本略有不同。</footer>
 </main>
 </div>
 </div>

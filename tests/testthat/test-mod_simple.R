@@ -361,3 +361,25 @@ test_that("第四輪：si.R 有不建議的波次、CSV 到小數第四位、信
   expect_no_match(paste(kitsui_simple_si_method()$zh, kitsui_simple_si_method()$en), "題庫|item bank")
   expect_true(any(grepl("Nunnally & Bernstein, 1994", kitsui_simple_glossary()$meaning, fixed = TRUE)))
 })
+
+test_that("欄很多的檔：題目不先勾；「勾開頭是這個的欄」一次勾好，「全部取消」清掉", {
+  set.seed(1)
+  d <- data.frame(id = sprintf("c%03d", 1:50), wave = rep(c("t1", "t2"), 25))
+  for (i in 1:40) d[[paste0("emo", i)]] <- sample(0:3, 50, TRUE)
+  for (i in 1:30) d[[paste0("dep", i)]] <- sample(0:3, 50, TRUE)
+  path <- withr::local_tempfile(fileext = ".csv")
+  readr::write_csv(d, path)
+  shiny::testServer(mod_simple_server, {
+    session$setInputs(source = "upload", file = data.frame(name = "wide.csv", datapath = path))
+    html <- output$cols_ui$html
+    expect_match(html, "勾開頭是這個的欄", fixed = TRUE)
+    expect_false(grepl("SPSS", html, fixed = TRUE))
+    session$setInputs(id = "id", wave = "wave", items = character(), prefix = "dep")
+    session$setInputs(pick_prefix = 1)
+    session$setInputs(items = paste0("dep", 1:30))   # updateCheckboxGroupInput 不會自己改 testServer 的 input
+    expect_length(input$items, 30)
+    session$setInputs(pick_none = 1)
+  })
+  # 選的欄：開頭相同、像分數
+  expect_equal(simple_prefix_cols(d, "dep", c("id", "wave")), paste0("dep", 1:30))
+})

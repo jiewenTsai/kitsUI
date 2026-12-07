@@ -617,3 +617,39 @@ test_that("開始計算之前先估計要算多久：久的提醒，算不完的
   expect_equal(kitsui_duration(30), "約 1 分鐘")
   expect_equal(kitsui_duration(3 * 3600), "約 3 小時")
 })
+
+test_that("能計算的題目少於 2 題：紅框直接說原因；8888、9999 這類大值說是遺漏值代碼", {
+  d <- data.frame(id = 1:6, a = c(1, 2, 3, 8888, 9999, 1), b = c(2, 3, 1, 9999, 2, 8888))
+  p <- kitsui_simple_prepare(d, "id", "", c("a", "b"))
+  expect_match(p$problems, "題目裡有 8888、9999", fixed = TRUE)
+  expect_match(p$problems, "請在「遺漏值代碼」填 8888, 9999", fixed = TRUE)
+  # 只因為題目拿掉才變成空白的列，不說「一題都沒有作答」
+  expect_false(any(grepl("一題都沒有作答", p$notes, fixed = TRUE)))
+  # 填了代碼就能算
+  expect_length(kitsui_simple_prepare(d, "id", "", c("a", "b"), "8888, 9999")$problems, 0)
+  # 沒有大值時列出每一題的原因
+  p2 <- kitsui_simple_prepare(data.frame(id = 1:6, a = c(0, 1, 2, 0, 1, 2), b = 0), "id", "", c("a", "b"))
+  expect_equal(p2$problems, "能計算的題目少於 2 題：b 每個人都得 0 分。")
+  expect_equal(kitsui_simple_big_values(c(1:5, 8888, 9999, NA)), c(8888, 9999))
+  expect_length(kitsui_simple_big_values(c(0:4, 9)), 0)
+})
+
+test_that("欄名像人的資料（sex、age_m…）勾成題目：中文提醒，設計圖照樣畫得出來", {
+  d <- kitsui_simple_demo()
+  d$sex <- rep(1:2, length.out = nrow(d))
+  p <- kitsui_simple_prepare(d, "id", "wave", c("sex", paste0("emo", 1:6)))
+  expect_match(p$warnings[1], "「sex」的欄名像是人的資料", fixed = TRUE)
+  expect_s3_class(simple_design_plot(p), "ggplot")
+  expect_false(any(grepl("像是人的資料", kitsui_simple_prepare(d, "id", "wave", paste0("emo", 1:6))$warnings)))
+})
+
+test_that("勾開頭相同的欄：只勾像分數的欄，不含 id、波次", {
+  d <- data.frame(id = 1:3, emo_id = c("a", "b", "c"), emo1 = 0:2, emo2 = 1:3, x1 = 0:2)
+  expect_equal(simple_prefix_cols(d, "emo"), c("emo1", "emo2"))
+  expect_equal(simple_prefix_cols(d, " emo ", "emo2"), "emo1")
+  expect_length(simple_prefix_cols(d, ""), 0)
+  # CSV 沒有變項標籤：不說括號裡是 SPSS 的變項標籤
+  expect_false(grepl("SPSS", as.character(simple_many_ui(shiny::NS("s"), d)), fixed = TRUE))
+  d$emo1 <- structure(d$emo1, label = "情緒一")
+  expect_match(as.character(simple_many_ui(shiny::NS("s"), d)), "SPSS 的變項標籤", fixed = TRUE)
+})

@@ -92,8 +92,8 @@ testinfo_body_ui <- function(ns, res) {
     shiny::tags$div(class = "kit-table-scroll", shiny::tableOutput(ns("table"))),
     shiny::tags$div(class = "kit-downloads", ui_download(ns("dl_testinfo"))),
     shiny::tags$p(class = "kit-hint", paste0(
-      # 原文：是題數， | 是人數， | 、 | 是 | 分與滿分的比例。 | 是論文要報的信度，
-      "n_items \u662f\u984c\u6578\uff0cn \u662f\u4eba\u6578\uff0cfloor\u3001ceiling \u662f 0 \u5206\u8207\u6eff\u5206\u7684\u6bd4\u4f8b\u3002bechger \u662f\u8ad6\u6587\u8981\u5831\u7684\u4fe1\u5ea6\uff0c",
+      # 原文：是題數， | 是人數（ | 、 | 只用每一題都有作答的人，人數在下載的 CSV 的 | 欄）， | 、 | 是 | 分與滿分的比例。 | 是論文要報的信度，
+      "n_items \u662f\u984c\u6578\uff0cn \u662f\u4eba\u6578\uff08alpha\u3001omega \u53ea\u7528\u6bcf\u4e00\u984c\u90fd\u6709\u4f5c\u7b54\u7684\u4eba\uff0c\u4eba\u6578\u5728\u4e0b\u8f09\u7684 CSV \u7684 n_complete \u6b04\uff09\uff0cfloor\u3001ceiling \u662f 0 \u5206\u8207\u6eff\u5206\u7684\u6bd4\u4f8b\u3002bechger \u662f\u8ad6\u6587\u8981\u5831\u7684\u4fe1\u5ea6\uff0c",
       # 原文：、 | 、 | 只當參考；論文寫兩位小數（例如 | ）。 | 、 | 給 | 用（見下面）。
       "alpha\u3001omega\u3001separation \u53ea\u7576\u53c3\u8003\uff1b\u8ad6\u6587\u5beb\u5169\u4f4d\u5c0f\u6578\uff08\u4f8b\u5982 .62\uff09\u3002var_wle\u3001error_var \u7d66 SI \u7528\uff08\u898b\u4e0b\u9762\uff09\u3002",
       # 原文：各欄的意思見最下面的名詞小辭典。

@@ -131,6 +131,38 @@ simple_col_labels <- function(df) {
   }) |> unname()
 }
 
+# 欄很多時題目欄下面的說明與「勾開頭相同的欄」；有 SPSS 變項標籤時才說括號裡是什麼
+simple_many_ui <- function(ns, df) {
+  has_label <- any(simple_col_labels(df) != names(df))
+  shiny::tagList(
+    shiny::tags$small(class = "kit-hint d-block", paste0(
+      # 原文：這個檔的欄很多（像是整份問卷），所以沒有先勾。請只勾要分析的量表的題目
+      "\u9019\u500b\u6a94\u7684\u6b04\u5f88\u591a\uff08\u50cf\u662f\u6574\u4efd\u554f\u5377\uff09\uff0c\u6240\u4ee5\u6c92\u6709\u5148\u52fe\u3002\u8acb\u53ea\u52fe\u8981\u5206\u6790\u7684\u91cf\u8868\u7684\u984c\u76ee",
+      # 原文：（欄名後面括號裡是 SPSS 的變項標籤）
+      if (has_label) "\uff08\u6b04\u540d\u5f8c\u9762\u62ec\u865f\u88e1\u662f SPSS \u7684\u8b8a\u9805\u6a19\u7c64\uff09",
+      # 原文：。同一個量表的題目欄名開頭相同時（例如 emo1、emo2…），可以在下面一次勾好。
+      "\u3002\u540c\u4e00\u500b\u91cf\u8868\u7684\u984c\u76ee\u6b04\u540d\u958b\u982d\u76f8\u540c\u6642\uff08\u4f8b\u5982 emo1\u3001emo2\u2026\uff09\uff0c\u53ef\u4ee5\u5728\u4e0b\u9762\u4e00\u6b21\u52fe\u597d\u3002"
+    )),
+    shiny::div(
+      class = "d-flex flex-wrap gap-2 align-items-end mt-1",
+      # 原文：欄名開頭（例如 emo）
+      shiny::div(style = "max-width: 12rem;", shiny::textInput(ns("prefix"), "\u6b04\u540d\u958b\u982d\uff08\u4f8b\u5982 emo\uff09")),
+      # 原文：勾開頭是這個的欄
+      shiny::div(class = "mb-3", shiny::actionButton(ns("pick_prefix"), "\u52fe\u958b\u982d\u662f\u9019\u500b\u7684\u6b04", class = kitDesign::kit_btn_class())),
+      # 原文：全部取消
+      shiny::div(class = "mb-3", shiny::actionButton(ns("pick_none"), "\u5168\u90e8\u53d6\u6d88", class = kitDesign::kit_btn_class()))
+    )
+  )
+}
+
+# 欄名以 prefix 開頭、看起來像分數的欄（不含 id、波次欄）
+simple_prefix_cols <- function(df, prefix, exclude = character()) {
+  prefix <- trimws(prefix %||% "")
+  if (!nzchar(prefix)) return(character())
+  cols <- setdiff(names(df)[startsWith(names(df), prefix)], exclude)
+  cols[purrr::map_lgl(df[cols], kitsui_simple_is_score)]
+}
+
 # 上傳格式的小例子
 simple_format_example <- function() {
   data.frame(id = c("c001", "c001", "c002"), wave = c("G1", "G4", "G1"),
@@ -197,9 +229,7 @@ mod_simple_server <- function(id) {
         # 原文：哪些欄是題目
         shiny::checkboxGroupInput(ns("items"), "\u54ea\u4e9b\u6b04\u662f\u984c\u76ee", choiceNames = simple_col_labels(df),
                                   choiceValues = cols, selected = g$items),
-        if (isTRUE(g$many)) shiny::tags$small(class = "kit-hint d-block",
-          # 原文：這個檔的欄很多（像是整份問卷），所以沒有先勾。請只勾要分析的量表的題目（欄名後面括號裡是 SPSS 的變項標籤）。
-          "\u9019\u500b\u6a94\u7684\u6b04\u5f88\u591a\uff08\u50cf\u662f\u6574\u4efd\u554f\u5377\uff09\uff0c\u6240\u4ee5\u6c92\u6709\u5148\u52fe\u3002\u8acb\u53ea\u52fe\u8981\u5206\u6790\u7684\u91cf\u8868\u7684\u984c\u76ee\uff08\u6b04\u540d\u5f8c\u9762\u62ec\u865f\u88e1\u662f SPSS \u7684\u8b8a\u9805\u6a19\u7c64\uff09\u3002"),
+        if (isTRUE(g$many)) simple_many_ui(ns, df),
         if (!isTRUE(g$many)) shiny::tags$small(class = "kit-hint d-block",
                           # 原文：已經先勾了看起來像分數的欄（整數）。
                           "\u5df2\u7d93\u5148\u52fe\u4e86\u770b\u8d77\u4f86\u50cf\u5206\u6578\u7684\u6b04\uff08\u6574\u6578\uff09\u3002",
@@ -207,6 +237,13 @@ mod_simple_server <- function(id) {
                           "\u4e0d\u662f\u984c\u76ee\u7684\u6b04\uff08\u4f8b\u5982\u7e3d\u5206\u3001\u6027\u5225\u3001\u5e74\u9f61\uff09\u8acb\u4e0d\u8981\u52fe\u3002")
       )
     })
+    # 欄很多時：勾開頭相同的欄（只勾像分數的欄，不動已經勾的）、全部取消
+    shiny::observeEvent(input$pick_prefix, {
+      df <- shiny::req(raw()$data)
+      pick <- simple_prefix_cols(df, input$prefix, c(input$id, input$wave))
+      shiny::updateCheckboxGroupInput(session, "items", selected = union(input$items, pick))
+    })
+    shiny::observeEvent(input$pick_none, shiny::updateCheckboxGroupInput(session, "items", selected = character()))
     # 波次的順序：可以拖曳調整；照這個順序編號 1、2、3…（ability_t1…），成長模式的時間係數是 0、1、2…
     output$order_ui <- shiny::renderUI({
       df <- raw()$data
@@ -928,6 +965,9 @@ simple_design_plot <- function(p) {
   time <- if (p$has_wave) p$persons$time else rep(1L, nrow(p$X))
   X <- p$X
   colnames(X) <- simple_plot_labels(colnames(X))[colnames(X)]
+  # kits_resp() stops on items named like its person columns (sex, age_m...): add a trailing space
+  person <- colnames(X) %in% KITSUI_SIMPLE_PERSON_COLS
+  colnames(X)[person] <- paste0(colnames(X)[person], " ")
   resp <- kits::kits_resp(X, persons = tibble::tibble(visit_id = rownames(X), wave_m = time))
   # kits 的 y 軸是波次（照 wave_m 排）；這裡的 wave_m 是第幾波，換成波次的名稱
   kitsui_design_look(
