@@ -39,7 +39,7 @@ Imports:
     zip
 Remotes:
     jiewenTsai/kits@v1.0.0,
-    jiewenTsai/kitDesign@v0.11.0
+    jiewenTsai/kitDesign@v0.11.1
 Suggests:
     callr,
     rmarkdown,
