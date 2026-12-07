@@ -61,7 +61,7 @@ lavaan code for a latent growth model, with a method paragraph to paste), and �
 The tab 「測驗資訊」 (Test information), next to the simple mode, shows the result of the last run,
 one row per wave: items, persons, the shares of zero and perfect scores (floor and ceiling; a note
 above 5%, a warning above 15%), the reliability of the WLE (Bechger et al., 2003; `bechger` of
-`kits::kits_marginal_rel()`, computed from the item parameters and the estimated ability
+`summary(item, data = )$reliability` in kits, computed from the item parameters and the estimated ability
 distribution of the wave, with no retest data; the one to report), and, as references only,
 Cronbach's α, McDonald's ω and the person separation reliability. It also gives the lavaan code
 for the single-indicator reliability correction (SI), with each error variance fixed at
@@ -93,7 +93,7 @@ the two rounds M03 + M36 are identical to 0.3.12 (only the text of the drift log
   notes of ③ and ④ use the real cohort names. With several cohorts, each cohort and each domain has its own internal
   link to the reference cohort, and ③ has an overview table.
 - The external link (to D) is made only when the reference cohort has anchor items with D scores
-  (`kits::kits_anchors()`: lan, motor, cog).
+  (`kits::gsed_anchors`: lan, motor, cog).
   With no anchor items, ③ says 「不適用」 (Does not apply). This is not an error. In ④, the final score in the score
   table is `ref_score` on the scale of the reference cohort (instead of an empty `d_score`).
 - The VERSION file of the fixed set now has the SHA-256 of each file (`Checksums`). kitsUI checks them on upload.
@@ -278,7 +278,7 @@ The upload notes and the red messages on page ① also have an 「開啟 kitJoin
 | domain | yes | Domain, for example lan, motor, cog |
 
 You can download an example file of the columns on page ①.
-The external link uses the anchor items of `kits::kits_anchors()`, so the domain names must match them (lan, motor,
+The external link uses the anchor items of `kits::gsed_anchors`, so the domain names must match them (lan, motor,
 cog).
 When the reference cohort has no anchor items (for example, a scale that is not developmental), the external link does
 not apply, and the scores stay on the scale of the reference cohort (`ref_score`).
