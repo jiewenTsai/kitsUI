@@ -669,14 +669,14 @@ kitsui_simple_run <- function(prep, exclude = character(), split = list(), cache
   c(res, kitsui_simple_score(prep, res, exclude, cache))
 }
 
-#' 測驗資訊（每一波一列）：題數、人數、地板、天花板、α、ω、分離信度、Bechger 信度
+#' 測驗資訊（每一波一列）：題數、人數、地板、天花板、α、ω、分離信度、WLE 估計值信度
 #'
 #' 地板、天花板是 0 分、滿分（有作答的題都拿最高分）的比例。α 與 ω 用原始分數，只用這一波每一題都有
 #' 作答的列（complete cases）；α、ω 都由 kits 算（summary(item, type = "reliability") 的 alpha、omega）：ω 是
 #' 單因素模式在共變數矩陣上以最大概似估計的 omega total（原始分數直接加總的信度，題目當連續變項）。
-#' 分離信度是 1 − SE 平方的平均 ÷ 能力值的變異數（Wright & Masters, 1982）。Bechger 信度是 WLE 本身的信度
+#' 分離信度是 1 − SE 平方的平均 ÷ 能力值的變異數（Wright & Masters, 1982）。WLE 估計值信度是 WLE 本身的信度
 #' （Bechger et al., 2003；kits 的 summary(item, type = "reliability") 的 bechger）：Var(E[WLE | θ]) ÷ Var(WLE)，在 N(μ, σ²) 上
-#' 精確算，μ、σ² 由這一波的資料估（題目參數固定）；error_var = (1 − Bechger 信度) × Var(WLE) 是單指標
+#' 精確算，μ、σ² 由這一波的資料估（題目參數固定）；error_var = (1 − WLE 估計值信度) × Var(WLE) 是單指標
 #' 信度校正（SI）的誤差變異數。
 #' @param X 計分用的作答矩陣（列名是 visit_id）
 #' @param persons prep$persons（visit_id、wave、time）
@@ -704,7 +704,7 @@ kitsui_simple_reliability <- function(X, persons, scores, item, cache = NULL) {
                      floor = mean(s$raw == 0), ceiling = mean(s$raw == s$raw_max),
                      alpha = if (is.null(m)) NA_real_ else m$alpha, omega = if (is.null(m)) NA_real_ else m$omega,
                      separation = sep(s$theta, s$se),
-                     bechger = if (is.null(m)) NA_real_ else m$bechger,
+                     wle_rel = if (is.null(m)) NA_real_ else m$bechger,
                      n_complete = if (is.null(m)) NA_integer_ else as.integer(m$n_complete),
                      latent_mean = if (is.null(m)) NA_real_ else m$mean,
                      latent_sd = if (is.null(m)) NA_real_ else m$sd,
@@ -891,17 +891,17 @@ kitsui_pct <- function(x) {
          ifelse(abs(v - round(v)) < 1e-9, sprintf("%.0f%%", v), sprintf("%.1f%%", v)))
 }
 
-#' 要注意的波次，一個問題一句（例如「G4 滿分 25%」「G4 Bechger 信度 .45」）：測驗資訊與簡易模式共用
+#' 要注意的波次，一個問題一句（例如「G4 滿分 25%」「G4 WLE 估計值信度 .45」）：測驗資訊與簡易模式共用
 #'
 #' extreme：0 分或滿分超過 15%；mild：超過 5% 但沒有超過 15%（成長模式的斜率變異與截距–斜率相關會偏低）；
-#' few：題數少於 3 題；low：Bechger 信度低於 .5
+#' few：題數少於 3 題；low：WLE 估計值信度低於 .5
 #' @noRd
 kitsui_testinfo_issues <- function(rl) {
   cut <- KITSUI_SIMPLE_EXTREME_CUT
   mild <- KITSUI_SIMPLE_MILD_CUT
   name <- ifelse(nzchar(rl$wave), paste0(rl$wave, " "), "")
   r2 <- \(x) sub("^(-?)0\\.", "\\1.", sprintf("%.2f", x))
-  low <- !is.na(rl$bechger) & rl$bechger < 0.5
+  low <- !is.na(rl$wle_rel) & rl$wle_rel < 0.5
   # 原文：%s滿分 %s（超過 15%%）
   list(extreme = c(sprintf("%s\u6eff\u5206 %s\uff08\u8d85\u904e 15%%\uff09", name, kitsui_pct(rl$ceiling))[rl$ceiling > cut],
                    # 原文：%s0 分 %s（超過 15%%）
@@ -912,8 +912,8 @@ kitsui_testinfo_issues <- function(rl) {
                 sprintf("%s0 \u5206 %s", name, kitsui_pct(rl$floor))[rl$floor > mild & rl$floor <= cut]),
        # 原文：%s%d 題
        few = sprintf("%s%d \u984c", name, rl$n_items)[!is.na(rl$n_items) & rl$n_items < 3],
-       # 原文：%sBechger 信度 %s（低於 .5）
-       low = sprintf("%sBechger \u4fe1\u5ea6 %s\uff08\u4f4e\u65bc .5\uff09", name, r2(rl$bechger))[low])
+       # 原文：%sWLE 估計值信度 %s（低於 .5）
+       low = sprintf("%sWLE \u4f30\u8a08\u503c\u4fe1\u5ea6 %s\uff08\u4f4e\u65bc .5\uff09", name, r2(rl$wle_rel))[low])
 }
 
 #' 能力值與分數對照表：用一次校準的題目參數，計分時可以不用某些題
@@ -1374,8 +1374,8 @@ kitsui_simple_basis <- function() {
     "warm,rubin",
     # 原文：信度、地板與天花板
     "\u4fe1\u5ea6\u3001\u5730\u677f\u8207\u5929\u82b1\u677f",
-    # 原文：每一波的信度用 Bechger 信度：估計能力值的信度，由題目參數和這一波估計的能力分布算出，不需要重測資料。
-    paste0("\u6bcf\u4e00\u6ce2\u7684\u4fe1\u5ea6\u7528 Bechger \u4fe1\u5ea6\uff1a\u4f30\u8a08\u80fd\u529b\u503c\u7684\u4fe1\u5ea6\uff0c\u7531\u984c\u76ee\u53c3\u6578\u548c\u9019\u4e00\u6ce2\u4f30\u8a08\u7684\u80fd\u529b\u5206\u5e03\u7b97\u51fa\uff0c\u4e0d\u9700\u8981\u91cd\u6e2c\u8cc7\u6599\u3002",
+    # 原文：每一波的信度用 WLE 估計值信度：估計能力值的信度，由題目參數和這一波估計的能力分布算出，不需要重測資料。
+    paste0("\u6bcf\u4e00\u6ce2\u7684\u4fe1\u5ea6\u7528 WLE \u4f30\u8a08\u503c\u4fe1\u5ea6\uff1a\u4f30\u8a08\u80fd\u529b\u503c\u7684\u4fe1\u5ea6\uff0c\u7531\u984c\u76ee\u53c3\u6578\u548c\u9019\u4e00\u6ce2\u4f30\u8a08\u7684\u80fd\u529b\u5206\u5e03\u7b97\u51fa\uff0c\u4e0d\u9700\u8981\u91cd\u6e2c\u8cc7\u6599\u3002",
            # 原文：分或滿分超過 | 時在測驗資訊分頁提醒。
            "0 \u5206\u6216\u6eff\u5206\u8d85\u904e 15% \u6642\u5728\u6e2c\u9a57\u8cc7\u8a0a\u5206\u9801\u63d0\u9192\u3002",
            # 原文：α、ω、分離信度列在測驗資訊分頁當參考。
@@ -1445,14 +1445,14 @@ kitsui_simple_glossary <- function() {
            # 原文：能力值的誤差大，而且在那一端被壓扁（再高的能力也只能拿到滿分那一個能力值）。
            "\u80fd\u529b\u503c\u7684\u8aa4\u5dee\u5927\uff0c\u800c\u4e14\u5728\u90a3\u4e00\u7aef\u88ab\u58d3\u6241\uff08\u518d\u9ad8\u7684\u80fd\u529b\u4e5f\u53ea\u80fd\u62ff\u5230\u6eff\u5206\u90a3\u4e00\u500b\u80fd\u529b\u503c\uff09\u3002"),
     NA,
-    # 原文：Bechger 信度（reliability of the WLE; Bechger et al., 2003）
-    "Bechger \u4fe1\u5ea6\uff08reliability of the WLE; Bechger et al., 2003\uff09",
+    # 原文：WLE 估計值信度（reliability of the WLE; Bechger et al., 2003）
+    "WLE \u4f30\u8a08\u503c\u4fe1\u5ea6\uff08reliability of the WLE; Bechger et al., 2003\uff09",
     # 原文：信度越接近 1，能力值的誤差越小。估計能力值的信度這樣定義：能力為 \\(\\theta\\) 的人
     paste0("\u4fe1\u5ea6\u8d8a\u63a5\u8fd1 1\uff0c\u80fd\u529b\u503c\u7684\u8aa4\u5dee\u8d8a\u5c0f\u3002\u4f30\u8a08\u80fd\u529b\u503c\u7684\u4fe1\u5ea6\u9019\u6a23\u5b9a\u7fa9\uff1a\u80fd\u529b\u70ba \\(\\theta\\) \u7684\u4eba",
            # 原文：在所有可能的作答下，WLE 的平均是他的真分數 \\(T = E[\\hat{\\theta} \\mid \\theta]\\)；
            "\u5728\u6240\u6709\u53ef\u80fd\u7684\u4f5c\u7b54\u4e0b\uff0cWLE \u7684\u5e73\u5747\u662f\u4ed6\u7684\u771f\u5206\u6578 \\(T = E[\\hat{\\theta} \\mid \\theta]\\)\uff1b",
-           # 原文：Bechger 信度是真分數的變異占 WLE 變異的比例。不需要重測資料：用題目參數和這一波估計的能力分布就能算出。
-           "Bechger \u4fe1\u5ea6\u662f\u771f\u5206\u6578\u7684\u8b8a\u7570\u5360 WLE \u8b8a\u7570\u7684\u6bd4\u4f8b\u3002\u4e0d\u9700\u8981\u91cd\u6e2c\u8cc7\u6599\uff1a\u7528\u984c\u76ee\u53c3\u6578\u548c\u9019\u4e00\u6ce2\u4f30\u8a08\u7684\u80fd\u529b\u5206\u5e03\u5c31\u80fd\u7b97\u51fa\u3002",
+           # 原文：WLE 估計值信度是真分數的變異占 WLE 變異的比例。不需要重測資料：用題目參數和這一波估計的能力分布就能算出。
+           "WLE \u4f30\u8a08\u503c\u4fe1\u5ea6\u662f\u771f\u5206\u6578\u7684\u8b8a\u7570\u5360 WLE \u8b8a\u7570\u7684\u6bd4\u4f8b\u3002\u4e0d\u9700\u8981\u91cd\u6e2c\u8cc7\u6599\uff1a\u7528\u984c\u76ee\u53c3\u6578\u548c\u9019\u4e00\u6ce2\u4f30\u8a08\u7684\u80fd\u529b\u5206\u5e03\u5c31\u80fd\u7b97\u51fa\u3002",
            # 原文：用能力值（WLE）時，論文報這個（我們建議的做法；用原始總分時報 ω）。常見的參考是 | 以上適合比較團體、 | 以上才適合拿個人分數做決定
            "\u7528\u80fd\u529b\u503c\uff08WLE\uff09\u6642\uff0c\u8ad6\u6587\u5831\u9019\u500b\uff08\u6211\u5011\u5efa\u8b70\u7684\u505a\u6cd5\uff1b\u7528\u539f\u59cb\u7e3d\u5206\u6642\u5831 \u03c9\uff09\u3002\u5e38\u898b\u7684\u53c3\u8003\u662f .70 \u4ee5\u4e0a\u9069\u5408\u6bd4\u8f03\u5718\u9ad4\u3001.90 \u4ee5\u4e0a\u624d\u9069\u5408\u62ff\u500b\u4eba\u5206\u6578\u505a\u6c7a\u5b9a",
            # 原文：（ | ）。比 | 低的波次，論文裡照樣報告並說明；
@@ -1463,10 +1463,10 @@ kitsui_simple_glossary <- function() {
            "{\\mathrm{Var}(E[\\hat{\\theta} \\mid \\theta]) + E[\\mathrm{Var}(\\hat{\\theta} \\mid \\theta)]}"),
     # 原文：分離信度（person separation reliability; Wright & Masters, 1982）
     "\u5206\u96e2\u4fe1\u5ea6\uff08person separation reliability; Wright & Masters, 1982\uff09",
-    # 原文：算法和 Bechger 信度不同：把每個人 SE 平方的平均當作誤差變異數，從 WLE 能力值的變異數扣掉，剩下的比例就是分離信度（表裡的 separation 欄）。滿分與 0 分的人 SE 很大，
-    paste0("\u7b97\u6cd5\u548c Bechger \u4fe1\u5ea6\u4e0d\u540c\uff1a\u628a\u6bcf\u500b\u4eba SE \u5e73\u65b9\u7684\u5e73\u5747\u7576\u4f5c\u8aa4\u5dee\u8b8a\u7570\u6578\uff0c\u5f9e WLE \u80fd\u529b\u503c\u7684\u8b8a\u7570\u6578\u6263\u6389\uff0c\u5269\u4e0b\u7684\u6bd4\u4f8b\u5c31\u662f\u5206\u96e2\u4fe1\u5ea6\uff08\u8868\u88e1\u7684 separation \u6b04\uff09\u3002\u6eff\u5206\u8207 0 \u5206\u7684\u4eba SE \u5f88\u5927\uff0c",
-           # 原文：這兩群人多時，分離信度會比 Bechger 信度低很多（例如只有 .1 多）；這不代表測驗壞掉，是它的算法在那一端不準。
-           "\u9019\u5169\u7fa4\u4eba\u591a\u6642\uff0c\u5206\u96e2\u4fe1\u5ea6\u6703\u6bd4 Bechger \u4fe1\u5ea6\u4f4e\u5f88\u591a\uff08\u4f8b\u5982\u53ea\u6709 .1 \u591a\uff09\uff1b\u9019\u4e0d\u4ee3\u8868\u6e2c\u9a57\u58de\u6389\uff0c\u662f\u5b83\u7684\u7b97\u6cd5\u5728\u90a3\u4e00\u7aef\u4e0d\u6e96\u3002"),
+    # 原文：算法和 WLE 估計值信度不同：把每個人 SE 平方的平均當作誤差變異數，從 WLE 能力值的變異數扣掉，剩下的比例就是分離信度（表裡的 separation 欄）。滿分與 0 分的人 SE 很大，
+    paste0("\u7b97\u6cd5\u548c WLE \u4f30\u8a08\u503c\u4fe1\u5ea6\u4e0d\u540c\uff1a\u628a\u6bcf\u500b\u4eba SE \u5e73\u65b9\u7684\u5e73\u5747\u7576\u4f5c\u8aa4\u5dee\u8b8a\u7570\u6578\uff0c\u5f9e WLE \u80fd\u529b\u503c\u7684\u8b8a\u7570\u6578\u6263\u6389\uff0c\u5269\u4e0b\u7684\u6bd4\u4f8b\u5c31\u662f\u5206\u96e2\u4fe1\u5ea6\uff08\u8868\u88e1\u7684 separation \u6b04\uff09\u3002\u6eff\u5206\u8207 0 \u5206\u7684\u4eba SE \u5f88\u5927\uff0c",
+           # 原文：這兩群人多時，分離信度會比 WLE 估計值信度低很多（例如只有 .1 多）；這不代表測驗壞掉，是它的算法在那一端不準。
+           "\u9019\u5169\u7fa4\u4eba\u591a\u6642\uff0c\u5206\u96e2\u4fe1\u5ea6\u6703\u6bd4 WLE \u4f30\u8a08\u503c\u4fe1\u5ea6\u4f4e\u5f88\u591a\uff08\u4f8b\u5982\u53ea\u6709 .1 \u591a\uff09\uff1b\u9019\u4e0d\u4ee3\u8868\u6e2c\u9a57\u58de\u6389\uff0c\u662f\u5b83\u7684\u7b97\u6cd5\u5728\u90a3\u4e00\u7aef\u4e0d\u6e96\u3002"),
     "\\rho = 1 - \\frac{\\frac{1}{N}\\sum_j SE_j^2}{\\mathrm{Var}(\\hat{\\theta}^{WLE})}",
     # 原文：Cronbach's α（coefficient alpha; Cronbach, 1951）
     "Cronbach's \u03b1\uff08coefficient alpha; Cronbach, 1951\uff09",
@@ -1492,8 +1492,8 @@ kitsui_simple_glossary <- function() {
     paste0("\u80fd\u529b\u503c\u542b\u6709\u8aa4\u5dee\uff0c\u7576\u9810\u6e2c\u8b8a\u9805\u653e\u9032\u8ff4\u6b78\u6216\u7d50\u69cb\u65b9\u7a0b\u6a21\u5f0f\uff08structural equation modeling, SEM\uff09\u6642\uff0c",
            # 原文：係數會被低估（Cole & Preacher, 2014）。SI 把每一波的能力值當作潛在變項的唯一指標，
            "\u4fc2\u6578\u6703\u88ab\u4f4e\u4f30\uff08Cole & Preacher, 2014\uff09\u3002SI \u628a\u6bcf\u4e00\u6ce2\u7684\u80fd\u529b\u503c\u7576\u4f5c\u6f5b\u5728\u8b8a\u9805\u7684\u552f\u4e00\u6307\u6a19\uff0c",
-           # 原文：負荷固定為 1，誤差變異數固定為（1 − Bechger 信度）× 能力值的變異數，就是表裡的 error_var 欄。
-           "\u8ca0\u8377\u56fa\u5b9a\u70ba 1\uff0c\u8aa4\u5dee\u8b8a\u7570\u6578\u56fa\u5b9a\u70ba\uff081 \u2212 Bechger \u4fe1\u5ea6\uff09\u00d7 \u80fd\u529b\u503c\u7684\u8b8a\u7570\u6578\uff0c\u5c31\u662f\u8868\u88e1\u7684 error_var \u6b04\u3002"),
+           # 原文：負荷固定為 1，誤差變異數固定為（1 − WLE 估計值信度）× 能力值的變異數，就是表裡的 error_var 欄。
+           "\u8ca0\u8377\u56fa\u5b9a\u70ba 1\uff0c\u8aa4\u5dee\u8b8a\u7570\u6578\u56fa\u5b9a\u70ba\uff081 \u2212 WLE \u4f30\u8a08\u503c\u4fe1\u5ea6\uff09\u00d7 \u80fd\u529b\u503c\u7684\u8b8a\u7570\u6578\uff0c\u5c31\u662f\u8868\u88e1\u7684 error_var \u6b04\u3002"),
     "\\mathrm{Var}(e) = (1 - \\rho_B)\\,\\mathrm{Var}(\\hat{\\theta}^{WLE})",
     # 原文：未加權與加權適配均方（outfit and infit mean square; Wright & Masters, 1982）
     "\u672a\u52a0\u6b0a\u8207\u52a0\u6b0a\u9069\u914d\u5747\u65b9\uff08outfit and infit mean square; Wright & Masters, 1982\uff09",
@@ -1719,7 +1719,7 @@ kitsui_simple_method <- function(res) {
     score_en, design_en, data_en
   ), collapse = " ")
 
-  # 2 估計與信度：Bechger 信度（定義在名詞小辭典）；地板或天花板超過 15% 的波次點名
+  # 2 估計與信度：WLE 估計值信度（定義在名詞小辭典）；地板或天花板超過 15% 的波次點名
   rl <- res$reliability
   r2 <- \(x) sub("^(-?)0\\.", "\\1.", sprintf("%.2f", x))
   span <- \(x, zh = TRUE) {
@@ -1734,7 +1734,7 @@ kitsui_simple_method <- function(res) {
   verb_zh <- \(x) if (many && grepl("\u5230", x)) paste0("\u5728 ", x, " \u4e4b\u9593") else paste0("\u662f ", x)
   verb_en <- \(x) if (many && grepl("to", x)) paste0("ranged from ", x) else paste0("was ", x)
   named <- nzchar(rl$wave)
-  low <- !is.na(rl$bechger) & rl$bechger < 0.5
+  low <- !is.na(rl$wle_rel) & rl$wle_rel < 0.5
   cut <- KITSUI_SIMPLE_EXTREME_CUT
   pct <- kitsui_pct
   ext_zh <- c(
@@ -1748,11 +1748,11 @@ kitsui_simple_method <- function(res) {
     sprintf("%s of the persons%s had a zero score", pct(rl$floor), ifelse(named, paste0(" in ", rl$wave), ""))[rl$floor > cut]
   )
   rel_zh <- paste0(
-    if (!is.na(span(rl$bechger))) sprintf(
+    if (!is.na(span(rl$wle_rel))) sprintf(
       # 原文：%s能力值的信度（reliability of the WLE; Bechger et al., 2003）%s，由題目參數與資料估計的能力平均數、變異數算出，不需要重測資料。
       "%s\u80fd\u529b\u503c\u7684\u4fe1\u5ea6\uff08reliability of the WLE; Bechger et al., 2003\uff09%s\uff0c\u7531\u984c\u76ee\u53c3\u6578\u8207\u8cc7\u6599\u4f30\u8a08\u7684\u80fd\u529b\u5e73\u5747\u6578\u3001\u8b8a\u7570\u6578\u7b97\u51fa\uff0c\u4e0d\u9700\u8981\u91cd\u6e2c\u8cc7\u6599\u3002",
       # 原文：各波次
-      if (many) "\u5404\u6ce2\u6b21" else "", verb_zh(span(rl$bechger))),
+      if (many) "\u5404\u6ce2\u6b21" else "", verb_zh(span(rl$wle_rel))),
     # 原文：%s，超過 15%%，能力值在那一端被壓扁，信度無法校正這個偏誤，結果應保守解讀。
     if (length(ext_zh) > 0) sprintf("%s\uff0c\u8d85\u904e 15%%\uff0c\u80fd\u529b\u503c\u5728\u90a3\u4e00\u7aef\u88ab\u58d3\u6241\uff0c\u4fe1\u5ea6\u7121\u6cd5\u6821\u6b63\u9019\u500b\u504f\u8aa4\uff0c\u7d50\u679c\u61c9\u4fdd\u5b88\u89e3\u8b80\u3002", zh_list(ext_zh)),
     # 原文：%s信度低於 .50，個人分數要小心解釋。
@@ -1761,9 +1761,9 @@ kitsui_simple_method <- function(res) {
                           if (any(named[low])) paste0(zh_list(rl$wave[low]), " \u7684") else "")
   )
   rel_en <- paste0(
-    if (!is.na(span(rl$bechger, FALSE))) sprintf(
+    if (!is.na(span(rl$wle_rel, FALSE))) sprintf(
       "The reliability of the abilities (the reliability of the WLE; Bechger et al., 2003), computed from the item parameters and the ability mean and variance estimated from the data, with no retest data needed, %s%s. ",
-      verb_en(span(rl$bechger, FALSE)), if (many) " across waves" else ""),
+      verb_en(span(rl$wle_rel, FALSE)), if (many) " across waves" else ""),
     if (length(ext_en) > 0) sprintf("%s, more than 15%%, so the abilities were compressed at that end, a bias no reliability corrects, and the results should be read with care. ",
                                     en_list(ext_en) |> (\(x) paste0(toupper(substr(x, 1, 1)), substring(x, 2)))()),
     if (any(low)) sprintf("The reliability was below .50%s. ",
@@ -1870,7 +1870,7 @@ kitsui_simple_method <- function(res) {
     if (length(res$exclude) == 1) "was" else "were")
 
   keys <- c("masters", "kolen"[multi], "warm", "wright", "wright_masters", "rubin",
-            "bechger"[any(!is.na(res$reliability$bechger))],
+            "bechger"[any(!is.na(res$reliability$wle_rel))],
             "andersen1970",
             if (!is.null(st)) c("andersen", "holland", "zwick"))
   # 中文和中文之間不留空格（題名、波次名是中文時，例如「大一、大二 作答 我會…」）
@@ -2075,7 +2075,7 @@ kitsui_simple_growth_method <- function(n_waves = 4, times = seq_len(n_waves)) {
   )
 }
 
-#' 單指標信度校正（SI）的方法段落範本：誤差變異數用 (1 − Bechger 信度) × Var(WLE)
+#' 單指標信度校正（SI）的方法段落範本：誤差變異數用 (1 − WLE 估計值信度) × Var(WLE)
 #' @param rl res$reliability；有不做 SI 的波次（kitsui_si_free_rows()）時多一句說明
 #' @noRd
 kitsui_simple_si_method <- function(rl = NULL) {
@@ -2131,10 +2131,10 @@ kitsui_si_free_rows <- function(rl, avoid = kitsui_simple_growth_avoid(rl)) {
 }
 
 #' SI 的 lavaan 語法：模式寫成一行一行（數字直接寫進去），上面的註解寫每個數字怎麼來的：
-#' 誤差變異數 = (1 − Bechger 信度) × 這一波能力值的變異數，並附一行讓使用者自己核對。
+#' 誤差變異數 = (1 − WLE 估計值信度) × 這一波能力值的變異數，並附一行讓使用者自己核對。
 #' 三波以上是只留截距的自我迴歸潛在軌跡模式（ALT; Bollen & Curran, 2004）；兩波是前一波預測後一波；
 #' 一波只有 SI。不建議放進縱貫模式的波次不做 SI（誤差變異數自由估計），見 kitsui_si_free()
-#' @param rl res$reliability（time、bechger、var_wle、error_var）
+#' @param rl res$reliability（time、wle_rel、var_wle、error_var）
 #' @param has_wave 有波次欄嗎（沒有時 scores.csv 的欄是 ability，不是 ability_t1）
 #' @param avoid kitsui_simple_growth_avoid()
 #' @noRd
@@ -2191,15 +2191,15 @@ kitsui_simple_si_code <- function(rl, has_wave = TRUE, avoid = character()) {
       "# scores.csv\uff1a\u4e00\u500b\u4eba\u4e00\u5217\uff08ability \u662f\u80fd\u529b\u503c\uff09",
     "scores <- readr::read_csv(\"scores.csv\")",
     "",
-    # 原文：# 每一波的誤差變異數 = (1 - Bechger 信度) × 這一波能力值的變異數
-    "# \u6bcf\u4e00\u6ce2\u7684\u8aa4\u5dee\u8b8a\u7570\u6578 = (1 - Bechger \u4fe1\u5ea6) \u00d7 \u9019\u4e00\u6ce2\u80fd\u529b\u503c\u7684\u8b8a\u7570\u6578",
-    # 原文：# （三個數字是「測驗資訊」表的 bechger、var_wle、error_var）
-    "# \uff08\u4e09\u500b\u6578\u5b57\u662f\u300c\u6e2c\u9a57\u8cc7\u8a0a\u300d\u8868\u7684 bechger\u3001var_wle\u3001error_var\uff09",
+    # 原文：# 每一波的誤差變異數 = (1 - WLE 估計值信度) × 這一波能力值的變異數
+    "# \u6bcf\u4e00\u6ce2\u7684\u8aa4\u5dee\u8b8a\u7570\u6578 = (1 - WLE \u4f30\u8a08\u503c\u4fe1\u5ea6) \u00d7 \u9019\u4e00\u6ce2\u80fd\u529b\u503c\u7684\u8b8a\u7570\u6578",
+    # 原文：# （三個數字是「測驗資訊」表的 wle_rel、var_wle、error_var）
+    "# \uff08\u4e09\u500b\u6578\u5b57\u662f\u300c\u6e2c\u9a57\u8cc7\u8a0a\u300d\u8868\u7684 wle_rel\u3001var_wle\u3001error_var\uff09",
     # 原文：#   %s：(1 - %.4f) × %.4f = %.4f
-    sprintf("#   %s\uff1a(1 - %.4f) \u00d7 %.4f = %.4f", cols, rl$bechger, rl$var_wle, rl$error_var),
+    sprintf("#   %s\uff1a(1 - %.4f) \u00d7 %.4f = %.4f", cols, rl$wle_rel, rl$var_wle, rl$error_var),
     # 原文：# 自己算第一個看看：
     "# \u81ea\u5df1\u7b97\u7b2c\u4e00\u500b\u770b\u770b\uff1a",
-    sprintf("(1 - %.4f) * var(scores$%s, na.rm = TRUE)", rl$bechger[1], cols[1]),
+    sprintf("(1 - %.4f) * var(scores$%s, na.rm = TRUE)", rl$wle_rel[1], cols[1]),
     "",
     if (length(free) > 0) c(
       # 原文：# 不建議放進縱貫模式（原因見「測驗資訊」分頁）：%s | 、

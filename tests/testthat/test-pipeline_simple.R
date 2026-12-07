@@ -369,12 +369,12 @@ test_that("Wright map 的圖例照圖上的高低：Person-waves 最上面，Ste
   expect_silent(kitsui_gg_check(kitsui_static(w)))
 })
 
-test_that("測驗資訊：題數、人數、地板、天花板、α、ω、分離信度、Bechger 信度，每一波一列", {
+test_that("測驗資訊：題數、人數、地板、天花板、α、ω、分離信度、WLE 估計值信度，每一波一列", {
   res <- kitsui_simple_run(demo_prep())
   rl <- res$reliability
   expect_equal(rl$wave, c("G1", "G2", "G3", "G4"))
   expect_named(rl, c("time", "wave", "n_items", "n", "floor", "ceiling", "alpha", "omega", "separation",
-                     "bechger", "n_complete", "latent_mean", "latent_sd", "var_wle", "error_var"))
+                     "wle_rel", "n_complete", "latent_mean", "latent_sd", "var_wle", "error_var"))
   expect_equal(rl$n_items, c(5, 5, 5, 4))
   expect_equal(rl$ceiling[4], 0.25)
   # α 和手算的一樣（G1、全部作答的人）
@@ -384,16 +384,16 @@ test_that("測驗資訊：題數、人數、地板、天花板、α、ω、分�
   k <- ncol(X)
   expect_equal(rl$alpha[1], k / (k - 1) * (1 - sum(apply(X, 2, var)) / var(rowSums(X))))
   expect_true(all(rl$omega > 0 & rl$omega < 1))
-  # Bechger 信度和 kits 一樣；天花板多的 G4，分離信度被大誤差拉低，Bechger 信度不會
+  # WLE 估計值信度和 kits 的 bechger 一樣；天花板多的 G4，分離信度被大誤差拉低，WLE 估計值信度不會
   XG4 <- res$prep$X[res$prep$persons$wave == "G4", ]
   ref <- summary(res$item, data = XG4[, colSums(!is.na(XG4)) > 0], type = "reliability")$reliability
-  expect_equal(rl$bechger[4], ref$bechger)
-  expect_equal(rl$error_var, (1 - rl$bechger) * rl$var_wle)
-  expect_gt(rl$bechger[4] - rl$separation[4], 0.3)
+  expect_equal(rl$wle_rel[4], ref$bechger)
+  expect_equal(rl$error_var, (1 - rl$wle_rel) * rl$var_wle)
+  expect_gt(rl$wle_rel[4] - rl$separation[4], 0.3)
   # 計分時排除題：信度跟著換
   ex <- kitsui_simple_score(res$prep, res, "emo3")
   expect_false(isTRUE(all.equal(ex$reliability$alpha, rl$alpha)))
-  expect_false(isTRUE(all.equal(ex$reliability$bechger, rl$bechger)))
+  expect_false(isTRUE(all.equal(ex$reliability$wle_rel, rl$wle_rel)))
   m <- kitsui_simple_method(res)
   expect_match(m$zh[2], "reliability of the WLE; Bechger et al., 2003")
   expect_false(grepl("Cronbach|McDonald|分離信度", m$zh[2]))
@@ -401,7 +401,7 @@ test_that("測驗資訊：題數、人數、地板、天花板、α、ω、分�
   # SI 的語法：誤差變異數是 error_var
   si <- kitsui_simple_si_code(rl)
   expect_match(si, sprintf("ability_t4 ~~ %.4f*ability_t4", rl$error_var[4]), fixed = TRUE)
-  expect_match(si, sprintf("ability_t4：(1 - %.4f) × %.4f = %.4f", rl$bechger[4], rl$var_wle[4], rl$error_var[4]),
+  expect_match(si, sprintf("ability_t4：(1 - %.4f) × %.4f = %.4f", rl$wle_rel[4], rl$var_wle[4], rl$error_var[4]),
                fixed = TRUE)
   expect_match(si, "f4 ~ r*f3", fixed = TRUE)
   expect_true(all(nchar(strsplit(si, "\n")[[1]], type = "width") <= 70))
@@ -415,15 +415,15 @@ test_that("百分比：整數不帶小數，14.75% 寫 14.8%（不會看起來�
   expect_length(kitsui_testinfo_issues(rl)$low, 0)
 })
 
-test_that("提醒的分級：超過 15% 是 extreme，超過 5% 到 15% 是 mild，題數少於 3 是 few，Bechger 低於 .5 是 low", {
+test_that("提醒的分級：超過 15% 是 extreme，超過 5% 到 15% 是 mild，題數少於 3 是 few，WLE 估計值信度低於 .5 是 low", {
   rl <- tibble::tibble(wave = c("G1", "G2", "G3", "G4", "G5"), n_items = c(5L, 5L, 2L, 4L, NA),
                        floor = c(0, 0.06, 0, 0, 0), ceiling = c(0.05, 0.148, 0.02, 0.25, 0),
-                       bechger = c(0.7, 0.6, 0.45, 0.6, NA))
+                       wle_rel = c(0.7, 0.6, 0.45, 0.6, NA))
   iss <- kitsui_testinfo_issues(rl)
   expect_equal(iss$extreme, "G4 滿分 25%（超過 15%）")
   expect_equal(iss$mild, c("G2 滿分 14.8%", "G2 0 分 6%"))
   expect_equal(iss$few, "G3 2 題")
-  expect_equal(iss$low, "G3 Bechger 信度 .45（低於 .5）")
+  expect_equal(iss$low, "G3 WLE 估計值信度 .45（低於 .5）")
   html <- as.character(testinfo_warning_ui(rl))
   expect_match(html, "滿分或 0 分超過 5%：</strong>\\s*G2 滿分 14.8%、G2 0 分 6%")
   expect_match(html, "斜率平均受影響較小", fixed = TRUE)
@@ -432,7 +432,7 @@ test_that("提醒的分級：超過 15% 是 extreme，超過 5% 到 15% 是 mild
   expect_match(html, "題數少於 3 題：</strong>\\s*G3 2 題")
   expect_match(html, "個人的分數要小心解釋", fixed = TRUE)
   expect_false(grepl("SI 的結果也可能不可靠", html, fixed = TRUE))
-  # 5% 一級不是橘色；15%、題數、Bechger 是橘色
+  # 5% 一級不是橘色；15%、題數、WLE 估計值信度是橘色
   expect_equal(lengths(regmatches(html, gregexpr("kit-callout-warn", html))), 3)
 })
 
@@ -541,7 +541,7 @@ test_that("分數對照表：所有作答組合一次算，和每個組合各算
 
 test_that("真實資料的檢查：多數波次超過 15%、像遺漏碼的 95、某一波量尺不同、SPSS 標成遺漏的代碼、欄很多、兩波", {
   rl <- data.frame(wave = paste0("W", 1:5), time = 1:5, n_items = 5, floor = c(.17, .21, .24, .29, .23),
-                   ceiling = 0, bechger = .85, var_wle = 1, error_var = .4)
+                   ceiling = 0, wle_rel = .85, var_wle = 1, error_var = .4)
   # 多數波次超過 15%：是量表的特性，沒有不建議的波次，si.R 每一波都做 SI
   expect_true(kitsui_extreme_scale_wide(rl))
   expect_length(kitsui_simple_growth_avoid(rl), 0)

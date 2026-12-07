@@ -15,8 +15,12 @@
   way in the literature: the raw total score with omega (omega total, items treated as
   continuous), and alpha, the most common; both use only the people who answered every item
   (n_complete). A footnote says an ordinal omega (Green & Yang, 2009) exists but is not computed.
-  (2) The way we recommend: the WLE abilities with the Bechger reliability (the reliability of the
-  WLE). separation stays as a reference.
+  (2) The way we recommend: the WLE abilities with the reliability of the WLE. separation stays as
+  a reference.
+* Test information: the column `bechger` is now `wle_rel` (WLE 估計值信度, the reliability of the
+  WLE), on screen, in test_info.csv and in the zip. The texts say 「WLE 估計值信度」 instead of
+  「Bechger 信度」; the method paragraph still cites Bechger et al. (2003). Its place and values do
+  not change.
 * Test information: alpha and omega come from kits (1.0.2). omega is now fitted by maximum
   likelihood on the covariance matrix, so it is the reliability of the unweighted total score (as
   JASP's omega); before, it used the correlation matrix (the sum of standardized items), which

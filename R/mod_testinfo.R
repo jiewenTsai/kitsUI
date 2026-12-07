@@ -1,6 +1,6 @@
 # 測驗資訊：題數、人數、地板、天花板、各類信度、結構效度，和單指標信度校正（SI）的語法。
 # 資料來源是簡易模式算好的結果（mod_simple_server() 傳回的 full；計算在 pipeline_simple.R）。
-# 只有能力值與 SE 的分數檔算不出 Bechger 信度（要題目參數與逐題作答），所以不收分數檔。
+# 只有能力值與 SE 的分數檔算不出 WLE 估計值信度（要題目參數與逐題作答），所以不收分數檔。
 
 #' @noRd
 mod_testinfo_ui <- function(id) {
@@ -109,8 +109,8 @@ testinfo_body_ui <- function(ns, res) {
       testinfo_wave_map(rl), "\u3002"
     )),
     if (si_ok) kitDesign::kit_code(kitsui_simple_si_code(rl, res$prep$has_wave, kitsui_simple_growth_avoid(rl)), label = "si.R") else
-      # 原文：這一次的 Bechger 信度算不出來，所以沒有 SI 的語法。
-      shiny::tags$p(class = "kit-hint", "\u9019\u4e00\u6b21\u7684 Bechger \u4fe1\u5ea6\u7b97\u4e0d\u51fa\u4f86\uff0c\u6240\u4ee5\u6c92\u6709 SI \u7684\u8a9e\u6cd5\u3002"),
+      # 原文：這一次的 WLE 估計值信度算不出來，所以沒有 SI 的語法。
+      shiny::tags$p(class = "kit-hint", "\u9019\u4e00\u6b21\u7684 WLE \u4f30\u8a08\u503c\u4fe1\u5ea6\u7b97\u4e0d\u51fa\u4f86\uff0c\u6240\u4ee5\u6c92\u6709 SI \u7684\u8a9e\u6cd5\u3002"),
     if (si_ok && nrow(rl) > 1) si_model_ui(rl),
     # 原文：的方法段落範本（用了 | 才貼）
     kitDesign::kit_detail("SI \u7684\u65b9\u6cd5\u6bb5\u843d\u7bc4\u672c\uff08\u7528\u4e86 si.R \u624d\u8cbc\uff09", simple_method_ui(kitsui_simple_si_method(rl))),
@@ -135,8 +135,8 @@ testinfo_report_ui <- function() {
         shiny::tags$small(class = "d-block", "\u8a3b\uff1a\u984c\u76ee\u662f\u6b21\u5e8f\u985e\u5225\u6642\uff0c\u4e5f\u6709\u985e\u5225\u7684 \u03c9\uff08Green & Yang, 2009\uff09\uff0c\u9019\u88e1\u6c92\u6709\u7b97\u3002")
       ),
       shiny::tags$li(
-        # 原文：我們建議的做法（有模擬研究支持）：用能力值（WLE，下載的 ability 欄），報 bechger（WLE 的信度）。
-        "\u6211\u5011\u5efa\u8b70\u7684\u505a\u6cd5\uff08\u6709\u6a21\u64ec\u7814\u7a76\u652f\u6301\uff09\uff1a\u7528\u80fd\u529b\u503c\uff08WLE\uff0c\u4e0b\u8f09\u7684 ability \u6b04\uff09\uff0c\u5831 bechger\uff08WLE \u7684\u4fe1\u5ea6\uff09\u3002",
+        # 原文：我們建議的做法（有模擬研究支持）：用能力值（WLE，下載的 ability 欄），報 wle_rel（WLE 估計值信度）。
+        "\u6211\u5011\u5efa\u8b70\u7684\u505a\u6cd5\uff08\u6709\u6a21\u64ec\u7814\u7a76\u652f\u6301\uff09\uff1a\u7528\u80fd\u529b\u503c\uff08WLE\uff0c\u4e0b\u8f09\u7684 ability \u6b04\uff09\uff0c\u5831 wle_rel\uff08WLE \u4f30\u8a08\u503c\u4fe1\u5ea6\uff09\u3002",
         # 原文：缺答的人也算得到。separation 只當參考。
         "\u7f3a\u7b54\u7684\u4eba\u4e5f\u7b97\u5f97\u5230\u3002separation \u53ea\u7576\u53c3\u8003\u3002"
       )
@@ -146,7 +146,7 @@ testinfo_report_ui <- function() {
   )
 }
 
-# 提醒：地板或天花板超過 15%（黃色）或 5%（一般）、題數少於 3 題、Bechger 信度低於 .5 的波次
+# 提醒：地板或天花板超過 15%（黃色）或 5%（一般）、題數少於 3 題、WLE 估計值信度低於 .5 的波次
 testinfo_warning_ui <- function(rl) {
   issues <- kitsui_testinfo_issues(rl)
   shiny::tagList(
@@ -184,9 +184,9 @@ testinfo_warning_ui <- function(rl) {
       warn = TRUE
     ),
     if (length(issues$low) > 0) kitDesign::kit_callout(
-      # 原文：Bechger 信度低於 .5： | 、 | 。
-      # 原文：【要小心】Bechger 信度低於 .5：
-      shiny::tags$strong("\u3010\u8981\u5c0f\u5fc3\u3011Bechger \u4fe1\u5ea6\u4f4e\u65bc .5\uff1a"), paste0(paste(issues$low, collapse = "\u3001"), "\u3002"),
+      # 原文：WLE 估計值信度低於 .5： | 、 | 。
+      # 原文：【要小心】WLE 估計值信度低於 .5：
+      shiny::tags$strong("\u3010\u8981\u5c0f\u5fc3\u3011WLE \u4f30\u8a08\u503c\u4fe1\u5ea6\u4f4e\u65bc .5\uff1a"), paste0(paste(issues$low, collapse = "\u3001"), "\u3002"),
       # 原文：這些波次的分數誤差大，個人的分數要小心解釋。
       "\u9019\u4e9b\u6ce2\u6b21\u7684\u5206\u6578\u8aa4\u5dee\u5927\uff0c\u500b\u4eba\u7684\u5206\u6578\u8981\u5c0f\u5fc3\u89e3\u91cb\u3002",
       warn = TRUE
@@ -213,11 +213,11 @@ testinfo_summary_ui <- function(rl) {
 testinfo_display <- function(rl) {
   d <- rl |>
     dplyr::mutate(floor = kitsui_pct(.data$floor), ceiling = kitsui_pct(.data$ceiling)) |>
-    dplyr::select("wave", "n_items", "n", "floor", "ceiling", "bechger", "alpha", "omega", "separation",
+    dplyr::select("wave", "n_items", "n", "floor", "ceiling", "wle_rel", "alpha", "omega", "separation",
                   "var_wle", "error_var")
   if (all(!nzchar(d$wave))) d$wave <- NULL
   # 信度與 SI 的欄都寫到小數第四位（同一張表位數一致；論文寫兩位）
-  for (v in c("bechger", "alpha", "omega", "separation", "var_wle", "error_var")) d[[v]] <- kit_fixed(d[[v]], 4)
+  for (v in c("wle_rel", "alpha", "omega", "separation", "var_wle", "error_var")) d[[v]] <- kit_fixed(d[[v]], 4)
   d
 }
 

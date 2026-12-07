@@ -161,14 +161,14 @@ test_that("測驗資訊分頁：還沒算時是說明；算好後有表、提醒
     expect_match(output$validity_block$html, "TLI 大於 1 是正常的", fixed = TRUE)
     expect_equal(kit_test_dl_csv(output, session, "dl_validity")$wave, c("G1", "G2", "G3", "G4"))
     expect_false(grepl("橘色", html, fixed = TRUE))
-    # bechger 在 alpha 前面
-    expect_lt(regexpr("bechger", output$table), regexpr("alpha", output$table))
-    for (s in c("n_items", "floor", "ceiling", "alpha", "omega", "separation", "bechger", "error_var", "25%")) {
+    # wle_rel 在 alpha 前面
+    expect_lt(regexpr("wle_rel", output$table), regexpr("alpha", output$table))
+    for (s in c("n_items", "floor", "ceiling", "alpha", "omega", "separation", "wle_rel", "error_var", "25%")) {
       expect_match(output$table, s, fixed = TRUE)
     }
     d <- kit_test_dl_csv(output, session, "dl_testinfo")
     expect_equal(nrow(d), 4)
-    expect_true(all(c("bechger", "error_var", "var_wle", "latent_sd") %in% names(d)))
+    expect_true(all(c("wle_rel", "error_var", "var_wle", "latent_sd") %in% names(d)))
     # 結果換了，舊的結構效度不再顯示
     res(kitsui_simple_run(kitsui_simple_prepare(kitsui_simple_demo(), "id", "wave", paste0("emo", 1:5))))
     session$flushReact()
@@ -219,7 +219,7 @@ test_that("結果頁不再計分一次；排除題目時信度等到要看才算
   })
 })
 
-test_that("名詞小辭典每個名詞只在一頁；簡易模式有 Mplus 語法；bechger、error_var 到小數第四位", {
+test_that("名詞小辭典每個名詞只在一頁；簡易模式有 Mplus 語法；wle_rel、error_var 到小數第四位", {
   g <- kitsui_simple_glossary()
   expect_setequal(unique(g$page), c("simple", "testinfo"))
   expect_false(any(duplicated(g$term)))
@@ -246,9 +246,9 @@ test_that("名詞小辭典每個名詞只在一頁；簡易模式有 Mplus 語�
   expect_true(all(nchar(strsplit(m4, "\n")[[1]], type = "width") <= 70))
   expect_match(m, "和 growth.R 相同", fixed = TRUE)
   expect_match(m, "scores[[\"ability_t4\"]]", fixed = TRUE)
-  d <- testinfo_display(data.frame(wave = "G1", n_items = 5, n = 4, floor = 0, ceiling = .1, bechger = .61953,
+  d <- testinfo_display(data.frame(wave = "G1", n_items = 5, n = 4, floor = 0, ceiling = .1, wle_rel = .61953,
                                    error_var = NA_real_, var_wle = 1.30213, alpha = .6, omega = .6, separation = .5, time = 1))
-  expect_equal(d$bechger, structure("0.6195", kit_right = TRUE))
+  expect_equal(d$wle_rel, structure("0.6195", kit_right = TRUE))
   expect_true(is.na(d$error_var))
   expect_equal(kit_table_align(d), "lrrllrrrrrr")
 })
@@ -266,7 +266,7 @@ test_that("si.R 是只留截距的 ALT 加 SI：不建議的波次不做 SI；�
   for (t in 2:4) f[, t] <- .4 * f[, t - 1] + trait + rnorm(n, 0, sqrt(.5))
   scores <- as.data.frame(f + matrix(rnorm(n * 4, 0, sqrt(.45)), n))
   names(scores) <- paste0("ability_t", 1:4)
-  rl <- data.frame(time = 1:4, wave = paste0("G", 1:4), bechger = .7, var_wle = 1.5, error_var = rep(.45, 4),
+  rl <- data.frame(time = 1:4, wave = paste0("G", 1:4), wle_rel = .7, var_wle = 1.5, error_var = rep(.45, 4),
                    n_items = 5, floor = 0, ceiling = c(.02, .03, .05, .25))
   avoid <- kitsui_simple_growth_avoid(rl)
   code <- kitsui_simple_si_code(rl, TRUE, avoid)
@@ -339,7 +339,7 @@ test_that("si.R 是只留截距的 ALT 加 SI：不建議的波次不做 SI；�
 })
 
 test_that("第四輪：si.R 有不建議的波次、CSV 到小數第四位、信度和 .70 比、SI 選檔表", {
-  rl <- data.frame(time = 1:4, wave = paste0("G", 1:4), bechger = c(.53, .6, .62, .66), var_wle = 1.3,
+  rl <- data.frame(time = 1:4, wave = paste0("G", 1:4), wle_rel = c(.53, .6, .62, .66), var_wle = 1.3,
                    error_var = c(.6, .5, .5, .45), n_items = 5, floor = 0, ceiling = c(.02, .03, .05, .25))
   si <- kitsui_simple_si_code(rl, TRUE, kitsui_simple_growth_avoid(rl))
   expect_match(si, "（原因見「測驗資訊」分頁）：ability_t4", fixed = TRUE)
@@ -355,7 +355,7 @@ test_that("第四輪：si.R 有不建議的波次、CSV 到小數第四位、信
   expect_true(all(nchar(strsplit(si, "\n")[[1]], type = "width") <= 70))
   expect_equal(testinfo_csv(data.frame(ceiling = 0.027512345, n = 4L))$ceiling, 0.0275)
   html <- as.character(simple_reliability_ui(list(reliability = rl)))
-  expect_match(html, "Bechger 信度 .53 到 .66，都低於常用的 .70", fixed = TRUE)
+  expect_match(html, "WLE 估計值信度 .53 到 .66，都低於常用的 .70", fixed = TRUE)
   expect_match(as.character(si_choice_ui()), "si_mplus.R", fixed = TRUE)
   expect_match(paste(kitsui_simple_si_method()$zh), "以能力值當預測變項時", fixed = TRUE)
   expect_no_match(paste(kitsui_simple_si_method()$zh, kitsui_simple_si_method()$en), "題庫|item bank")
