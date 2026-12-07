@@ -605,6 +605,15 @@ test_that("開始計算之前先估計要算多久：久的提醒，算不完的
   expect_match(p$problems, "^這份資料一次算不完：120 題、500 種作答組合")
   expect_match(p$problems, "請把題目分成幾個量尺")
   expect_false(any(grepl("比較久", p$warnings)))
-  expect_equal(kitsui_duration(c(30, 600, 3 * 3600)[1]), "約 1 分鐘")
+  # 每個人一個題本（年齡題本）：作答組合多，但每一種的題少，很快（93 題、2% 散落的缺答，校準約 5 秒）
+  set.seed(1)
+  form <- sample(1:10, 3000, TRUE)
+  X <- matrix(sample(0:2, 3000 * 93, TRUE), 3000, 93)
+  for (i in 1:3000) X[i, -(((form[i] - 1) * 7 + 1):((form[i] - 1) * 7 + 30))] <- NA
+  X[matrix(stats::runif(3000 * 93) < 0.02, 3000, 93)] <- NA
+  cost <- kitsui_simple_cost(X)
+  expect_gt(cost$n_patterns, 500)
+  expect_lt(cost$seconds, KITSUI_COST$warn)
+  expect_equal(kitsui_duration(30), "約 1 分鐘")
   expect_equal(kitsui_duration(3 * 3600), "約 3 小時")
 })

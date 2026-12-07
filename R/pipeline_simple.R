@@ -390,26 +390,34 @@ kitsui_simple_common <- function(prep) {
 }
 
 # How long the calibration takes, and how much memory, before Start. CML computes every item
-# pattern (a set of items answered; scattered missing responses make one per person) separately,
-# and its Hessian takes time about patterns x steps^3 and memory about patterns x steps^2 (steps:
-# the score categories above 0, summed over the items). Measured on a 2024 Mac (kits 1.0.1) for
-# the whole simple-mode run (calibration, stability across waves, scores); a slower computer takes
-# longer. See KITSUI_COST.
+# pattern (a set of items answered; scattered missing responses make one per person) separately.
+# kits keeps one polynomial per pattern, as wide as the longest pattern (W, its top score + 1),
+# multiplied by the steps of the pattern's items (S_b, the score categories above 0); the Hessian
+# repeats that once per step of all items (S). So the time goes with S x W x sum(S_b) and the
+# memory with W x sum(S_b). When every pattern has nearly all items this is patterns x S^3; with
+# forms (each person one form of a few items) it is far less. Measured on a 2024 Mac (kits 1.0.1)
+# for the whole simple-mode run (calibration, stability across waves, scores); a slower computer
+# takes longer. See KITSUI_COST.
 # @return list(n_items, n_patterns, n_steps, seconds, gb)
 kitsui_simple_cost <- function(X) {
-  n_patterns <- nrow(unique(!is.na(X)))
+  answered <- unique(!is.na(X))
   top <- suppressWarnings(apply(X, 2, max, na.rm = TRUE))
-  n_steps <- sum(pmax(top[is.finite(top)], 0))
-  list(n_items = ncol(X), n_patterns = n_patterns, n_steps = n_steps,
-       seconds = KITSUI_COST$seconds * n_patterns * n_steps^3,
-       gb = KITSUI_COST$gb0 + KITSUI_COST$gb * n_patterns * n_steps^2)
+  top <- pmax(ifelse(is.finite(top), top, 0), 0)
+  steps_b <- drop(answered %*% top)               # S_b: steps of each pattern
+  width <- max(steps_b) + 1                       # W
+  n_steps <- sum(top)                             # S
+  list(n_items = ncol(X), n_patterns = nrow(answered), n_steps = n_steps,
+       seconds = KITSUI_COST$seconds * n_steps * width * sum(steps_b),
+       gb = KITSUI_COST$gb0 + KITSUI_COST$gb * width * sum(steps_b))
 }
 
-# Seconds per pattern x steps^3, and GB as gb0 + gb x pattern x steps^2 (kitsui_simple_cost()).
+# Seconds per S x W x sum(S_b), and GB as gb0 + gb x W x sum(S_b) (kitsui_simple_cost()).
 # Measured on the 1-5 items of a 3-wave file with 9% missing: 25 items (2201 patterns) took 84 s
-# for the whole run, and the calibration 4.1 GB at most; 35 items (3679 patterns) 6.3 GB. Above
-# `warn` seconds the check says how long it takes; above `stop_seconds` or `stop_gb` it stops
-KITSUI_COST <- list(seconds = 3.8e-8, gb0 = 3.1, gb = 4.4e-8, warn = 60, stop_seconds = 20 * 60, stop_gb = 8)
+# for the whole run, and the calibration 4.1 GB at most; 35 items (3679 patterns) 6.3 GB. A design
+# with forms (93 items of 0-2, 10 forms of 30 items, 2% scattered missing, 659 patterns) calibrates
+# in 5 s. Above `warn` seconds the check says how long it takes; above `stop_seconds` or `stop_gb`
+# it stops
+KITSUI_COST <- list(seconds = 4.4e-8, gb0 = 3.2, gb = 4.9e-8, warn = 60, stop_seconds = 20 * 60, stop_gb = 8)
 
 # 估計時間的說法：「約 3 分鐘」「約 2 小時」
 kitsui_duration <- function(seconds) {
