@@ -91,14 +91,7 @@ testinfo_body_ui <- function(ns, res) {
     testinfo_warning_ui(rl),
     shiny::tags$div(class = "kit-table-scroll", shiny::tableOutput(ns("table"))),
     shiny::tags$div(class = "kit-downloads", ui_download(ns("dl_testinfo"))),
-    shiny::tags$p(class = "kit-hint", paste0(
-      # 原文：是題數， | 是人數（ | 、 | 只用每一題都有作答的人，人數在下載的 CSV 的 | 欄）， | 、 | 是 | 分與滿分的比例。 | 是論文要報的信度，
-      "n_items \u662f\u984c\u6578\uff0cn \u662f\u4eba\u6578\uff08alpha\u3001omega \u53ea\u7528\u6bcf\u4e00\u984c\u90fd\u6709\u4f5c\u7b54\u7684\u4eba\uff0c\u4eba\u6578\u5728\u4e0b\u8f09\u7684 CSV \u7684 n_complete \u6b04\uff09\uff0cfloor\u3001ceiling \u662f 0 \u5206\u8207\u6eff\u5206\u7684\u6bd4\u4f8b\u3002bechger \u662f\u8ad6\u6587\u8981\u5831\u7684\u4fe1\u5ea6\uff0c",
-      # 原文：、 | 、 | 只當參考；論文寫兩位小數（例如 | ）。 | 、 | 給 | 用（見下面）。
-      "alpha\u3001omega\u3001separation \u53ea\u7576\u53c3\u8003\uff1b\u8ad6\u6587\u5beb\u5169\u4f4d\u5c0f\u6578\uff08\u4f8b\u5982 .62\uff09\u3002var_wle\u3001error_var \u7d66 SI \u7528\uff08\u898b\u4e0b\u9762\uff09\u3002",
-      # 原文：各欄的意思見最下面的名詞小辭典。
-      "\u5404\u6b04\u7684\u610f\u601d\u898b\u6700\u4e0b\u9762\u7684\u540d\u8a5e\u5c0f\u8fad\u5178\u3002"
-    )),
+    testinfo_report_ui(),
     shiny::uiOutput(ns("validity_block")),
     # 原文：單指標信度校正（SI）
     shiny::h4("\u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08SI\uff09"),
@@ -123,6 +116,33 @@ testinfo_body_ui <- function(ns, res) {
     kitDesign::kit_detail("SI \u7684\u65b9\u6cd5\u6bb5\u843d\u7bc4\u672c\uff08\u7528\u4e86 si.R \u624d\u8cbc\uff09", simple_method_ui(kitsui_simple_si_method(rl))),
     # 原文：名詞小辭典
     kitDesign::kit_detail("\u540d\u8a5e\u5c0f\u8fad\u5178", simple_glossary_ui("testinfo"))
+  )
+}
+
+# 表下面的說明：兩種分數、各自報哪一個信度
+testinfo_report_ui <- function() {
+  shiny::tags$div(
+    class = "kit-hint",
+    # 原文：n_items 是題數，n 是人數，floor、ceiling 是 0 分與滿分的比例。信度照你用的分數選一種報，論文寫兩位小數（例如 .62）：
+    shiny::tags$p("n_items \u662f\u984c\u6578\uff0cn \u662f\u4eba\u6578\uff0cfloor\u3001ceiling \u662f 0 \u5206\u8207\u6eff\u5206\u7684\u6bd4\u4f8b\u3002\u4fe1\u5ea6\u7167\u4f60\u7528\u7684\u5206\u6578\u9078\u4e00\u7a2e\u5831\uff0c\u8ad6\u6587\u5beb\u5169\u4f4d\u5c0f\u6578\uff08\u4f8b\u5982 .62\uff09\uff1a"),
+    shiny::tags$ol(
+      shiny::tags$li(
+        # 原文：文獻上一般的做法：用原始總分，報 omega（ω total，題目當連續變項）。alpha 最常見，也列出來。
+        "\u6587\u737b\u4e0a\u4e00\u822c\u7684\u505a\u6cd5\uff1a\u7528\u539f\u59cb\u7e3d\u5206\uff0c\u5831 omega\uff08\u03c9 total\uff0c\u984c\u76ee\u7576\u9023\u7e8c\u8b8a\u9805\uff09\u3002alpha \u6700\u5e38\u898b\uff0c\u4e5f\u5217\u51fa\u4f86\u3002",
+        # 原文：這兩個只用每一題都有作答的人（人數在下載的 CSV 的 n_complete 欄）。
+        "\u9019\u5169\u500b\u53ea\u7528\u6bcf\u4e00\u984c\u90fd\u6709\u4f5c\u7b54\u7684\u4eba\uff08\u4eba\u6578\u5728\u4e0b\u8f09\u7684 CSV \u7684 n_complete \u6b04\uff09\u3002",
+        # 原文：註：題目是次序類別時，也有類別的 ω（Green & Yang, 2009），這裡沒有算。
+        shiny::tags$small(class = "d-block", "\u8a3b\uff1a\u984c\u76ee\u662f\u6b21\u5e8f\u985e\u5225\u6642\uff0c\u4e5f\u6709\u985e\u5225\u7684 \u03c9\uff08Green & Yang, 2009\uff09\uff0c\u9019\u88e1\u6c92\u6709\u7b97\u3002")
+      ),
+      shiny::tags$li(
+        # 原文：我們建議的做法（有模擬研究支持）：用能力值（WLE，下載的 ability 欄），報 bechger（WLE 的信度）。
+        "\u6211\u5011\u5efa\u8b70\u7684\u505a\u6cd5\uff08\u6709\u6a21\u64ec\u7814\u7a76\u652f\u6301\uff09\uff1a\u7528\u80fd\u529b\u503c\uff08WLE\uff0c\u4e0b\u8f09\u7684 ability \u6b04\uff09\uff0c\u5831 bechger\uff08WLE \u7684\u4fe1\u5ea6\uff09\u3002",
+        # 原文：缺答的人也算得到。separation 只當參考。
+        "\u7f3a\u7b54\u7684\u4eba\u4e5f\u7b97\u5f97\u5230\u3002separation \u53ea\u7576\u53c3\u8003\u3002"
+      )
+    ),
+    # 原文：var_wle、error_var 給 SI 用（見下面）。各欄的意思見最下面的名詞小辭典。
+    shiny::tags$p("var_wle\u3001error_var \u7d66 SI \u7528\uff08\u898b\u4e0b\u9762\uff09\u3002\u5404\u6b04\u7684\u610f\u601d\u898b\u6700\u4e0b\u9762\u7684\u540d\u8a5e\u5c0f\u8fad\u5178\u3002")
   )
 }
 

@@ -11,8 +11,18 @@
 * Simple mode, a file with many columns (items not ticked first): type the start of the column
   names (for example emo) and press 「勾開頭是這個的欄」 to tick that scale's items, or 「全部取消」.
   The hint mentions SPSS variable labels only when the file has them.
-* Test information: the hint under the table says alpha and omega use only the people who answered
-  every item (n_complete in the downloaded CSV).
+* Test information: the hint under the table gives two ways to report reliability. (1) The usual
+  way in the literature: the raw total score with omega (omega total, items treated as
+  continuous), and alpha, the most common; both use only the people who answered every item
+  (n_complete). A footnote says an ordinal omega (Green & Yang, 2009) exists but is not computed.
+  (2) The way we recommend: the WLE abilities with the Bechger reliability (the reliability of the
+  WLE). separation stays as a reference.
+* Test information: alpha and omega come from kits (1.0.2). omega is now fitted by maximum
+  likelihood on the covariance matrix, so it is the reliability of the unweighted total score (as
+  JASP's omega); before, it used the correlation matrix (the sum of standardized items), which
+  gives a slightly different number (for example .689 against .707). Loadings keep their signs (a
+  reverse-coded item lowers omega, as it lowers the total score's reliability). The column names
+  and their order in test_info.csv do not change.
 * Manual: a section on simple mode and test information; the version lines are current, and the
   footer says the screenshots of the two tasks are from 0.8.2.
 

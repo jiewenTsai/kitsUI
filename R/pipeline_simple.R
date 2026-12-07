@@ -672,7 +672,8 @@ kitsui_simple_run <- function(prep, exclude = character(), split = list(), cache
 #' 測驗資訊（每一波一列）：題數、人數、地板、天花板、α、ω、分離信度、Bechger 信度
 #'
 #' 地板、天花板是 0 分、滿分（有作答的題都拿最高分）的比例。α 與 ω 用原始分數，只用這一波每一題都有
-#' 作答的列（complete cases）；ω 是單因素模式（stats::factanal，相關矩陣）的 omega total。
+#' 作答的列（complete cases）；α、ω 都由 kits 算（summary(item, type = "reliability") 的 alpha、omega）：ω 是
+#' 單因素模式在共變數矩陣上以最大概似估計的 omega total（原始分數直接加總的信度，題目當連續變項）。
 #' 分離信度是 1 − SE 平方的平均 ÷ 能力值的變異數（Wright & Masters, 1982）。Bechger 信度是 WLE 本身的信度
 #' （Bechger et al., 2003；kits 的 summary(item, type = "reliability") 的 bechger）：Var(E[WLE | θ]) ÷ Var(WLE)，在 N(μ, σ²) 上
 #' 精確算，μ、σ² 由這一波的資料估（題目參數固定）；error_var = (1 − Bechger 信度) × Var(WLE) 是單指標
@@ -694,26 +695,17 @@ kitsui_simple_reliability <- function(X, persons, scores, item, cache = NULL) {
     Xw <- Xw[, colSums(!is.na(Xw)) > 0, drop = FALSE]
     # The rows and items of a wave decide its row: same wave and items, same numbers
     kitsui_cache_get(cache, kitsui_cache_key("rel", wave, colnames(Xw)), \() {
-      cc <- Xw[stats::complete.cases(Xw), , drop = FALSE]
-      cc <- cc[, apply(cc, 2, stats::var) > 0, drop = FALSE]
-      k <- ncol(cc)
-      alpha <- if (k >= 2 && nrow(cc) >= 3) {
-        k / (k - 1) * (1 - sum(apply(cc, 2, stats::var)) / stats::var(rowSums(cc)))
-      } else NA_real_
-      omega <- if (k >= 3 && nrow(cc) > k) tryCatch({
-        f <- suppressWarnings(stats::factanal(covmat = stats::cor(cc), factors = 1, n.obs = nrow(cc)))
-        lam <- abs(as.numeric(f$loadings))
-        sum(lam)^2 / (sum(lam)^2 + sum(f$uniquenesses))
-      }, error = \(e) NA_real_) else NA_real_
       s <- scores[scores$wave == wave, , drop = FALSE]
-      # kits 1.0：WLE 的信度在 summary(item, data = , type = "reliability")（原本的 kits_marginal_rel()）
+      # kits 1.0：WLE 的信度在 summary(item, data = , type = "reliability")（原本的 kits_marginal_rel()）；
+      # kits 1.0.2 起也有原始總分的 alpha、omega（每一題都有作答的人，n_complete）
       m <- tryCatch(suppressMessages(summary(item, data = Xw, type = "reliability")$reliability),
                     error = \(e) NULL)
       tibble::tibble(time = time, wave = wave, n_items = ncol(Xw), n = nrow(s),
                      floor = mean(s$raw == 0), ceiling = mean(s$raw == s$raw_max),
-                     alpha = alpha, omega = omega, separation = sep(s$theta, s$se),
+                     alpha = if (is.null(m)) NA_real_ else m$alpha, omega = if (is.null(m)) NA_real_ else m$omega,
+                     separation = sep(s$theta, s$se),
                      bechger = if (is.null(m)) NA_real_ else m$bechger,
-                     n_complete = nrow(cc),
+                     n_complete = if (is.null(m)) NA_integer_ else as.integer(m$n_complete),
                      latent_mean = if (is.null(m)) NA_real_ else m$mean,
                      latent_sd = if (is.null(m)) NA_real_ else m$sd,
                      var_wle = if (nrow(s) >= 2) stats::var(s$theta) else NA_real_,
@@ -1253,6 +1245,10 @@ KITSUI_SIMPLE_REFS <- c(
                     # 原文：Psychometrika, 16(3), 297–334. https://doi.org/10.1007/BF02310555
                     "Psychometrika, 16(3), 297\u2013334. https://doi.org/10.1007/BF02310555"),
   mcdonald = "McDonald, R. P. (1999). Test theory: A unified treatment. Lawrence Erlbaum Associates.",
+  green_yang = paste0("Green, S. B., & Yang, Y. (2009). Reliability of summed item scores using structural equation ",
+                      # 原文：modeling: An alternative to coefficient alpha. Psychometrika, 74(1), 155–167.
+                      "modeling: An alternative to coefficient alpha. Psychometrika, 74(1), 155\u2013167. ",
+                      "https://doi.org/10.1007/s11336-008-9099-3"),
   nunnally = "Nunnally, J. C., & Bernstein, I. H. (1994). Psychometric theory (3rd ed.). McGraw-Hill.",
   bollen_curran = paste0("Bollen, K. A., & Curran, P. J. (2004). Autoregressive latent trajectory (ALT) models: ",
                          "A synthesis of two traditions. Sociological Methods & Research, 32(3), 336\u2013383. ",
@@ -1457,8 +1453,8 @@ kitsui_simple_glossary <- function() {
            "\u5728\u6240\u6709\u53ef\u80fd\u7684\u4f5c\u7b54\u4e0b\uff0cWLE \u7684\u5e73\u5747\u662f\u4ed6\u7684\u771f\u5206\u6578 \\(T = E[\\hat{\\theta} \\mid \\theta]\\)\uff1b",
            # 原文：Bechger 信度是真分數的變異占 WLE 變異的比例。不需要重測資料：用題目參數和這一波估計的能力分布就能算出。
            "Bechger \u4fe1\u5ea6\u662f\u771f\u5206\u6578\u7684\u8b8a\u7570\u5360 WLE \u8b8a\u7570\u7684\u6bd4\u4f8b\u3002\u4e0d\u9700\u8981\u91cd\u6e2c\u8cc7\u6599\uff1a\u7528\u984c\u76ee\u53c3\u6578\u548c\u9019\u4e00\u6ce2\u4f30\u8a08\u7684\u80fd\u529b\u5206\u5e03\u5c31\u80fd\u7b97\u51fa\u3002",
-           # 原文：論文報這個。常見的參考是 | 以上適合比較團體、 | 以上才適合拿個人分數做決定
-           "\u8ad6\u6587\u5831\u9019\u500b\u3002\u5e38\u898b\u7684\u53c3\u8003\u662f .70 \u4ee5\u4e0a\u9069\u5408\u6bd4\u8f03\u5718\u9ad4\u3001.90 \u4ee5\u4e0a\u624d\u9069\u5408\u62ff\u500b\u4eba\u5206\u6578\u505a\u6c7a\u5b9a",
+           # 原文：用能力值（WLE）時，論文報這個（我們建議的做法；用原始總分時報 ω）。常見的參考是 | 以上適合比較團體、 | 以上才適合拿個人分數做決定
+           "\u7528\u80fd\u529b\u503c\uff08WLE\uff09\u6642\uff0c\u8ad6\u6587\u5831\u9019\u500b\uff08\u6211\u5011\u5efa\u8b70\u7684\u505a\u6cd5\uff1b\u7528\u539f\u59cb\u7e3d\u5206\u6642\u5831 \u03c9\uff09\u3002\u5e38\u898b\u7684\u53c3\u8003\u662f .70 \u4ee5\u4e0a\u9069\u5408\u6bd4\u8f03\u5718\u9ad4\u3001.90 \u4ee5\u4e0a\u624d\u9069\u5408\u62ff\u500b\u4eba\u5206\u6578\u505a\u6c7a\u5b9a",
            # 原文：（ | ）。比 | 低的波次，論文裡照樣報告並說明；
            "\uff08Nunnally & Bernstein, 1994\uff09\u3002\u6bd4 .70 \u4f4e\u7684\u6ce2\u6b21\uff0c\u8ad6\u6587\u88e1\u7167\u6a23\u5831\u544a\u4e26\u8aaa\u660e\uff1b",
            # 原文：能力值當預測變項時用 | 校正。
@@ -1483,8 +1479,12 @@ kitsui_simple_glossary <- function() {
     "McDonald's \u03c9\uff08omega total; McDonald, 1999\uff09",
     # 原文：用單因素模式的因素負荷量 \\(\\lambda_i\\) 與獨特變異 \\(\\psi_i\\) 算的信度，不假設每一題的負荷量相同
     paste0("\u7528\u55ae\u56e0\u7d20\u6a21\u5f0f\u7684\u56e0\u7d20\u8ca0\u8377\u91cf \\(\\lambda_i\\) \u8207\u7368\u7279\u8b8a\u7570 \\(\\psi_i\\) \u7b97\u7684\u4fe1\u5ea6\uff0c\u4e0d\u5047\u8a2d\u6bcf\u4e00\u984c\u7684\u8ca0\u8377\u91cf\u76f8\u540c",
-           # 原文：（α 假設相同）。這裡用相關矩陣估計，人和 α 一樣是每一題都有作答的人。
-           "\uff08\u03b1 \u5047\u8a2d\u76f8\u540c\uff09\u3002\u9019\u88e1\u7528\u76f8\u95dc\u77e9\u9663\u4f30\u8a08\uff0c\u4eba\u548c \u03b1 \u4e00\u6a23\u662f\u6bcf\u4e00\u984c\u90fd\u6709\u4f5c\u7b54\u7684\u4eba\u3002"),
+           # 原文：（α 假設相同）。這裡和 JASP 一樣：單因素模式在共變數矩陣上用最大概似估計，題目當連續變項，
+           "\uff08\u03b1 \u5047\u8a2d\u76f8\u540c\uff09\u3002\u9019\u88e1\u548c JASP \u4e00\u6a23\uff1a\u55ae\u56e0\u7d20\u6a21\u5f0f\u5728\u5171\u8b8a\u6578\u77e9\u9663\u4e0a\u7528\u6700\u5927\u6982\u4f3c\u4f30\u8a08\uff0c\u984c\u76ee\u7576\u9023\u7e8c\u8b8a\u9805\uff0c",
+           # 原文：所以是原始分數直接加總的信度；人和 α 一樣是每一題都有作答的人。題目是次序類別時，也有類別的 ω
+           "\u6240\u4ee5\u662f\u539f\u59cb\u5206\u6578\u76f4\u63a5\u52a0\u7e3d\u7684\u4fe1\u5ea6\uff1b\u4eba\u548c \u03b1 \u4e00\u6a23\u662f\u6bcf\u4e00\u984c\u90fd\u6709\u4f5c\u7b54\u7684\u4eba\u3002\u984c\u76ee\u662f\u6b21\u5e8f\u985e\u5225\u6642\uff0c\u4e5f\u6709\u985e\u5225\u7684 \u03c9",
+           # 原文：（Green & Yang, 2009），這裡沒有算。
+           "\uff08Green & Yang, 2009\uff09\uff0c\u9019\u88e1\u6c92\u6709\u7b97\u3002"),
     "\\omega = \\frac{(\\sum_i \\lambda_i)^2}{(\\sum_i \\lambda_i)^2 + \\sum_i \\psi_i}",
     # 原文：單指標信度校正（single-indicator reliability correction, SI; Savalei, 2019）
     "\u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08single-indicator reliability correction, SI; Savalei, 2019\uff09",

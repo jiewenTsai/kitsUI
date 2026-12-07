@@ -21,7 +21,7 @@ Imports:
     haven,
     jsonlite,
     kitDesign (>= 0.8.0),
-    kits (>= 1.0.0),
+    kits (>= 1.0.2),
     lavaan,
     patchwork,
     plotly,
