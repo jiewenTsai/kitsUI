@@ -151,7 +151,8 @@ test_that("測驗資訊分頁：還沒算時是說明；算好後有表、提醒
                 "ability_t1 是 G1、ability_t2 是 G2", "照你要做的分析選語法檔", "y ~ trait", "自我迴歸潛在軌跡模式（ALT; Bollen",
                 "G4 不做 SI，原因見 si.R", "G4 滿分 25%，這一波不做校正",
                 "縱貫分析：", "G1、G2、G3 可以放進成長模式；G4 不建議（原因見下面的【要處理】）", "【要處理】", "名詞小辭典",
-                "文獻上一般的做法：用原始總分，報 omega", "我們建議的做法", "類別的 ω（Green", "這不代表測驗壞掉")) {
+                "用原始總分時：文獻上常報 alpha（例如 Benckwitz et al., 2023）", "報 ability_rel，也就是估計能力值的信度（Bechger et al., 2003）",
+                "一個分數配一個信度", "Schumacher et al. (2025)", "Lewandowsky, S., Gignac", "類別的 ω（Green", "這不代表測驗壞掉")) {
       expect_match(html, s, fixed = TRUE)
     }
     # 結構效度按了才算
@@ -161,14 +162,14 @@ test_that("測驗資訊分頁：還沒算時是說明；算好後有表、提醒
     expect_match(output$validity_block$html, "TLI 大於 1 是正常的", fixed = TRUE)
     expect_equal(kit_test_dl_csv(output, session, "dl_validity")$wave, c("G1", "G2", "G3", "G4"))
     expect_false(grepl("橘色", html, fixed = TRUE))
-    # wle_rel 在 alpha 前面
-    expect_lt(regexpr("wle_rel", output$table), regexpr("alpha", output$table))
-    for (s in c("n_items", "floor", "ceiling", "alpha", "omega", "separation", "wle_rel", "error_var", "25%")) {
+    # ability_rel 在 alpha 前面
+    expect_lt(regexpr("ability_rel", output$table), regexpr("alpha", output$table))
+    for (s in c("n_items", "floor", "ceiling", "alpha", "omega", "separation", "ability_rel", "error_var", "25%")) {
       expect_match(output$table, s, fixed = TRUE)
     }
     d <- kit_test_dl_csv(output, session, "dl_testinfo")
     expect_equal(nrow(d), 4)
-    expect_true(all(c("wle_rel", "error_var", "var_wle", "latent_sd") %in% names(d)))
+    expect_true(all(c("ability_rel", "error_var", "var_wle", "latent_sd") %in% names(d)))
     # 結果換了，舊的結構效度不再顯示
     res(kitsui_simple_run(kitsui_simple_prepare(kitsui_simple_demo(), "id", "wave", paste0("emo", 1:5))))
     session$flushReact()
@@ -219,7 +220,7 @@ test_that("結果頁不再計分一次；排除題目時信度等到要看才算
   })
 })
 
-test_that("名詞小辭典每個名詞只在一頁；簡易模式有 Mplus 語法；wle_rel、error_var 到小數第四位", {
+test_that("名詞小辭典每個名詞只在一頁；簡易模式有 Mplus 語法；ability_rel、error_var 到小數第四位", {
   g <- kitsui_simple_glossary()
   expect_setequal(unique(g$page), c("simple", "testinfo"))
   expect_false(any(duplicated(g$term)))
@@ -246,9 +247,9 @@ test_that("名詞小辭典每個名詞只在一頁；簡易模式有 Mplus 語�
   expect_true(all(nchar(strsplit(m4, "\n")[[1]], type = "width") <= 70))
   expect_match(m, "和 growth.R 相同", fixed = TRUE)
   expect_match(m, "scores[[\"ability_t4\"]]", fixed = TRUE)
-  d <- testinfo_display(data.frame(wave = "G1", n_items = 5, n = 4, floor = 0, ceiling = .1, wle_rel = .61953,
+  d <- testinfo_display(data.frame(wave = "G1", n_items = 5, n = 4, floor = 0, ceiling = .1, ability_rel = .61953,
                                    error_var = NA_real_, var_wle = 1.30213, alpha = .6, omega = .6, separation = .5, time = 1))
-  expect_equal(d$wle_rel, structure("0.6195", kit_right = TRUE))
+  expect_equal(d$ability_rel, structure("0.6195", kit_right = TRUE))
   expect_true(is.na(d$error_var))
   expect_equal(kit_table_align(d), "lrrllrrrrrr")
 })
@@ -266,7 +267,7 @@ test_that("si.R 是只留截距的 ALT 加 SI：不建議的波次不做 SI；�
   for (t in 2:4) f[, t] <- .4 * f[, t - 1] + trait + rnorm(n, 0, sqrt(.5))
   scores <- as.data.frame(f + matrix(rnorm(n * 4, 0, sqrt(.45)), n))
   names(scores) <- paste0("ability_t", 1:4)
-  rl <- data.frame(time = 1:4, wave = paste0("G", 1:4), wle_rel = .7, var_wle = 1.5, error_var = rep(.45, 4),
+  rl <- data.frame(time = 1:4, wave = paste0("G", 1:4), ability_rel = .7, var_wle = 1.5, error_var = rep(.45, 4),
                    n_items = 5, floor = 0, ceiling = c(.02, .03, .05, .25))
   avoid <- kitsui_simple_growth_avoid(rl)
   code <- kitsui_simple_si_code(rl, TRUE, avoid)
@@ -339,7 +340,7 @@ test_that("si.R 是只留截距的 ALT 加 SI：不建議的波次不做 SI；�
 })
 
 test_that("第四輪：si.R 有不建議的波次、CSV 到小數第四位、信度和 .70 比、SI 選檔表", {
-  rl <- data.frame(time = 1:4, wave = paste0("G", 1:4), wle_rel = c(.53, .6, .62, .66), var_wle = 1.3,
+  rl <- data.frame(time = 1:4, wave = paste0("G", 1:4), ability_rel = c(.53, .6, .62, .66), var_wle = 1.3,
                    error_var = c(.6, .5, .5, .45), n_items = 5, floor = 0, ceiling = c(.02, .03, .05, .25))
   si <- kitsui_simple_si_code(rl, TRUE, kitsui_simple_growth_avoid(rl))
   expect_match(si, "（原因見「測驗資訊」分頁）：ability_t4", fixed = TRUE)
@@ -355,7 +356,7 @@ test_that("第四輪：si.R 有不建議的波次、CSV 到小數第四位、信
   expect_true(all(nchar(strsplit(si, "\n")[[1]], type = "width") <= 70))
   expect_equal(testinfo_csv(data.frame(ceiling = 0.027512345, n = 4L))$ceiling, 0.0275)
   html <- as.character(simple_reliability_ui(list(reliability = rl)))
-  expect_match(html, "WLE 估計值信度 .53 到 .66，都低於常用的 .70", fixed = TRUE)
+  expect_match(html, "估計能力值的信度 .53 到 .66，都低於常用的 .70", fixed = TRUE)
   expect_match(as.character(si_choice_ui()), "si_mplus.R", fixed = TRUE)
   expect_match(paste(kitsui_simple_si_method()$zh), "以能力值當預測變項時", fixed = TRUE)
   expect_no_match(paste(kitsui_simple_si_method()$zh, kitsui_simple_si_method()$en), "題庫|item bank")
@@ -382,4 +383,38 @@ test_that("欄很多的檔：題目不先勾；「勾開頭是這個的欄」一
   })
   # 選的欄：開頭相同、像分數
   expect_equal(simple_prefix_cols(d, "dep", c("id", "wave")), paste0("dep", 1:30))
+})
+
+test_that("測驗資訊的說明不寫「模擬研究支持」，文獻清單每一筆在說明裡都有引用", {
+  html <- as.character(testinfo_report_ui())
+  expect_false(grepl("模擬研究", html, fixed = TRUE))
+  expect_false(grepl("我們建議", html, fixed = TRUE))
+  first <- sub(",.*", "", KITSUI_TESTINFO_REFS)
+  for (a in first) expect_match(html, paste0(a, " et al."), fixed = TRUE)
+  expect_equal(sum(gregexpr("<li>", html, fixed = TRUE)[[1]] > 0), 2 + length(KITSUI_TESTINFO_REFS) + 2)
+})
+
+test_that("換資料時清掉上一個檔的遺漏值代碼；SPSS 標成遺漏的代碼直接填進去", {
+  skip_if_not_installed("haven")
+  rec <- new.env(); rec$sent <- character(0)
+  local_mocked_bindings(updateTextInput = function(session, inputId, label = NULL, value = NULL, placeholder = NULL) {
+    if (identical(inputId, "missing")) rec$sent <- c(rec$sent, value)
+  }, .package = "shiny")
+  set.seed(1)
+  d <- data.frame(id = 1:40, emo1 = sample(0:3, 40, TRUE), emo2 = sample(0:3, 40, TRUE))
+  d$emo1[1:2] <- 99
+  d$emo1 <- haven::labelled(d$emo1, c("沒有" = 0, "拒答" = 99))
+  sav_path <- tempfile(fileext = ".sav")
+  haven::write_sav(d, sav_path)
+  csv_path <- tempfile(fileext = ".csv")
+  utils::write.csv(data.frame(id = 1:40, emo1 = 0:1, emo2 = 1:0), csv_path, row.names = FALSE)
+  shiny::testServer(mod_simple_server, {
+    session$setInputs(source = "upload", file = data.frame(name = "a.sav", datapath = sav_path))
+    expect_equal(utils::tail(rec$sent, 1), "99")
+    expect_match(output$upload_info$html, "已經填進下面的「遺漏值代碼」", fixed = TRUE)
+    session$setInputs(file = data.frame(name = "b.csv", datapath = csv_path))
+    expect_equal(utils::tail(rec$sent, 1), "")
+    session$setInputs(source = "demo")
+    expect_equal(utils::tail(rec$sent, 1), "")
+  })
 })

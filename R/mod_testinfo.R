@@ -1,6 +1,6 @@
 # 測驗資訊：題數、人數、地板、天花板、各類信度、結構效度，和單指標信度校正（SI）的語法。
 # 資料來源是簡易模式算好的結果（mod_simple_server() 傳回的 full；計算在 pipeline_simple.R）。
-# 只有能力值與 SE 的分數檔算不出 WLE 估計值信度（要題目參數與逐題作答），所以不收分數檔。
+# 只有能力值與 SE 的分數檔算不出估計能力值的信度（要題目參數與逐題作答），所以不收分數檔。
 
 #' @noRd
 mod_testinfo_ui <- function(id) {
@@ -109,8 +109,8 @@ testinfo_body_ui <- function(ns, res) {
       testinfo_wave_map(rl), "\u3002"
     )),
     if (si_ok) kitDesign::kit_code(kitsui_simple_si_code(rl, res$prep$has_wave, kitsui_simple_growth_avoid(rl)), label = "si.R") else
-      # 原文：這一次的 WLE 估計值信度算不出來，所以沒有 SI 的語法。
-      shiny::tags$p(class = "kit-hint", "\u9019\u4e00\u6b21\u7684 WLE \u4f30\u8a08\u503c\u4fe1\u5ea6\u7b97\u4e0d\u51fa\u4f86\uff0c\u6240\u4ee5\u6c92\u6709 SI \u7684\u8a9e\u6cd5\u3002"),
+      # 原文：這一次的估計能力值的信度算不出來，所以沒有 SI 的語法。
+      shiny::tags$p(class = "kit-hint", "\u9019\u4e00\u6b21\u7684\u4f30\u8a08\u80fd\u529b\u503c\u7684\u4fe1\u5ea6\u7b97\u4e0d\u51fa\u4f86\uff0c\u6240\u4ee5\u6c92\u6709 SI \u7684\u8a9e\u6cd5\u3002"),
     if (si_ok && nrow(rl) > 1) si_model_ui(rl),
     # 原文：的方法段落範本（用了 | 才貼）
     kitDesign::kit_detail("SI \u7684\u65b9\u6cd5\u6bb5\u843d\u7bc4\u672c\uff08\u7528\u4e86 si.R \u624d\u8cbc\uff09", simple_method_ui(kitsui_simple_si_method(rl))),
@@ -119,34 +119,90 @@ testinfo_body_ui <- function(ns, res) {
   )
 }
 
-# 表下面的說明：兩種分數、各自報哪一個信度
+# Literature for the reliability hint on the test information tab (not in the method text)
+KITSUI_TESTINFO_REFS <- c(
+  # 原文：Benckwitz, L., Kohl, K., Roloff, J., Lüdtke, O., & Guill, K. (2023). Reciprocal relationships
+  benckwitz = paste0("Benckwitz, L., Kohl, K., Roloff, J., L\u00fcdtke, O., & Guill, K. (2023). Reciprocal relationships ",
+                     # 原文：between parental and scholastic homework assistance and students’ academic functioning at
+                     "between parental and scholastic homework assistance and students\u2019 academic functioning at ",
+                     "elementary school. Frontiers in Psychology, 14, 1106362. https://doi.org/10.3389/fpsyg.2023.1106362"),
+  # 原文：Kvasková, L., Hlaďo, P., Palíšek, P., Šašinka, V., Hirschi, A., Ježek, S., & Macek, P. (2023).
+  kvaskova = paste0("Kvaskov\u00e1, L., Hla\u010fo, P., Pal\u00ed\u0161ek, P., \u0160a\u0161inka, V., Hirschi, A., Je\u017eek, S., & Macek, P. (2023). ",
+                    # 原文：A longitudinal study of relationships between vocational graduates’ career adaptability,
+                    "A longitudinal study of relationships between vocational graduates\u2019 career adaptability, ",
+                    "career decision-making self-efficacy, vocational identity clarity, and life satisfaction. ",
+                    # 原文：Journal of Career Assessment, 31, 27–49. https://doi.org/10.1177/10690727221084106
+                    "Journal of Career Assessment, 31, 27\u201349. https://doi.org/10.1177/10690727221084106"),
+  marino = paste0("Marino, C., Zagaria, A., Casale, S., Vieno, A., Canale, N., Franceschini, C., Mansueto, G., & ",
+                  "Spada, M. M. (2025). Restless minds, restless nights: A 2-wave preliminary study on the ",
+                  "associations between sleep quality, negative metacognitions and problematic smartphone use. ",
+                  # 原文：Journal of Behavioral Addictions, 14(2), 1107–1113. https://doi.org/10.1556/2006.2025.00055
+                  "Journal of Behavioral Addictions, 14(2), 1107\u20131113. https://doi.org/10.1556/2006.2025.00055"),
+  lewandowsky = paste0("Lewandowsky, S., Gignac, G. E., & Oberauer, K. (2013). The role of conspiracist ideation and ",
+                       "worldviews in predicting rejection of science. PLoS ONE, 8(10), e75637. ",
+                       "https://doi.org/10.1371/journal.pone.0075637"),
+  tanaka = paste0("Tanaka, A., Tamura, A., Ishii, R., Ishikawa, S., Nakazato, N., Ohtani, K., Sakaki, M., ",
+                  "Suzuki, T., & Murayama, K. (2023). Longitudinal association between maternal autonomy support ",
+                  # 原文：and controlling parenting and adolescents’ depressive symptoms. Journal of Youth and
+                  "and controlling parenting and adolescents\u2019 depressive symptoms. Journal of Youth and ",
+                  # 原文：Adolescence, 52, 1058–1073. https://doi.org/10.1007/s10964-022-01722-1
+                  "Adolescence, 52, 1058\u20131073. https://doi.org/10.1007/s10964-022-01722-1"),
+  hoffmann = paste0("Hoffmann, L., Hilger, N., Riolino, E., Lenz, A., & Banse, R. (2023). Partner support and ",
+                    "relationship quality as potential resources for childbirth and the transition to parenthood. ",
+                    "BMC Pregnancy and Childbirth, 23(1), 435. https://doi.org/10.1186/s12884-023-05748-6"),
+  schmid = paste0("Schmid, J., Conzelmann, A., Engel, R., Kuettel, A., & Schmid, M. J. (2023). Retirement from ",
+                  "elite sport and self-esteem: A longitudinal study over 12 years. Frontiers in Psychology, 14, ",
+                  "1176573. https://doi.org/10.3389/fpsyg.2023.1176573"),
+  # 原文：Schumacher, A., Kammerer, Y., Scharinger, C., Gottschling, S., Hübner, N., Tibus, M., Kasneci, E.,
+  schumacher = paste0("Schumacher, A., Kammerer, Y., Scharinger, C., Gottschling, S., H\u00fcbner, N., Tibus, M., Kasneci, E., ",
+                      "Appel, T., Gerjets, P., & Bardach, L. (2025). How do intellectually curious and interested ",
+                      "people learn and attain knowledge? A focus on behavioral traces of information seeking. ",
+                      "European Journal of Personality, 40, 87\u2013110. https://doi.org/10.1177/08902070241309124")
+)
+
+# How to report reliability: the raw total score (alpha, omega) or the WLE (reliability of the
+# estimated abilities), each with the literature behind it, then the full references
 testinfo_report_ui <- function() {
+  refs <- sort(unname(c(KITSUI_TESTINFO_REFS, KITSUI_SIMPLE_REFS[c("bechger", "green_yang")])))
   shiny::tags$div(
     class = "kit-hint",
     # 原文：n_items 是題數，n 是人數，floor、ceiling 是 0 分與滿分的比例。信度照你用的分數選一種報，論文寫兩位小數（例如 .62）：
     shiny::tags$p("n_items \u662f\u984c\u6578\uff0cn \u662f\u4eba\u6578\uff0cfloor\u3001ceiling \u662f 0 \u5206\u8207\u6eff\u5206\u7684\u6bd4\u4f8b\u3002\u4fe1\u5ea6\u7167\u4f60\u7528\u7684\u5206\u6578\u9078\u4e00\u7a2e\u5831\uff0c\u8ad6\u6587\u5beb\u5169\u4f4d\u5c0f\u6578\uff08\u4f8b\u5982 .62\uff09\uff1a"),
     shiny::tags$ol(
       shiny::tags$li(
-        # 原文：文獻上一般的做法：用原始總分，報 omega（ω total，題目當連續變項）。alpha 最常見，也列出來。
-        "\u6587\u737b\u4e0a\u4e00\u822c\u7684\u505a\u6cd5\uff1a\u7528\u539f\u59cb\u7e3d\u5206\uff0c\u5831 omega\uff08\u03c9 total\uff0c\u984c\u76ee\u7576\u9023\u7e8c\u8b8a\u9805\uff09\u3002alpha \u6700\u5e38\u898b\uff0c\u4e5f\u5217\u51fa\u4f86\u3002",
-        # 原文：這兩個只用每一題都有作答的人（人數在下載的 CSV 的 n_complete 欄）。
-        "\u9019\u5169\u500b\u53ea\u7528\u6bcf\u4e00\u984c\u90fd\u6709\u4f5c\u7b54\u7684\u4eba\uff08\u4eba\u6578\u5728\u4e0b\u8f09\u7684 CSV \u7684 n_complete \u6b04\uff09\u3002",
+        # 原文：用原始總分時：文獻上常報 alpha（例如 Benckwitz et al., 2023）或 omega（例如 Kvasková et al., 2023; Marino et al., 2025）；
+        "\u7528\u539f\u59cb\u7e3d\u5206\u6642\uff1a\u6587\u737b\u4e0a\u5e38\u5831 alpha\uff08\u4f8b\u5982 Benckwitz et al., 2023\uff09\u6216 omega\uff08\u4f8b\u5982 Kvaskov\u00e1 et al., 2023; Marino et al., 2025\uff09\uff1b",
+        # 原文：為什麼用 omega 而不用 alpha，見 Lewandowsky et al. (2013)。這裡的 omega 是 ω total（題目當連續變項）。
+        "\u70ba\u4ec0\u9ebc\u7528 omega \u800c\u4e0d\u7528 alpha\uff0c\u898b Lewandowsky et al. (2013)\u3002\u9019\u88e1\u7684 omega \u662f \u03c9 total\uff08\u984c\u76ee\u7576\u9023\u7e8c\u8b8a\u9805\uff09\u3002",
+        # 原文：兩個都只用每一題都有作答的人（人數在下載的 CSV 的 n_complete 欄）。
+        "\u5169\u500b\u90fd\u53ea\u7528\u6bcf\u4e00\u984c\u90fd\u6709\u4f5c\u7b54\u7684\u4eba\uff08\u4eba\u6578\u5728\u4e0b\u8f09\u7684 CSV \u7684 n_complete \u6b04\uff09\u3002",
         # 原文：註：題目是次序類別時，也有類別的 ω（Green & Yang, 2009），這裡沒有算。
         shiny::tags$small(class = "d-block", "\u8a3b\uff1a\u984c\u76ee\u662f\u6b21\u5e8f\u985e\u5225\u6642\uff0c\u4e5f\u6709\u985e\u5225\u7684 \u03c9\uff08Green & Yang, 2009\uff09\uff0c\u9019\u88e1\u6c92\u6709\u7b97\u3002")
       ),
       shiny::tags$li(
-        # 原文：我們建議的做法（有模擬研究支持）：用能力值（WLE，下載的 ability 欄），報 wle_rel（WLE 估計值信度）。
-        "\u6211\u5011\u5efa\u8b70\u7684\u505a\u6cd5\uff08\u6709\u6a21\u64ec\u7814\u7a76\u652f\u6301\uff09\uff1a\u7528\u80fd\u529b\u503c\uff08WLE\uff0c\u4e0b\u8f09\u7684 ability \u6b04\uff09\uff0c\u5831 wle_rel\uff08WLE \u4f30\u8a08\u503c\u4fe1\u5ea6\uff09\u3002",
-        # 原文：缺答的人也算得到。separation 只當參考。
-        "\u7f3a\u7b54\u7684\u4eba\u4e5f\u7b97\u5f97\u5230\u3002separation \u53ea\u7576\u53c3\u8003\u3002"
+        # 原文：用能力值（WLE，下載的 ability 欄）時：報 ability_rel，也就是估計能力值的信度（Bechger et al., 2003），
+        "\u7528\u80fd\u529b\u503c\uff08WLE\uff0c\u4e0b\u8f09\u7684 ability \u6b04\uff09\u6642\uff1a\u5831 ability_rel\uff0c\u4e5f\u5c31\u662f\u4f30\u8a08\u80fd\u529b\u503c\u7684\u4fe1\u5ea6\uff08Bechger et al., 2003\uff09\uff0c",
+        # 原文：由題目參數和這一波的能力分布算出，缺答的人也算得到。對 IRT 能力值做單指標校正的例子見 Schumacher et al. (2025)。
+        "\u7531\u984c\u76ee\u53c3\u6578\u548c\u9019\u4e00\u6ce2\u7684\u80fd\u529b\u5206\u5e03\u7b97\u51fa\uff0c\u7f3a\u7b54\u7684\u4eba\u4e5f\u7b97\u5f97\u5230\u3002\u5c0d IRT \u80fd\u529b\u503c\u505a\u55ae\u6307\u6a19\u6821\u6b63\u7684\u4f8b\u5b50\u898b Schumacher et al. (2025)\u3002",
+        # 原文：separation（用標準誤平均算的信度）只當參考。
+        "separation\uff08\u7528\u6a19\u6e96\u8aa4\u5e73\u5747\u7b97\u7684\u4fe1\u5ea6\uff09\u53ea\u7576\u53c3\u8003\u3002"
       )
     ),
+    # 原文：一個分數配一個信度：總分配 omega，WLE 配估計能力值的信度。文獻上也有人把信度直接固定成 .80 或 .90
+    # 原文：（Tanaka et al., 2023; Hoffmann et al., 2023; Schmid et al., 2023），但很少說明為什麼選這個數字。
+    shiny::tags$p(paste0("\u4e00\u500b\u5206\u6578\u914d\u4e00\u500b\u4fe1\u5ea6\uff1a\u7e3d\u5206\u914d omega\uff0cWLE \u914d\u4f30\u8a08\u80fd\u529b\u503c\u7684\u4fe1\u5ea6\u3002\u6587\u737b\u4e0a\u4e5f\u6709\u4eba\u628a\u4fe1\u5ea6\u76f4\u63a5\u56fa\u5b9a\u6210 .80 \u6216 .90",
+                         "\uff08Tanaka et al., 2023; Hoffmann et al., 2023; Schmid et al., 2023\uff09\uff0c\u4f46\u5f88\u5c11\u8aaa\u660e\u70ba\u4ec0\u9ebc\u9078\u9019\u500b\u6578\u5b57\u3002")),
     # 原文：var_wle、error_var 給 SI 用（見下面）。各欄的意思見最下面的名詞小辭典。
-    shiny::tags$p("var_wle\u3001error_var \u7d66 SI \u7528\uff08\u898b\u4e0b\u9762\uff09\u3002\u5404\u6b04\u7684\u610f\u601d\u898b\u6700\u4e0b\u9762\u7684\u540d\u8a5e\u5c0f\u8fad\u5178\u3002")
+    shiny::tags$p("var_wle\u3001error_var \u7d66 SI \u7528\uff08\u898b\u4e0b\u9762\uff09\u3002\u5404\u6b04\u7684\u610f\u601d\u898b\u6700\u4e0b\u9762\u7684\u540d\u8a5e\u5c0f\u8fad\u5178\u3002"),
+    shiny::tags$details(
+      # 原文：文獻
+      shiny::tags$summary("\u6587\u737b"),
+      shiny::tags$ul(lapply(refs, shiny::tags$li))
+    )
   )
 }
 
-# 提醒：地板或天花板超過 15%（黃色）或 5%（一般）、題數少於 3 題、WLE 估計值信度低於 .5 的波次
+# 提醒：地板或天花板超過 15%（黃色）或 5%（一般）、題數少於 3 題、估計能力值的信度低於 .5 的波次
 testinfo_warning_ui <- function(rl) {
   issues <- kitsui_testinfo_issues(rl)
   shiny::tagList(
@@ -184,9 +240,9 @@ testinfo_warning_ui <- function(rl) {
       warn = TRUE
     ),
     if (length(issues$low) > 0) kitDesign::kit_callout(
-      # 原文：WLE 估計值信度低於 .5： | 、 | 。
-      # 原文：【要小心】WLE 估計值信度低於 .5：
-      shiny::tags$strong("\u3010\u8981\u5c0f\u5fc3\u3011WLE \u4f30\u8a08\u503c\u4fe1\u5ea6\u4f4e\u65bc .5\uff1a"), paste0(paste(issues$low, collapse = "\u3001"), "\u3002"),
+      # 原文：估計能力值的信度低於 .5： | 、 | 。
+      # 原文：【要小心】估計能力值的信度低於 .5：
+      shiny::tags$strong("\u3010\u8981\u5c0f\u5fc3\u3011\u4f30\u8a08\u80fd\u529b\u503c\u7684\u4fe1\u5ea6\u4f4e\u65bc .5\uff1a"), paste0(paste(issues$low, collapse = "\u3001"), "\u3002"),
       # 原文：這些波次的分數誤差大，個人的分數要小心解釋。
       "\u9019\u4e9b\u6ce2\u6b21\u7684\u5206\u6578\u8aa4\u5dee\u5927\uff0c\u500b\u4eba\u7684\u5206\u6578\u8981\u5c0f\u5fc3\u89e3\u91cb\u3002",
       warn = TRUE
@@ -213,11 +269,11 @@ testinfo_summary_ui <- function(rl) {
 testinfo_display <- function(rl) {
   d <- rl |>
     dplyr::mutate(floor = kitsui_pct(.data$floor), ceiling = kitsui_pct(.data$ceiling)) |>
-    dplyr::select("wave", "n_items", "n", "floor", "ceiling", "wle_rel", "alpha", "omega", "separation",
+    dplyr::select("wave", "n_items", "n", "floor", "ceiling", "ability_rel", "alpha", "omega", "separation",
                   "var_wle", "error_var")
   if (all(!nzchar(d$wave))) d$wave <- NULL
   # 信度與 SI 的欄都寫到小數第四位（同一張表位數一致；論文寫兩位）
-  for (v in c("wle_rel", "alpha", "omega", "separation", "var_wle", "error_var")) d[[v]] <- kit_fixed(d[[v]], 4)
+  for (v in c("ability_rel", "alpha", "omega", "separation", "var_wle", "error_var")) d[[v]] <- kit_fixed(d[[v]], 4)
   d
 }
 

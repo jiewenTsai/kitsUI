@@ -204,11 +204,19 @@ mod_simple_server <- function(id) {
                              kitDesign::kit_num(ncol(r$data)))
         )),
         if (length(miss) > 0) shiny::tags$small(class = "kit-hint d-block", sprintf(
-          # 原文：SPSS 檔的值標籤把 %s 標成遺漏（例如「遺漏值」「拒答」），但讀進來仍然是數字。題目欄有這些數字時，填在下面的「遺漏值代碼」。
-          "SPSS \u6a94\u7684\u503c\u6a19\u7c64\u628a %s \u6a19\u6210\u907a\u6f0f\uff08\u4f8b\u5982\u300c\u907a\u6f0f\u503c\u300d\u300c\u62d2\u7b54\u300d\uff09\uff0c\u4f46\u8b80\u9032\u4f86\u4ecd\u7136\u662f\u6578\u5b57\u3002\u984c\u76ee\u6b04\u6709\u9019\u4e9b\u6578\u5b57\u6642\uff0c\u586b\u5728\u4e0b\u9762\u7684\u300c\u907a\u6f0f\u503c\u4ee3\u78bc\u300d\u3002",
+          # 原文：SPSS 檔的值標籤把 %s 標成遺漏（例如「遺漏值」「拒答」），但讀進來仍然是數字。已經填進下面的「遺漏值代碼」；不是遺漏的話請刪掉。
+          "SPSS \u6a94\u7684\u503c\u6a19\u7c64\u628a %s \u6a19\u6210\u907a\u6f0f\uff08\u4f8b\u5982\u300c\u907a\u6f0f\u503c\u300d\u300c\u62d2\u7b54\u300d\uff09\uff0c\u4f46\u8b80\u9032\u4f86\u4ecd\u7136\u662f\u6578\u5b57\u3002\u5df2\u7d93\u586b\u9032\u4e0b\u9762\u7684\u300c\u907a\u6f0f\u503c\u4ee3\u78bc\u300d\uff1b\u4e0d\u662f\u907a\u6f0f\u7684\u8a71\u8acb\u522a\u6389\u3002",
           # 原文：、
           paste(utils::head(miss, 8), collapse = "\u3001")))
       )
+    })
+
+    # 換資料（換檔、換成示範資料）時清掉上一個檔的遺漏值代碼；SPSS 檔的值標籤標成遺漏的
+    # 代碼（90 以上或負的）直接填進去
+    shiny::observeEvent(raw(), {
+      r <- raw()
+      miss <- if (identical(input$source, "upload") && is.null(r$error)) kitsui_sav_missing_codes(r$data)
+      shiny::updateTextInput(session, "missing", value = paste(miss, collapse = ", "))
     })
 
     # 欄位：預設照猜的；換資料時重來
@@ -742,14 +750,14 @@ simple_growth_ui <- function(res, rl = res$reliability) {
 simple_reliability_ui <- function(res) {
   rl <- res$reliability
   r2 <- \(x) sub("^(-?)0\\.", "\\1.", sprintf("%.2f", x))
-  m <- rl$wle_rel[!is.na(rl$wle_rel)]
+  m <- rl$ability_rel[!is.na(rl$ability_rel)]
   # 和常用的 .70 比（Nunnally & Bernstein, 1994；在測驗資訊的名詞小辭典）
   # 原文：，都低於常用的 | ，有的低於常用的
   low <- if (length(m) > 0 && all(m < .70)) "\uff0c\u90fd\u4f4e\u65bc\u5e38\u7528\u7684 .70" else if (any(m < .70)) "\uff0c\u6709\u7684\u4f4e\u65bc\u5e38\u7528\u7684 .70" else ""
   # 原文：（ | 信度 | ）
-  rng <- if (length(m) == 0) "" else if (length(m) == 1) sprintf("\uff08WLE \u4f30\u8a08\u503c\u4fe1\u5ea6 %s%s\uff09", r2(m), low) else
+  rng <- if (length(m) == 0) "" else if (length(m) == 1) sprintf("\uff08\u4f30\u8a08\u80fd\u529b\u503c\u7684\u4fe1\u5ea6 %s%s\uff09", r2(m), low) else
     # 原文：（各波次的 | 信度 | 到 | ）
-    sprintf("\uff08\u5404\u6ce2\u6b21\u7684 WLE \u4f30\u8a08\u503c\u4fe1\u5ea6 %s \u5230 %s%s\uff09", r2(min(m)), r2(max(m)), low)
+    sprintf("\uff08\u5404\u6ce2\u6b21\u7684\u4f30\u8a08\u80fd\u529b\u503c\u7684\u4fe1\u5ea6 %s \u5230 %s%s\uff09", r2(min(m)), r2(max(m)), low)
   # 5% 一級只在測驗資訊分頁提醒（很常見；這裡只列要小心的）
   # 多數波次都超過 15% 時是量表的特性，只在測驗資訊分頁說明（見 kitsui_extreme_scale_wide()）
   issues <- unlist(kitsui_testinfo_issues(rl)[c(if (!kitsui_extreme_scale_wide(rl)) "extreme", "few", "low")])
@@ -1058,9 +1066,9 @@ SIMPLE_ZIP_FILES <- c(
   # 原文：測驗資訊（每一波一列）： | 題數、 | 人數、 | 、 | 是 | 分與滿分的比例（ | ）、
   test_info.csv = paste0("\u6e2c\u9a57\u8cc7\u8a0a\uff08\u6bcf\u4e00\u6ce2\u4e00\u5217\uff09\uff1an_items \u984c\u6578\u3001n \u4eba\u6578\u3001floor\u3001ceiling \u662f 0 \u5206\u8207\u6eff\u5206\u7684\u6bd4\u4f8b\uff080.0275 = 2.8%\uff09\u3001",
                          # 原文：、 | 、 | 、 | 信度、 | （ | 、 | 用的人數）、
-                         "alpha\u3001omega\u3001separation\u3001wle_rel\uff08WLE \u4f30\u8a08\u503c\u4fe1\u5ea6\uff09\u3001n_complete\uff08\u03b1\u3001\u03c9 \u7528\u7684\u4eba\u6578\uff09\u3001",
+                         "alpha\u3001omega\u3001separation\u3001ability_rel\uff08\u4f30\u8a08\u80fd\u529b\u503c\u7684\u4fe1\u5ea6\uff09\u3001n_complete\uff08\u03b1\u3001\u03c9 \u7528\u7684\u4eba\u6578\uff09\u3001",
                          # 原文：、 | （模式估計的能力分布， | 信度用它算）、
-                         "latent_mean\u3001latent_sd\uff08\u6a21\u5f0f\u4f30\u8a08\u7684\u80fd\u529b\u5206\u5e03\uff0cWLE \u4f30\u8a08\u503c\u4fe1\u5ea6\u7528\u5b83\u7b97\uff09\u3001",
+                         "latent_mean\u3001latent_sd\uff08\u6a21\u5f0f\u4f30\u8a08\u7684\u80fd\u529b\u5206\u5e03\uff0c\u4f30\u8a08\u80fd\u529b\u503c\u7684\u4fe1\u5ea6\u7528\u5b83\u7b97\uff09\u3001",
                          # 原文：（能力值的變異數）、 | （ | 的誤差變異數）；小數四捨五入到第四位
                          "var_wle\uff08\u80fd\u529b\u503c\u7684\u8b8a\u7570\u6578\uff09\u3001error_var\uff08SI \u7684\u8aa4\u5dee\u8b8a\u7570\u6578\uff09\uff1b\u5c0f\u6578\u56db\u6368\u4e94\u5165\u5230\u7b2c\u56db\u4f4d"),
   # 原文：每人一列的能力值（id、ability_t1…、ability_se_t1…）：跑 SEM、成長模式用這個

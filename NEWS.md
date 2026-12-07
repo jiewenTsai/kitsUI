@@ -17,10 +17,22 @@
   (n_complete). A footnote says an ordinal omega (Green & Yang, 2009) exists but is not computed.
   (2) The way we recommend: the WLE abilities with the reliability of the WLE. separation stays as
   a reference.
-* Test information: the column `bechger` is now `wle_rel` (WLE 估計值信度, the reliability of the
-  WLE), on screen, in test_info.csv and in the zip. The texts say 「WLE 估計值信度」 instead of
-  「Bechger 信度」; the method paragraph still cites Bechger et al. (2003). Its place and values do
-  not change.
+* Test information: the column `bechger` is now `ability_rel` (估計能力值的信度, the reliability
+  of the estimated abilities), on screen, in test_info.csv and in the zip. The texts say
+  「估計能力值的信度」 instead of 「Bechger 信度」 (the software's "WLE reliability" is a different
+  number); the method paragraph still cites Bechger et al. (2003). Its place and values do not
+  change.
+* Test information: the hint cites the literature instead of "we recommend": studies that report
+  alpha or omega for the raw total score, why omega rather than alpha, an example of correcting IRT
+  abilities with a single indicator, and studies that fix the reliability at .80 or .90 without
+  saying why. One score, one reliability: the total score with omega, the WLE with the reliability
+  of the estimated abilities. The references are listed under 「文獻」.
+* Simple mode: changing the data (another file, or the demo) clears the missing-value codes of
+  the last file. For an SPSS file, the codes its value labels mark as missing (90 and above, or
+  negative) are filled in, and the note says so. Before, the codes of the last file stayed and
+  could blank valid values of the new one.
+* ① data page (demo data): the hint says to tick every wave (「全選」, as the manual) to do it in
+  one go, or M03 at 3 months only to practise adding one wave a round (task 2).
 * Test information: alpha and omega come from kits (1.0.2). omega is now fitted by maximum
   likelihood on the covariance matrix, so it is the reliability of the unweighted total score (as
   JASP's omega); before, it used the correlation matrix (the sum of standardized items), which

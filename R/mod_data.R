@@ -88,10 +88,10 @@ data_choices_ui <- function(ns) {
                                 "lan"),
       shiny::tags$small(
         class = "kit-hint",
-        # 原文：示範資料（KIT 的 M03、M36）第一回合建議：M03 只勾 3 個月。
-        "\u793a\u7bc4\u8cc7\u6599\uff08KIT \u7684 M03\u3001M36\uff09\u7b2c\u4e00\u56de\u5408\u5efa\u8b70\uff1aM03 \u53ea\u52fe 3 \u500b\u6708\u3002",
-        # 原文：M36 的第一回合勾 36 與 48 個月。
-        "M36 \u7684\u7b2c\u4e00\u56de\u5408\u52fe 36 \u8207 48 \u500b\u6708\u3002",
+        # 原文：示範資料（KIT 的 M03、M36）：想一次做完，照手冊把波次全勾（「全選」）。
+        "\u793a\u7bc4\u8cc7\u6599\uff08KIT \u7684 M03\u3001M36\uff09\uff1a\u60f3\u4e00\u6b21\u505a\u5b8c\uff0c\u7167\u624b\u518a\u628a\u6ce2\u6b21\u5168\u52fe\uff08\u300c\u5168\u9078\u300d\uff09\u3002",
+        # 原文：想練習一回合加一個波次（任務二）時，第一回合 M03 只勾 3 個月，M36 勾 36 與 48 個月，
+        "\u60f3\u7df4\u7fd2\u4e00\u56de\u5408\u52a0\u4e00\u500b\u6ce2\u6b21\uff08\u4efb\u52d9\u4e8c\uff09\u6642\uff0c\u7b2c\u4e00\u56de\u5408 M03 \u53ea\u52fe 3 \u500b\u6708\uff0cM36 \u52fe 36 \u8207 48 \u500b\u6708\uff0c",
         # 原文：之後每一回合加下一個波次。
         "\u4e4b\u5f8c\u6bcf\u4e00\u56de\u5408\u52a0\u4e0b\u4e00\u500b\u6ce2\u6b21\u3002"
       )
