@@ -34,7 +34,11 @@ links) and know no psychometrics.
 
 1. Upload a wide table: one row per person and occasion, one column per item (or use the demo data: four waves of
    emotion expression).
-2. Pick the id column, the wave column and the item columns.
+2. Pick the id column, the wave column and the item columns. With many columns, type the start of
+   the item names (for example emo) and press 「勾開頭是這個的欄」 (Tick the columns that start with
+   this). Missing-value codes (for example 99) go in 「遺漏值代碼」; a new file clears the codes of
+   the last one, and codes an SPSS file labels as missing (90 and above, or negative) are filled
+   in.
 3. Press 「開始計算」 (Start).
 
 All items are calibrated at once with the partial credit model (CML). Items not given in a wave are missing by design.
@@ -60,14 +64,17 @@ lavaan code for a latent growth model, with a method paragraph to paste), and �
 
 The tab 「測驗資訊」 (Test information), next to the simple mode, shows the result of the last run,
 one row per wave: items, persons, the shares of zero and perfect scores (floor and ceiling; a note
-above 5%, a warning above 15%), the reliability of the WLE (Bechger et al., 2003; `bechger` of
-`summary(item, data = )$reliability` in kits, computed from the item parameters and the estimated ability
-distribution of the wave, with no retest data; the one to report), and, as references only,
-Cronbach's α, McDonald's ω and the person separation reliability. It also gives the lavaan code
-for the single-indicator reliability correction (SI), with each error variance fixed at
-(1 − Bechger reliability) × Var(WLE), and a method paragraph. The Bechger reliability needs the
-item parameters and the item responses, so the tab takes only the simple-mode result, not a score
-file with abilities and SEs.
+above 5%, a warning above 15%), Cronbach's α and McDonald's ω of the raw total score (omega total
+from a one-factor model on the covariance matrix, as in JASP; both use the persons who answered
+every item, `n_complete`), the person separation reliability, and `ability_rel`, the reliability
+of the estimated abilities (Bechger et al., 2003; `bechger` of `summary(item, data = )$reliability`
+in kits, computed from the item parameters and the estimated ability distribution of the wave,
+with no retest data). One score, one reliability: report ω with the raw total score and
+`ability_rel` with the WLE. The hint under the table cites studies for each; separation is a
+reference only. The tab also gives the lavaan code for the single-indicator reliability
+correction (SI), with each error variance fixed at (1 − `ability_rel`) × Var(WLE), and a method
+paragraph. `ability_rel` needs the item parameters and the item responses, so the tab takes only
+the simple-mode result, not a score file with abilities and SEs.
 
 To compute the abilities, set 「計算能力值時用哪些題」 (Items used for the abilities) in part 2 to
 「全部的題都算」 (All items, the default) or 「排除某些題」 (Exclude some items), for example a common
