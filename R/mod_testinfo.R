@@ -1,4 +1,4 @@
-# 測驗資訊：題數、人數、地板、天花板、各類信度、結構效度，和單指標信度校正（SI）的語法。
+# 測驗資訊：題數、人數、地板、天花板、各類信度、建構效度，和單指標信度校正（SI）的語法。
 # 資料來源是簡易模式算好的結果（mod_simple_server() 傳回的 full；計算在 pipeline_simple.R）。
 # 只有能力值與 SE 的分數檔算不出估計能力值的信度（要題目參數與逐題作答），所以不收分數檔。
 
@@ -9,8 +9,8 @@ mod_testinfo_ui <- function(id) {
     kitDesign::kit_tab_guide(
       # 原文：看這份測驗在每一波測得準不準：題數、人數、0 分與滿分的比例（地板、天花板）、
       goal = paste0("\u770b\u9019\u4efd\u6e2c\u9a57\u5728\u6bcf\u4e00\u6ce2\u6e2c\u5f97\u6e96\u4e0d\u6e96\uff1a\u984c\u6578\u3001\u4eba\u6578\u30010 \u5206\u8207\u6eff\u5206\u7684\u6bd4\u4f8b\uff08\u5730\u677f\u3001\u5929\u82b1\u677f\uff09\u3001",
-                    # 原文：各類信度、結構效度（單向度），以及把能力值放進結構方程模式時的單指標信度校正（SI）語法。
-                    "\u5404\u985e\u4fe1\u5ea6\u3001\u7d50\u69cb\u6548\u5ea6\uff08\u55ae\u5411\u5ea6\uff09\uff0c\u4ee5\u53ca\u628a\u80fd\u529b\u503c\u653e\u9032\u7d50\u69cb\u65b9\u7a0b\u6a21\u5f0f\u6642\u7684\u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08SI\uff09\u8a9e\u6cd5\u3002"),
+                    # 原文：各類信度、建構效度（單向度），以及把能力值放進結構方程模式時的單指標信度校正（SI）語法。
+                    "\u5404\u985e\u4fe1\u5ea6\u3001\u5efa\u69cb\u6548\u5ea6\uff08\u55ae\u5411\u5ea6\uff09\uff0c\u4ee5\u53ca\u628a\u80fd\u529b\u503c\u653e\u9032\u7d50\u69cb\u65b9\u7a0b\u6a21\u5f0f\u6642\u7684\u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08SI\uff09\u8a9e\u6cd5\u3002"),
       steps = c(
         # 原文：先在「簡易模式」放資料、按「開始計算」。
         "\u5148\u5728\u300c\u7c21\u6613\u6a21\u5f0f\u300d\u653e\u8cc7\u6599\u3001\u6309\u300c\u958b\u59cb\u8a08\u7b97\u300d\u3002",
@@ -46,8 +46,8 @@ mod_testinfo_server <- function(id, simple) {
     validity <- shiny::reactiveVal(NULL)
     shiny::observeEvent(input$run_validity, {
       res <- shiny::req(simple())
-      # 原文：計算結構效度中…
-      v <- shiny::withProgress(message = "\u8a08\u7b97\u7d50\u69cb\u6548\u5ea6\u4e2d\u2026", value = 0.3,
+      # 原文：計算建構效度中…
+      v <- shiny::withProgress(message = "\u8a08\u7b97\u5efa\u69cb\u6548\u5ea6\u4e2d\u2026", value = 0.3,
                                kitsui_simple_validity_of(res))
       validity(list(res = res, v = v))
     })
@@ -60,8 +60,8 @@ mod_testinfo_server <- function(id, simple) {
       if (is.null(v)) validity_start_ui(ns) else validity_ui(ns, v)
     })
     output$validity <- kit_table(validity_display(shiny::req(current_validity())))
-    # 原文：下載結構效度（CSV）
-    output$dl_validity_ui <- render_download_csv(session, "dl_validity", "\u4e0b\u8f09\u7d50\u69cb\u6548\u5ea6\uff08CSV\uff09",
+    # 原文：下載建構效度（CSV）
+    output$dl_validity_ui <- render_download_csv(session, "dl_validity", "\u4e0b\u8f09\u5efa\u69cb\u6548\u5ea6\uff08CSV\uff09",
                                                  \() shiny::req(current_validity()), "structural_validity")
     # 原文：下載測驗資訊（CSV）
     output$dl_testinfo_ui <- render_download_csv(session, "dl_testinfo", "\u4e0b\u8f09\u6e2c\u9a57\u8cc7\u8a0a\uff08CSV\uff09",
@@ -285,20 +285,20 @@ testinfo_wave_map <- function(rl) {
   paste(sprintf("ability_t%d \u662f %s", rl$time, rl$wave), collapse = "\u3001")
 }
 
-# 結構效度（單向度）：提醒、表、說明、方法段落
-# 結構效度還沒算：說明和按鈕
+# 建構效度（單向度）：提醒、表、說明、方法段落
+# 建構效度還沒算：說明和按鈕
 validity_start_ui <- function(ns) {
   shiny::tagList(
-    # 原文：結構效度（單向度）
-    shiny::h4("\u7d50\u69cb\u6548\u5ea6\uff08\u55ae\u5411\u5ea6\uff09"),
+    # 原文：建構效度（單向度）
+    shiny::h4("\u5efa\u69cb\u6548\u5ea6\uff08\u55ae\u5411\u5ea6\uff09"),
     shiny::tags$p(class = "kit-hint", paste0(
       # 原文：看題目是不是只測一個能力：每一波做一個單因素驗證性因素分析（CFA）與平行分析。
       "\u770b\u984c\u76ee\u662f\u4e0d\u662f\u53ea\u6e2c\u4e00\u500b\u80fd\u529b\uff1a\u6bcf\u4e00\u6ce2\u505a\u4e00\u500b\u55ae\u56e0\u7d20\u9a57\u8b49\u6027\u56e0\u7d20\u5206\u6790\uff08CFA\uff09\u8207\u5e73\u884c\u5206\u6790\u3002",
       # 原文：題目多時要幾分鐘，所以按了才算。一波超過 | 題時只做平行分析（CFA 會用掉太多記憶體）。
       "\u984c\u76ee\u591a\u6642\u8981\u5e7e\u5206\u9418\uff0c\u6240\u4ee5\u6309\u4e86\u624d\u7b97\u3002\u4e00\u6ce2\u8d85\u904e ", KITSUI_CFA_MAX_ITEMS,
       " \u984c\u6642\u53ea\u505a\u5e73\u884c\u5206\u6790\uff08CFA \u6703\u7528\u6389\u592a\u591a\u8a18\u61b6\u9ad4\uff09\u3002")),
-    # 原文：計算結構效度
-    shiny::actionButton(ns("run_validity"), "\u8a08\u7b97\u7d50\u69cb\u6548\u5ea6", class = kitDesign::kit_btn_class("secondary"))
+    # 原文：計算建構效度
+    shiny::actionButton(ns("run_validity"), "\u8a08\u7b97\u5efa\u69cb\u6548\u5ea6", class = kitDesign::kit_btn_class("secondary"))
   )
 }
 
@@ -306,8 +306,8 @@ validity_ui <- function(ns, v) {
   if (is.null(v) || nrow(v) == 0) return(NULL)
   issues <- kitsui_validity_issues(v)
   shiny::tagList(
-    # 原文：結構效度（單向度）
-    shiny::h4("\u7d50\u69cb\u6548\u5ea6\uff08\u55ae\u5411\u5ea6\uff09"),
+    # 原文：建構效度（單向度）
+    shiny::h4("\u5efa\u69cb\u6548\u5ea6\uff08\u55ae\u5411\u5ea6\uff09"),
     if (length(issues) > 0) kitDesign::kit_callout(
       # 原文：沒有達到良好適配的波次： | 、 | 。
       shiny::tags$strong("\u6c92\u6709\u9054\u5230\u826f\u597d\u9069\u914d\u7684\u6ce2\u6b21\uff1a"), paste0(paste(issues, collapse = "\u3001"), "\u3002"),
@@ -332,12 +332,12 @@ validity_ui <- function(ns, v) {
       "first_share \u662f\u7b2c\u4e00\u500b\u6210\u5206\u89e3\u91cb\u7684\u8b8a\u7570\u6bd4\u4f8b\uff0cn_parallel \u662f\u5e73\u884c\u5206\u6790\u5efa\u8b70\u7684\u6210\u5206\u6578\uff081 \u5c31\u662f\u55ae\u5411\u5ea6\uff1bR \u5957\u4ef6 psych\uff09\u3002",
       # 原文：只用這一波有人作答、而且有兩種以上分數的題。TLI 大於 1 是正常的，表示適配很好。
       "\u53ea\u7528\u9019\u4e00\u6ce2\u6709\u4eba\u4f5c\u7b54\u3001\u800c\u4e14\u6709\u5169\u7a2e\u4ee5\u4e0a\u5206\u6578\u7684\u984c\u3002TLI \u5927\u65bc 1 \u662f\u6b63\u5e38\u7684\uff0c\u8868\u793a\u9069\u914d\u5f88\u597d\u3002")),
-    # 原文：結構效度的方法段落範本
-    kitDesign::kit_detail("\u7d50\u69cb\u6548\u5ea6\u7684\u65b9\u6cd5\u6bb5\u843d\u7bc4\u672c", simple_method_ui(kitsui_simple_validity_method(v)))
+    # 原文：建構效度的方法段落範本
+    kitDesign::kit_detail("\u5efa\u69cb\u6548\u5ea6\u7684\u65b9\u6cd5\u6bb5\u843d\u7bc4\u672c", simple_method_ui(kitsui_simple_validity_method(v)))
   )
 }
 
-# 結構效度的表：適配度到小數 3 位，RMSEA 的信賴區間寫成一欄；沒有波次時不列 wave
+# 建構效度的表：適配度到小數 3 位，RMSEA 的信賴區間寫成一欄；沒有波次時不列 wave
 validity_display <- function(v) {
   f3 <- \(x) ifelse(is.na(x), "", sprintf("%.3f", x))
   d <- data.frame(wave = v$wave, n = v$n, n_items = v$n_items, df = ifelse(is.na(v$df), "", format(v$df)),

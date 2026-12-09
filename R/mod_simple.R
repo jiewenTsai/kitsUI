@@ -1169,8 +1169,8 @@ simple_glossary_ui <- function(page = "simple", drop = NULL) {
   g <- kitsui_simple_glossary()
   g <- g[g$page == page, c("term", "meaning", "formula")]
   if (!is.null(drop)) g <- g[!grepl(drop, g$term), ]
-  # 原文：信度、地板與天花板、SI、成長模式、結構效度的名詞在「測驗資訊」分頁的名詞小辭典。
-  other <- if (page == "simple") "\u4fe1\u5ea6\u3001\u5730\u677f\u8207\u5929\u82b1\u677f\u3001SI\u3001\u6210\u9577\u6a21\u5f0f\u3001\u7d50\u69cb\u6548\u5ea6\u7684\u540d\u8a5e\u5728\u300c\u6e2c\u9a57\u8cc7\u8a0a\u300d\u5206\u9801\u7684\u540d\u8a5e\u5c0f\u8fad\u5178\u3002" else
+  # 原文：信度、地板與天花板、SI、成長模式、建構效度的名詞在「測驗資訊」分頁的名詞小辭典。
+  other <- if (page == "simple") "\u4fe1\u5ea6\u3001\u5730\u677f\u8207\u5929\u82b1\u677f\u3001SI\u3001\u6210\u9577\u6a21\u5f0f\u3001\u5efa\u69cb\u6548\u5ea6\u7684\u540d\u8a5e\u5728\u300c\u6e2c\u9a57\u8cc7\u8a0a\u300d\u5206\u9801\u7684\u540d\u8a5e\u5c0f\u8fad\u5178\u3002" else
     # 原文：模式、能力值、題目適配、跨波穩定性的名詞在「簡易模式」分頁的名詞小辭典。
     "\u6a21\u5f0f\u3001\u80fd\u529b\u503c\u3001\u984c\u76ee\u9069\u914d\u3001\u8de8\u6ce2\u7a69\u5b9a\u6027\u7684\u540d\u8a5e\u5728\u300c\u7c21\u6613\u6a21\u5f0f\u300d\u5206\u9801\u7684\u540d\u8a5e\u5c0f\u8fad\u5178\u3002"
   shiny::withMathJax(

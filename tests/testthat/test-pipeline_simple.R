@@ -477,7 +477,7 @@ test_that("提醒的分級：超過 15% 是 extreme，超過 5% 到 15% 是 mild
   expect_equal(lengths(regmatches(html, gregexpr("kit-callout-warn", html))), 3)
 })
 
-test_that("結構效度：每一波一個單因素 CFA（WLSMV）與多分格特徵值、平行分析", {
+test_that("建構效度：每一波一個單因素 CFA（WLSMV）與多分格特徵值、平行分析", {
   res <- kitsui_simple_run(demo_prep())
   # 計算時不做（題目多時很慢、很佔記憶體），按了才算
   expect_null(res$validity)
@@ -508,7 +508,7 @@ test_that("結構效度：每一波一個單因素 CFA（WLSMV）與多分格特
   expect_equal(kitsui_validity_issues(bad), c("G1 RMSEA .09", "G1 平行分析建議 2 個成分"))
 })
 
-test_that("結構效度：一波超過 60 題時不跑 CFA（太佔記憶體），只做特徵值與平行分析", {
+test_that("建構效度：一波超過 60 題時不跑 CFA（太佔記憶體），只做特徵值與平行分析", {
   set.seed(1)
   k <- KITSUI_CFA_MAX_ITEMS + 1
   X <- matrix(sample(0:2, 200 * k, replace = TRUE), 200, k)
@@ -522,7 +522,7 @@ test_that("結構效度：一波超過 60 題時不跑 CFA（太佔記憶體）�
                   rmsea = NA_real_, rmsea_lo = NA_real_, rmsea_hi = NA_real_, srmr = NA_real_,
                   cfa_note = one$cfa_note, eigen_ratio = c(4.2, 5.1), first_share = 0.3, n_parallel = 1L)
   m <- kitsui_simple_validity_method(v)
-  expect_match(m$zh, "^結構效度以 R 套件 psych")
+  expect_match(m$zh, "^建構效度以 R 套件 psych")
   expect_match(m$zh, "在 4.20 到 5.10 之間", fixed = TRUE)
   expect_false(grepl("CFA|WLSMV|Hu & Bentler", m$zh))
   expect_match(m$en, "^Unidimensionality was examined")
@@ -617,7 +617,7 @@ test_that("真實資料的檢查：多數波次超過 15%、像遺漏碼的 95�
   expect_no_match(kitsui_simple_si_method(rl[1:2, ])$zh, "Bollen", fixed = TRUE)
 })
 
-test_that("結構效度的提醒：四捨五入後等於界線時寫三位小數", {
+test_that("建構效度的提醒：四捨五入後等於界線時寫三位小數", {
   v <- data.frame(wave = c("W1", "W2"), cfi = c(.96, .97), tli = c(.96, .97), rmsea = c(.061, .09), srmr = .03, n_parallel = 1)
   iss <- kitsui_validity_issues(v)
   expect_true("W1 RMSEA .061" %in% iss)

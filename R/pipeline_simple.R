@@ -911,7 +911,7 @@ kitsui_simple_reliability <- function(X, persons, scores, item, cache = NULL) {
   dplyr::bind_rows(rows)
 }
 
-#' 結構效度（單向度），每一波一列：單因素驗證性因素分析（CFA；題目是次序變項，WLSMV，lavaan）的
+#' 建構效度（單向度），每一波一列：單因素驗證性因素分析（CFA；題目是次序變項，WLSMV，lavaan）的
 #' 適配度，和多分格相關矩陣（psych::polychoric()）的特徵值：第一與第二特徵值的比、第一個成分解釋的
 #' 變異比例、平行分析（psych::fa.parallel()，主成分）建議的成分數。
 #'
@@ -991,7 +991,7 @@ KITSUI_CFA_MAX_ITEMS <- 60L
 # 單向度的門檻：CFI、TLI 至少 .95，RMSEA 至多 .06，SRMR 至多 .08（Hu & Bentler, 1999）
 KITSUI_FIT_CUT <- list(cfi = 0.95, tli = 0.95, rmsea = 0.06, srmr = 0.08)
 
-#' 結構效度要注意的波次，一個問題一句（例如「G2 RMSEA .09」「G3 平行分析建議 2 個成分」）
+#' 建構效度要注意的波次，一個問題一句（例如「G2 RMSEA .09」「G3 平行分析建議 2 個成分」）
 #' @noRd
 kitsui_validity_issues <- function(v) {
   name <- ifelse(nzchar(v$wave), paste0(v$wave, " "), "")
@@ -1006,7 +1006,7 @@ kitsui_validity_issues <- function(v) {
     sprintf("%s\u5e73\u884c\u5206\u6790\u5efa\u8b70 %d \u500b\u6210\u5206", name, v$n_parallel)[!is.na(v$n_parallel) & v$n_parallel > 1])
 }
 
-#' 結構效度的方法段落範本
+#' 建構效度的方法段落範本
 #' @noRd
 kitsui_simple_validity_method <- function(v) {
   # 兩位小數；四捨五入後剛好等於界線（.95、.06、.08）時寫三位，免得 .061 看起來像達到 .06
@@ -1032,8 +1032,8 @@ kitsui_simple_validity_method <- function(v) {
   list(
     zh = paste0(
       if (cfa) paste0(
-      # 原文：結構效度以單因素驗證性因素分析（confirmatory factor analysis, CFA）檢驗單向度：
-      "\u7d50\u69cb\u6548\u5ea6\u4ee5\u55ae\u56e0\u7d20\u9a57\u8b49\u6027\u56e0\u7d20\u5206\u6790\uff08confirmatory factor analysis, CFA\uff09\u6aa2\u9a57\u55ae\u5411\u5ea6\uff1a",
+      # 原文：建構效度以單因素驗證性因素分析（confirmatory factor analysis, CFA）檢驗單向度：
+      "\u5efa\u69cb\u6548\u5ea6\u4ee5\u55ae\u56e0\u7d20\u9a57\u8b49\u6027\u56e0\u7d20\u5206\u6790\uff08confirmatory factor analysis, CFA\uff09\u6aa2\u9a57\u55ae\u5411\u5ea6\uff1a",
       # 原文：題目視為次序變項，以加權最小平方平均數與變異數校正法（WLSMV; Flora & Curran, 2004）估計，
       "\u984c\u76ee\u8996\u70ba\u6b21\u5e8f\u8b8a\u9805\uff0c\u4ee5\u52a0\u6b0a\u6700\u5c0f\u5e73\u65b9\u5e73\u5747\u6578\u8207\u8b8a\u7570\u6578\u6821\u6b63\u6cd5\uff08WLSMV; Flora & Curran, 2004\uff09\u4f30\u8a08\uff0c",
       # 原文：使用 R 套件 lavaan（Rosseel, 2012）。
@@ -1046,8 +1046,8 @@ kitsui_simple_validity_method <- function(v) {
       "\uff08\u826f\u597d\u9069\u914d\u662f CFI\u3001TLI \u2265 .95\uff0cRMSEA \u2264 .06\uff0cSRMR \u2264 .08; Hu & Bentler, 1999\uff09\u3002",
       # 原文：另以 R 套件 psych（Revelle, %s）計算多分格相關矩陣的特徵值，
       sprintf("\u53e6\u4ee5 R \u5957\u4ef6 psych\uff08Revelle, %s\uff09\u8a08\u7b97\u591a\u5206\u683c\u76f8\u95dc\u77e9\u9663\u7684\u7279\u5fb5\u503c\uff0c", year)) else
-        # 原文：結構效度以 R 套件 psych（Revelle, %s）計算多分格相關矩陣的特徵值檢驗單向度：
-        sprintf("\u7d50\u69cb\u6548\u5ea6\u4ee5 R \u5957\u4ef6 psych\uff08Revelle, %s\uff09\u8a08\u7b97\u591a\u5206\u683c\u76f8\u95dc\u77e9\u9663\u7684\u7279\u5fb5\u503c\u6aa2\u9a57\u55ae\u5411\u5ea6\uff1a", year),
+        # 原文：建構效度以 R 套件 psych（Revelle, %s）計算多分格相關矩陣的特徵值檢驗單向度：
+        sprintf("\u5efa\u69cb\u6548\u5ea6\u4ee5 R \u5957\u4ef6 psych\uff08Revelle, %s\uff09\u8a08\u7b97\u591a\u5206\u683c\u76f8\u95dc\u77e9\u9663\u7684\u7279\u5fb5\u503c\u6aa2\u9a57\u55ae\u5411\u5ea6\uff1a", year),
       # 原文：第一與第二特徵值的比%s， | 到 | 在  |  之間
       sprintf("\u7b2c\u4e00\u8207\u7b2c\u4e8c\u7279\u5fb5\u503c\u7684\u6bd4%s\uff0c", if (grepl("\u5230", rng(v$eigen_ratio))) paste0("\u5728 ", rng(v$eigen_ratio), " \u4e4b\u9593") else
         # 原文：是 
@@ -1058,7 +1058,7 @@ kitsui_simple_validity_method <- function(v) {
         sprintf("\u5efa\u8b70\u7684\u6210\u5206\u6578\u662f %s", paste(unique(stats::na.omit(v$n_parallel)), collapse = "\u3001")))),
     en = paste0(
       if (cfa) paste0(
-      "Structural validity was examined by a one-factor confirmatory factor analysis (CFA) for unidimensionality, ",
+      "Construct validity was examined by a one-factor confirmatory factor analysis (CFA) for unidimensionality, ",
       "with the items treated as ordinal and estimated by WLSMV (Flora & Curran, 2004) in the R package lavaan ",
       sprintf("(Rosseel, 2012). CFI %s, TLI %s, RMSEA %s and SRMR %s%s ",
               rng(v$cfi, FALSE), rng(v$tli, FALSE), rng(v$rmsea, FALSE), rng(v$srmr, FALSE),

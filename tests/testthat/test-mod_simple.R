@@ -167,8 +167,8 @@ test_that("測驗資訊分頁：還沒算時是說明；算好後有表、提醒
                 "一個分數配一個信度", "Schumacher et al. (2025)", "Lewandowsky, S., Gignac", "類別的 ω（Green", "這不代表測驗壞掉")) {
       expect_match(html, s, fixed = TRUE)
     }
-    # 結構效度按了才算
-    expect_match(output$validity_block$html, "計算結構效度", fixed = TRUE)
+    # 建構效度按了才算
+    expect_match(output$validity_block$html, "計算建構效度", fixed = TRUE)
     expect_false(grepl("TLI 大於 1 是正常的", output$validity_block$html, fixed = TRUE))
     session$setInputs(run_validity = 1)
     expect_match(output$validity_block$html, "TLI 大於 1 是正常的", fixed = TRUE)
@@ -182,10 +182,10 @@ test_that("測驗資訊分頁：還沒算時是說明；算好後有表、提醒
     d <- kit_test_dl_csv(output, session, "dl_testinfo")
     expect_equal(nrow(d), 4)
     expect_true(all(c("ability_rel", "error_var", "var_wle", "latent_sd") %in% names(d)))
-    # 結果換了，舊的結構效度不再顯示
+    # 結果換了，舊的建構效度不再顯示
     res(kitsui_simple_run(kitsui_simple_prepare(kitsui_simple_demo(), "id", "wave", paste0("emo", 1:5))))
     session$flushReact()
-    expect_match(output$validity_block$html, "計算結構效度", fixed = TRUE)
+    expect_match(output$validity_block$html, "計算建構效度", fixed = TRUE)
   })
 })
 
