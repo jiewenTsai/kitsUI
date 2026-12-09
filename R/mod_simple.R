@@ -372,11 +372,72 @@ mod_simple_server <- function(id) {
       cur <- result()$res
       if (is.null(p) || is.null(cur) || is.null(cur$stability)) return()
       cache <- new.env(parent = emptyenv())
+      prog <- shiny::Progress$new(session, min = 0, max = 1)
+      on.exit(prog$close(), add = TRUE)
       # 原文：自動逐步純化中…
-      res <- shiny::withProgress(message = "\u81ea\u52d5\u9010\u6b65\u7d14\u5316\u4e2d\u2026", value = 0.3, tryCatch(
-        kitsui_simple_auto_split(p, res0 = cur, cache = cache),
+      prog$set(value = 0.05, message = "\u81ea\u52d5\u9010\u6b65\u7d14\u5316\u4e2d\u2026")
+      done_lines <- character()
+      on_prog <- function(info) {
+        el <- sprintf("%.1f", info$elapsed %||% 0)
+        if (identical(info$stage, "start")) {
+          prog$set(
+            value = 0.08,
+            # 原文：自動逐步純化：偵測到 %d 題超標
+            message = sprintf("\u81ea\u52d5\u9010\u6b65\u7d14\u5316\uff1a\u5075\u6e2c\u5230 %d \u984c\u8d85\u6a19", info$n_flagged),
+            # 原文：準備開始逐輪放寬漂移最大的共同題…
+            detail = "\u6e96\u5099\u958b\u59cb\u9010\u8f2a\u653e\u5bec\u6f02\u79fb\u6700\u5927\u7684\u5171\u540c\u984c\u2026"
+          )
+        } else if (identical(info$stage, "fitting")) {
+          frac <- min(0.88, 0.10 + 0.78 * ((info$iter - 0.5) / info$max_est))
+          # 原文：目前進度：正在放寬 %s（%.2f logit）並重估 PCM 與跨波穩定性…（已耗時 %s 秒）
+          cur_line <- sprintf(
+            "\u76ee\u524d\u9032\u5ea6\uff1a\u6b63\u5728\u653e\u5bec %s\uff08%.2f logit\uff09\u4e26\u91cd\u4f30 PCM \u8207\u8de8\u6ce2\u7a69\u5b9a\u6027\u2026\uff08\u5df2\u8017\u6642 %s \u79d2\uff09",
+            info$item_id, info$max_abs_diff, el
+          )
+          recent <- utils::tail(done_lines, 3L)
+          det <- paste(c(cur_line, recent), collapse = "\n")
+          prog$set(
+            value = frac,
+            # 原文：自動逐步純化：第 %d 輪（預估最多 %d 輪）
+            message = sprintf("\u81ea\u52d5\u9010\u6b65\u7d14\u5316\uff1a\u7b2c %d \u8f2a\uff08\u9810\u4f30\u6700\u591a %d \u8f2a\uff09", info$iter, info$max_est),
+            detail = det
+          )
+        } else if (identical(info$stage, "round_done")) {
+          frac <- min(0.90, 0.10 + 0.78 * (info$iter / info$max_est))
+          # 原文：• 第 %d 輪完成：放寬 %s（%.2f）→ 剩 %d 題超標（%s 秒）
+          done_lines <<- c(done_lines, sprintf(
+            "\u2022 \u7b2c %d \u8f2a\u5b8c\u6210\uff1a\u653e\u5bec %s\uff08%.2f\uff09\u2192 \u5269 %d \u984c\u8d85\u6a19\uff08%s \u79d2\uff09",
+            info$iter, info$item_id, info$max_abs_diff, info$n_flagged, el
+          ))
+          prog$set(
+            value = frac,
+            # 原文：自動逐步純化：第 %d 輪完成（剩 %d 題超標）
+            message = sprintf("\u81ea\u52d5\u9010\u6b65\u7d14\u5316\uff1a\u7b2c %d \u8f2a\u5b8c\u6210\uff08\u5269 %d \u984c\u8d85\u6a19\uff09", info$iter, info$n_flagged),
+            detail = paste(utils::tail(done_lines, 4L), collapse = "\n")
+          )
+        } else if (identical(info$stage, "sensitivity")) {
+          prog$set(
+            value = 0.94,
+            # 原文：自動逐步純化：計算敏感性檢驗…
+            message = "\u81ea\u52d5\u9010\u6b65\u7d14\u5316\uff1a\u8a08\u7b97\u654f\u611f\u6027\u6aa2\u9a57\u2026",
+            # 原文：正在計算純化前後各波 WLE 相關…（已耗時 %s 秒）
+            detail = paste(c(
+              sprintf("\u6b63\u5728\u8a08\u7b97\u7d14\u5316\u524d\u5f8c\u5404\u6ce2 WLE \u76f8\u95dc\u2026\uff08\u5df2\u8017\u6642 %s \u79d2\uff09", el),
+              utils::tail(done_lines, 3L)
+            ), collapse = "\n")
+          )
+        } else if (identical(info$stage, "done")) {
+          prog$set(
+            value = 1,
+            # 原文：自動逐步純化完成（共 %d 輪，耗時 %s 秒）
+            message = sprintf("\u81ea\u52d5\u9010\u6b65\u7d14\u5316\u5b8c\u6210\uff08\u5171 %d \u8f2a\uff0c\u8017\u6642 %s \u79d2\uff09", info$iter, el)
+          )
+        }
+      }
+      res <- tryCatch(
+        kitsui_simple_auto_split(p, res0 = cur, cache = cache, on_progress = on_prog),
         error = \(e) list(error = kitsui_simple_error(e))
-      ))
+      )
       if (!is.null(res$error)) {
         old <- result()
         old$split_error <- res$error
@@ -838,10 +899,22 @@ simple_split_ui <- function(ns, res) {
       sprintf("\u654f\u611f\u6027\u6aa2\u9a57\uff1a\u8207\u7d14\u5316\u524d\u76f8\u6bd4\uff0c\u5404\u6ce2\u80fd\u529b\u503c\uff08WLE\uff09\u76f8\u95dc\u70ba r = %.4f\u2013%.4f\u3002",
               au$min_r, au$max_r)
     } else ""
-    shiny::tags$p(
-      # 原文：自動逐步純化（共 %d 輪）：
-      shiny::tags$strong(sprintf("\u81ea\u52d5\u9010\u6b65\u7d14\u5316\uff08\u5171 %d \u8f2a\uff09\uff1a", au$rounds)),
-      reason_zh, " ", sens_zh
+    trace_zh <- if (is.data.frame(au$history) && nrow(au$history) > 0) {
+      steps <- sprintf(
+        # 原文：第 %d 輪 %s (%.2f) → 剩 %d 題
+        "\u7b2c %d \u8f2a %s (%.2f) \u2192 \u5269 %d \u984c",
+        au$history$round, au$history$item_id, au$history$max_abs_diff, au$history$n_flagged_after
+      )
+      # 原文：純化軌跡： | ；
+      shiny::tags$small(class = "kit-hint d-block mb-1", paste0("\u7d14\u5316\u8ecc\u8de1\uff1a", paste(steps, collapse = "\uff1b"), "\u3002"))
+    }
+    shiny::tagList(
+      shiny::tags$p(
+        # 原文：自動逐步純化（共 %d 輪）：
+        shiny::tags$strong(sprintf("\u81ea\u52d5\u9010\u6b65\u7d14\u5316\uff08\u5171 %d \u8f2a\uff09\uff1a", au$rounds)),
+        reason_zh, " ", sens_zh
+      ),
+      trace_zh
     )
   }
   undo <- if (length(done) > 0 || !is.null(auto_box)) shiny::tagList(
@@ -890,14 +963,12 @@ simple_split_ui <- function(ns, res) {
     # 原文：怎麼處理標「注意」的題
     shiny::tags$strong("\u600e\u9ebc\u8655\u7406\u6a19\u300c\u6ce8\u610f\u300d\u7684\u984c"),
     shiny::tags$ol(
-      # 原文：分開估計（建議）：
-      shiny::tags$li(shiny::tags$strong("\u5206\u958b\u4f30\u8a08\uff08\u5efa\u8b70\uff09\uff1a"),
-                     # 原文：把這題在所有出現的波次都拆成獨立題目（各波各自估計難度，若某波無 0 分會自動重歸 0）。
-                     "\u628a\u9019\u984c\u5728\u6240\u6709\u51fa\u73fe\u7684\u6ce2\u6b21\u90fd\u62c6\u6210\u7368\u7acb\u984c\u76ee\uff08\u5404\u6ce2\u5404\u81ea\u4f30\u8a08\u96e3\u5ea6\uff0c\u82e5\u67d0\u6ce2\u7121 0 \u5206\u6703\u81ea\u52d5\u91cd\u6b78 0\uff09\u3002",
-                     # 原文：它不再用來把各波次接在一起，但這個人在這題的作答仍然算進能力值。代價是共同題變少。
-                     "\u5b83\u4e0d\u518d\u7528\u4f86\u628a\u5404\u6ce2\u6b21\u63a5\u5728\u4e00\u8d77\uff0c\u4f46\u9019\u500b\u4eba\u5728\u9019\u984c\u7684\u4f5c\u7b54\u4ecd\u7136\u7b97\u9032\u80fd\u529b\u503c\u3002\u4ee3\u50f9\u662f\u5171\u540c\u984c\u8b8a\u5c11\u3002",
-                     # 原文：依據：把不穩定的共同題移出共同題組（Kolen & Brennan, 2014）。
-                     "\u4f9d\u64da\uff1a\u628a\u4e0d\u7a69\u5b9a\u7684\u5171\u540c\u984c\u79fb\u51fa\u5171\u540c\u984c\u7d44\uff08Kolen & Brennan, 2014\uff09\u3002"),
+      # 原文：自動逐步純化（建議）：
+      shiny::tags$li(shiny::tags$strong("\u81ea\u52d5\u9010\u6b65\u7d14\u5316\uff08\u5efa\u8b70\uff09\uff1a"),
+                     # 原文：系統每輪自動將漂移最大的一題拆成各波獨立估計（若某波無 0 分會自動重歸 0）並重估量尺，直到剩餘共同題皆收斂或觸及錨題底線，並回報純化前後 WLE 相關（敏感性檢驗）。
+                     "\u7cfb\u7d71\u6bcf\u8f2a\u81ea\u52d5\u5c07\u6f02\u79fb\u6700\u5927\u7684\u4e00\u984c\u62c6\u6210\u5404\u6ce2\u7368\u7acb\u4f30\u8a08\uff08\u82e5\u67d0\u6ce2\u7121 0 \u5206\u6703\u81ea\u52d5\u91cd\u6b78 0\uff09\u4e26\u91cd\u4f30\u91cf\u5c3a\uff0c\u76f4\u5230\u5269\u9918\u5171\u540c\u984c\u7686\u6536\u6582\u6216\u89f8\u53ca\u9328\u984c\u5e95\u7dda\uff0c\u4e26\u56de\u5831\u7d14\u5316\u524d\u5f8c WLE \u76f8\u95dc\uff08\u654f\u611f\u6027\u6aa2\u9a57\uff09\u3002",
+                     # 原文：若想自行挑選特定題目，也可展開下方「手動逐步純化（選備）」。依據：Woods (2009)、Kolen & Brennan (2014)、Kopf et al. (2015)。
+                     "\u82e5\u60f3\u81ea\u884c\u6311\u9078\u7279\u5b9a\u984c\u76ee\uff0c\u4e5f\u53ef\u5c55\u958b\u4e0b\u65b9\u300c\u624b\u52d5\u9010\u6b65\u7d14\u5316\uff08\u9078\u5099\uff09\u300d\u3002\u4f9d\u64da\uff1aWoods (2009)\u3001Kolen & Brennan (2014)\u3001Kopf et al. (2015)\u3002"),
       # 原文：計分時排除：
       shiny::tags$li(shiny::tags$strong("\u8a08\u5206\u6642\u6392\u9664\uff1a"),
                      # 原文：在「2 每個人的能力值」選「排除某些題」。這題仍然用來接尺，
@@ -917,20 +988,36 @@ simple_split_ui <- function(ns, res) {
       "\u4e0d\u5efa\u8b70\u5206\u958b\u4f30\u8a08\uff1a", paste(why_blocked, collapse = "\uff1b"),
       # 原文：。建議選「保留」，並在報告說明這題跨波不穩定。
       "\u3002\u5efa\u8b70\u9078\u300c\u4fdd\u7559\u300d\uff0c\u4e26\u5728\u5831\u544a\u8aaa\u660e\u9019\u984c\u8de8\u6ce2\u4e0d\u7a69\u5b9a\u3002"))),
-    # 原文：要分開估計的題（勾選即全放寬：各波獨立估計）
-    shiny::checkboxGroupInput(ns("split_items"), "\u8981\u5206\u958b\u4f30\u8a08\u7684\u984c\uff08\u52fe\u9078\u5373\u5168\u653e\u5bec\uff1a\u5404\u6ce2\u7368\u7acb\u4f30\u8a08\uff09", items, first, inline = TRUE),
-    shiny::tags$small(class = "kit-hint d-block",
-                      # 原文：已經先勾了 | ：可以分開估計的題裡，差異最大的一題（ | ）。
-                      if (length(first) > 0) sprintf("\u5df2\u7d93\u5148\u52fe\u4e86 %s\uff1a\u53ef\u4ee5\u5206\u958b\u4f30\u8a08\u7684\u984c\u88e1\uff0c\u5dee\u7570\u6700\u5927\u7684\u4e00\u984c\uff08%s logit\uff09\u3002", first,
-                                                       sprintf("%.2f", size[ok][which.max(size[ok])])),
-                      # 原文：可勾選一題或多題，按下面的「分開估計，重新計算」後各波將獨立估計；若仍有題標「注意」可再勾選重算，方法描述與 R 程式也會跟著更新。
-                      "\u53ef\u52fe\u9078\u4e00\u984c\u6216\u591a\u984c\uff0c\u6309\u4e0b\u9762\u7684\u300c\u5206\u958b\u4f30\u8a08\uff0c\u91cd\u65b0\u8a08\u7b97\u300d\u5f8c\u5404\u6ce2\u5c07\u7368\u7acb\u4f30\u8a08\uff1b\u82e5\u4ecd\u6709\u984c\u6a19\u300c\u6ce8\u610f\u300d\u53ef\u518d\u52fe\u9078\u91cd\u7b97\uff0c\u65b9\u6cd5\u63cf\u8ff0\u8207 R \u7a0b\u5f0f\u4e5f\u6703\u8ddf\u8457\u66f4\u65b0\u3002"),
     shiny::tags$div(
-      class = "d-flex flex-wrap gap-2 mt-2",
-      # 原文：分開估計，重新計算
-      kitDesign::kit_button(ns("split_run"), "\u5206\u958b\u4f30\u8a08\uff0c\u91cd\u65b0\u8a08\u7b97", "primary"),
-      # 原文：自動逐步純化（auto）
-      kitDesign::kit_button(ns("split_auto"), "\u81ea\u52d5\u9010\u6b65\u7d14\u5316\uff08auto\uff09", "secondary")
+      class = "mt-2",
+      # 原文：自動逐步純化（建議）
+      kitDesign::kit_button(ns("split_auto"), "\u81ea\u52d5\u9010\u6b65\u7d14\u5316\uff08\u5efa\u8b70\uff09", "primary"),
+      shiny::tags$small(
+        class = "kit-hint d-block mt-1",
+        # 原文：執行中右下角會即時顯示目前輪次、正在放寬的題目與經過秒數；完成後方法描述與 R 程式也會自動更新。
+        "\u57f7\u884c\u4e2d\u53f3\u4e0b\u89d2\u6703\u5373\u6642\u986f\u793a\u76ee\u524d\u8f2a\u6b21\u3001\u6b63\u5728\u653e\u5bec\u7684\u984c\u76ee\u8207\u7d93\u904e\u79d2\u6578\uff1b\u5b8c\u6210\u5f8c\u65b9\u6cd5\u63cf\u8ff0\u8207 R \u7a0b\u5f0f\u4e5f\u6703\u81ea\u52d5\u66f4\u65b0\u3002"
+      )
+    ),
+    shiny::tags$details(
+      class = "kitsui-manual-split mt-2",
+      # 原文：選備：手動逐步純化（自行勾選要分開估計的題目）
+      shiny::tags$summary("\u9078\u5099\uff1a\u624b\u52d5\u9010\u6b65\u7d14\u5316\uff08\u81ea\u884c\u52fe\u9078\u8981\u5206\u958b\u4f30\u8a08\u7684\u984c\u76ee\uff09"),
+      shiny::tags$div(
+        class = "mt-2",
+        # 原文：要手動分開估計的題（勾選即全放寬：各波獨立估計）
+        shiny::checkboxGroupInput(ns("split_items"), "\u8981\u624b\u52d5\u5206\u958b\u4f30\u8a08\u7684\u984c\uff08\u52fe\u9078\u5373\u5168\u653e\u5bec\uff1a\u5404\u6ce2\u7368\u7acb\u4f30\u8a08\uff09", items, first, inline = TRUE),
+        shiny::tags$small(class = "kit-hint d-block",
+                          # 原文：已經先勾了 | ：可以分開估計的題裡，差異最大的一題（ | ）。
+                          if (length(first) > 0) sprintf("\u5df2\u7d93\u5148\u52fe\u4e86 %s\uff1a\u53ef\u4ee5\u5206\u958b\u4f30\u8a08\u7684\u984c\u88e1\uff0c\u5dee\u7570\u6700\u5927\u7684\u4e00\u984c\uff08%s logit\uff09\u3002", first,
+                                                           sprintf("%.2f", size[ok][which.max(size[ok])])),
+                          # 原文：可勾選一題或多題，按「手動逐步純化，重新計算」後各波將獨立估計；若仍有題標「注意」可再勾選重算。
+                          "\u53ef\u52fe\u9078\u4e00\u984c\u6216\u591a\u984c\uff0c\u6309\u300c\u624b\u52d5\u9010\u6b65\u7d14\u5316\uff0c\u91cd\u65b0\u8a08\u7b97\u300d\u5f8c\u5404\u6ce2\u5c07\u7368\u7acb\u4f30\u8a08\uff1b\u82e5\u4ecd\u6709\u984c\u6a19\u300c\u6ce8\u610f\u300d\u53ef\u518d\u52fe\u9078\u91cd\u7b97\u3002"),
+        shiny::tags$div(
+          class = "mt-2",
+          # 原文：手動逐步純化，重新計算
+          kitDesign::kit_button(ns("split_run"), "\u624b\u52d5\u9010\u6b65\u7d14\u5316\uff0c\u91cd\u65b0\u8a08\u7b97", "secondary")
+        )
+      )
     ),
     warn = TRUE
   )
@@ -953,8 +1040,8 @@ simple_exclude_ui <- function(ns, res) {
         class = "kit-hint d-block",
         # 原文：題目參數不會重新估計，這些題仍然用來把各波次接在一起，分數仍然在同一把尺上；
         "\u984c\u76ee\u53c3\u6578\u4e0d\u6703\u91cd\u65b0\u4f30\u8a08\uff0c\u9019\u4e9b\u984c\u4ecd\u7136\u7528\u4f86\u628a\u5404\u6ce2\u6b21\u63a5\u5728\u4e00\u8d77\uff0c\u5206\u6578\u4ecd\u7136\u5728\u540c\u4e00\u628a\u5c3a\u4e0a\uff1b",
-        # 原文：只是不算進個人分數。跨波不穩定的共同題，建議用「1 題目」裡的「分開估計」。
-        "\u53ea\u662f\u4e0d\u7b97\u9032\u500b\u4eba\u5206\u6578\u3002\u8de8\u6ce2\u4e0d\u7a69\u5b9a\u7684\u5171\u540c\u984c\uff0c\u5efa\u8b70\u7528\u300c1 \u984c\u76ee\u300d\u88e1\u7684\u300c\u5206\u958b\u4f30\u8a08\u300d\u3002",
+        # 原文：只是不算進個人分數。跨波不穩定的共同題，建議用「1 題目」裡的「自動逐步純化」。
+        "\u53ea\u662f\u4e0d\u7b97\u9032\u500b\u4eba\u5206\u6578\u3002\u8de8\u6ce2\u4e0d\u7a69\u5b9a\u7684\u5171\u540c\u984c\uff0c\u5efa\u8b70\u7528\u300c1 \u984c\u76ee\u300d\u88e1\u7684\u300c\u81ea\u52d5\u9010\u6b65\u7d14\u5316\u300d\u3002",
         # 原文：排除分開估計過的題（例如 emo3）時，它分出來的各波題目（例如 emo3_G1–emo3_G4）也會一起排除。
         "\u6392\u9664\u5206\u958b\u4f30\u8a08\u904e\u7684\u984c\uff08\u4f8b\u5982 emo3\uff09\u6642\uff0c\u5b83\u5206\u51fa\u4f86\u7684\u5404\u6ce2\u984c\u76ee\uff08\u4f8b\u5982 emo3_G1\u2013emo3_G4\uff09\u4e5f\u6703\u4e00\u8d77\u6392\u9664\u3002",
         # 原文：下面的能力值、分數對照表、下載與方法描述都會跟著換。

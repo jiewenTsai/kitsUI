@@ -40,7 +40,10 @@ kit_ui <- function(request) {
     tagline = "\u91cf\u5c3a\uff1a\u6821\u6e96\u3001\u9023\u7d50\u3001\u8a08\u5206",
     version = ver$version, date = ver$date, package = "kitsUI", validation = TRUE,
     meta_extra = paste0("kits v", utils::packageVersion("kits")),
-    shiny::tags$head(shiny::tags$style(KITSUI_CSS)),
+    shiny::tags$head(
+      shiny::tags$style(KITSUI_CSS),
+      shiny::tags$script(shiny::HTML(KITSUI_BUSY_JS))
+    ),
     if (kitDesign::kit_is_cloud()) kitsui_cloud_banner(),
     # 「簡易模式」「測驗資訊」「使用手冊」不是流程的一步：放最右邊、虛線框
     kitDesign::kit_flow_tabs(
@@ -66,8 +69,56 @@ kit_ui <- function(request) {
   )
 }
 
-# kitsUI 自己的幾條樣式（其他都在 kitDesign）：本機版到 kitJoin 的一行說明裡的程式碼
-KITSUI_CSS <- ".kit-kitjoin-local code { font-size: 0.85rem; }"
+# kitsUI 自己的樣式：本機版提示、進度條動態效果與手動逐步純化摺疊區
+KITSUI_CSS <- paste(
+  ".kit-kitjoin-local code { font-size: 0.85rem; }",
+  ".kitsui-manual-split > summary { cursor: pointer; font-weight: 600; color: #004D27; }",
+  ".shiny-progress-notification { min-width: 340px; max-width: 480px; border: 2px solid #006835 !important; box-shadow: 0 4px 14px rgba(0,0,0,0.16) !important; }",
+  ".shiny-progress-notification .progress-bar { background-color: #006835 !important; background-image: linear-gradient(45deg, rgba(255,255,255,0.22) 25%, transparent 25%, transparent 50%, rgba(255,255,255,0.22) 50%, rgba(255,255,255,0.22) 75%, transparent 75%, transparent) !important; background-size: 1rem 1rem !important; animation: kitsui-stripes 0.8s linear infinite; }",
+  "@keyframes kitsui-stripes { from { background-position: 1rem 0; } to { background-position: 0 0; } }",
+  ".shiny-progress-notification .progress-message::before { content: ''; display: inline-block; width: 0.75em; height: 0.75em; margin-right: 0.45em; border: 2px solid #006835; border-top-color: transparent; border-radius: 50%; vertical-align: -0.1em; animation: kitsui-spin 0.8s linear infinite; }",
+  "@keyframes kitsui-spin { to { transform: rotate(360deg); } }",
+  ".shiny-progress-notification .progress-detail { display: block; white-space: pre-line; margin-top: 4px; font-size: 0.85rem; line-height: 1.45; }",
+  ".kitsui-elapsed { margin-top: 5px; font-size: 0.8rem; color: #006835; font-weight: 600; }",
+  sep = "\n"
+)
+
+# 瀏覽器端即時經過秒數計時器（R 正在重估模型時仍每秒跳動，讓使用者知道沒有當機）
+KITSUI_BUSY_JS <- "
+(function() {
+  var timers = new WeakMap();
+  function attachTimer(el) {
+    if (timers.has(el)) return;
+    var start = Date.now();
+    var box = document.createElement('div');
+    box.className = 'kitsui-elapsed';
+    box.textContent = '\u904b\u7b97\u4e2d\uff0c\u8acb\u7a0d\u5019\u2026 \u5df2\u7d93\u904e 0 \u79d2';
+    el.appendChild(box);
+    var id = window.setInterval(function() {
+      if (!document.body.contains(el)) {
+        window.clearInterval(id);
+        timers.delete(el);
+        return;
+      }
+      var sec = Math.floor((Date.now() - start) / 1000);
+      box.textContent = '\u904b\u7b97\u4e2d\uff0c\u8acb\u7a0d\u5019\u2026 \u5df2\u7d93\u904e ' + sec + ' \u79d2';
+    }, 1000);
+    timers.set(el, id);
+  }
+  function scan() {
+    document.querySelectorAll('.shiny-progress-notification').forEach(attachTimer);
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', function() {
+      new MutationObserver(scan).observe(document.body, { childList: true, subtree: true });
+      scan();
+    });
+  } else {
+    new MutationObserver(scan).observe(document.body, { childList: true, subtree: true });
+    scan();
+  }
+})();
+"
 
 #' 伺服器邏輯：各分頁模組之間只透過 reactive 傳資料
 #' @noRd

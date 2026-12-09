@@ -22,7 +22,7 @@ test_that("示範資料：選好欄位、按開始計算，結果與下載都出
     for (s in c("名詞小辭典", "1 題目", "題目參數（difficulty", "共同題跨波穩定性",
                 "2 每個人的能力值", "分數對照表（手算總分時查表）", "接下來：成長模式（lavaan／Mplus）",
                 "判斷依據與文獻", "怎麼看", "-wright\"", "-growth\"",
-                "分開估計（建議）", "計分時排除", "跑完看 summary()")) {
+                "自動逐步純化（建議）", "選備：手動逐步純化", "計分時排除", "跑完看 summary()")) {
       expect_match(html, s, fixed = TRUE)
     }
     expect_match(output$coef, "difficulty")
@@ -90,18 +90,22 @@ test_that("示範資料：選好欄位、按開始計算，結果與下載都出
     expect_match(output$results$html, "已經分開估計")
     expect_match(output$method$html, "emo3_G4")
     expect_match(output$results$html, "取消分開估計")
-    # 取消分開估計：回到原來的結果，emo3 又標注意
+    # 取消分開估計：回到原來的結果，emo3 又標注意；主按鍵為自動逐步純化，手動逐步純化收合於選備
     session$setInputs(split_reset = 1)
     r <- session$getReturned()()
     expect_length(r$prep$split, 0)
     expect_equal(r$stability$flagged, "emo3")
-    # 一鍵自動逐步純化（auto）：自動放寬 emo3 至收斂並顯示敏感性檢驗相關
+    expect_match(output$results$html, "自動逐步純化（建議）", fixed = TRUE)
+    expect_match(output$results$html, "選備：手動逐步純化", fixed = TRUE)
+    expect_match(output$results$html, "kitsui-manual-split", fixed = TRUE)
+    # 一鍵自動逐步純化（auto）：自動放寬 emo3 至收斂並顯示敏感性檢驗相關與純化軌跡
     session$setInputs(split_auto = 1)
     r <- session$getReturned()()
     expect_equal(r$auto_split$stop_reason, "converged")
     expect_length(r$stability$flagged, 0)
     expect_match(output$results$html, "自動逐步純化")
     expect_match(output$results$html, "敏感性檢驗")
+    expect_match(output$results$html, "純化軌跡")
     # 換欄位：舊的結果拿掉
     session$setInputs(items = paste0("emo", 1:5))
     session$elapse(600)

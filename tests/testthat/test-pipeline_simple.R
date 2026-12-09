@@ -106,13 +106,17 @@ test_that("分開估計（全放寬）：emo3 各波獨立估計，之後沒有�
   expect_equal(sum(!is.na(res_sub$prep$X[res_sub$prep$persons$wave == "G4", "emo3"])), 0)
   expect_length(res_sub$stability$flagged, 0)
 
-  # 自動逐步純化（auto）：1 輪自動收斂並回報前後 WLE 相關敏感性檢驗
-  res_auto <- kitsui_simple_auto_split(prep)
+  # 自動逐步純化（auto）：1 輪自動收斂並回報前後 WLE 相關敏感性檢驗，且即時進度回呼依序觸發
+  events <- character()
+  res_auto <- kitsui_simple_auto_split(prep, on_progress = \(info) {
+    events <<- c(events, info$stage)
+  })
   expect_equal(res_auto$auto_split$stop_reason, "converged")
   expect_equal(res_auto$auto_split$rounds, 1L)
   expect_equal(res_auto$auto_split$history$item_id, "emo3")
   expect_length(res_auto$stability$flagged, 0)
   expect_true(res_auto$auto_split$min_r > 0.99)
+  expect_equal(events, c("start", "fitting", "round_done", "sensitivity", "done"))
   # 僅剩 2 題共同題（emo1, emo3）且有明顯漂移時：再放寬會少於 2 題共同題，自動偵測錨題底線並停止
   d_lim <- kitsui_simple_demo()
   d_lim$emo3[d_lim$wave == "G4"] <- pmax(0L, d_lim$emo3[d_lim$wave == "G4"] - 1L)

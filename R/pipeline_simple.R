@@ -720,8 +720,26 @@ kitsui_simple_split_suggest <- function(st, item) {
 #' @param res0 目前（或未分開估計前）的 kitsui_simple_run() 結果；NULL 時先跑一次
 #' @param max_iter 最多迭代輪數（預設 20）
 #' @param cache 可選快取環境
+#' @param on_progress 可選即時進度回呼函式 `function(info)`，於每輪開跑前後即時通知 UI
 #' @noRd
-kitsui_simple_auto_split <- function(prep, res0 = NULL, max_iter = 20L, cache = NULL) {
+kitsui_simple_auto_split <- function(prep, res0 = NULL, max_iter = 20L, cache = NULL,
+                                     on_progress = NULL) {
+  t0 <- proc.time()[["elapsed"]]
+  emit <- function(stage, iter = 0L, max_est = 1L, item_id = NULL,
+                   max_abs_diff = NA_real_, n_flagged = NA_integer_,
+                   stop_reason = NULL) {
+    if (!is.function(on_progress)) return(invisible(NULL))
+    on_progress(list(
+      stage = stage,
+      iter = as.integer(iter),
+      max_est = max(1L, as.integer(max_est)),
+      item_id = item_id,
+      max_abs_diff = max_abs_diff,
+      n_flagged = as.integer(n_flagged),
+      elapsed = proc.time()[["elapsed"]] - t0,
+      stop_reason = stop_reason
+    ))
+  }
   if (is.null(res0)) res0 <- kitsui_simple_run(prep, cache = cache)
   orig_scores <- res0$scores
   cur_res <- res0
@@ -729,6 +747,9 @@ kitsui_simple_auto_split <- function(prep, res0 = NULL, max_iter = 20L, cache = 
   history <- list()
   stop_reason <- "converged"
   has_all_common <- length(prep$common) > 0
+  n0 <- if (!is.null(cur_res$stability)) length(cur_res$stability$flagged) else 0L
+  max_est <- max(1L, min(as.integer(max_iter), n0))
+  emit("start", iter = 0L, max_est = max_est, n_flagged = n0)
 
   for (iter in seq_len(max_iter)) {
     st <- cur_res$stability
@@ -761,6 +782,8 @@ kitsui_simple_auto_split <- function(prep, res0 = NULL, max_iter = 20L, cache = 
       break
     }
 
+    emit("fitting", iter = iter, max_est = max(max_est, iter),
+         item_id = picked, max_abs_diff = picked_diff, n_flagged = length(flagged))
     try_split <- split_list
     try_split[[picked]] <- "all"
     next_res <- tryCatch(kitsui_simple_run(prep, split = try_split, cache = cache), error = \(e) NULL)
@@ -768,20 +791,27 @@ kitsui_simple_auto_split <- function(prep, res0 = NULL, max_iter = 20L, cache = 
       stop_reason <- "estimation_limit"
       break
     }
+    n_after <- length(next_res$stability$flagged)
     history[[length(history) + 1L]] <- tibble::tibble(
       round = iter,
       item_id = picked,
       max_abs_diff = round(picked_diff, 3),
-      n_flagged_after = length(next_res$stability$flagged)
+      n_flagged_after = n_after
     )
     split_list <- try_split
     cur_res <- next_res
-    if (length(cur_res$stability$flagged) == 0) {
+    emit("round_done", iter = iter, max_est = max(max_est, iter),
+         item_id = picked, max_abs_diff = picked_diff, n_flagged = n_after)
+    if (n_after == 0) {
       stop_reason <- "converged"
       break
     }
     if (iter == max_iter) stop_reason <- "max_iter"
   }
+
+  emit("sensitivity", iter = length(history), max_est = max(max_est, length(history)),
+       n_flagged = if (!is.null(cur_res$stability)) length(cur_res$stability$flagged) else 0L,
+       stop_reason = stop_reason)
 
   # 敏感性檢驗：計算純化前後各波 WLE 相關
   wave_rs <- purrr::map_dbl(prep$waves, \(w) {
@@ -803,6 +833,9 @@ kitsui_simple_auto_split <- function(prep, res0 = NULL, max_iter = 20L, cache = 
     min_r = if (length(valid_r) > 0) min(valid_r) else NA_real_,
     max_r = if (length(valid_r) > 0) max(valid_r) else NA_real_
   )
+  emit("done", iter = length(history), max_est = max(max_est, length(history)),
+       n_flagged = if (!is.null(cur_res$stability)) length(cur_res$stability$flagged) else 0L,
+       stop_reason = stop_reason)
   cur_res
 }
 
