@@ -683,8 +683,8 @@ simple_stability_ui <- function(ns, res) {
   tables <- shiny::tagList(
     shiny::tags$p(class = "kit-hint", kitsui_simple_stability_text(st)),
     scroll("stability"),
-    # 原文：每一對波次、每個步驟的差異
-    kitDesign::kit_detail("\u6bcf\u4e00\u5c0d\u6ce2\u6b21\u3001\u6bcf\u500b\u6b65\u9a5f\u7684\u5dee\u7570", scroll("stability_steps"))
+    # 原文：附帶檢視：每一對波次、每個門檻（步驟）的差異
+    kitDesign::kit_detail("\u9644\u5e36\u6aa2\u8996\uff1a\u6bcf\u4e00\u5c0d\u6ce2\u6b21\u3001\u6bcf\u500b\u9580\u6abb\uff08\u6b65\u9a5f\uff09\u7684\u5dee\u7570", scroll("stability_steps"))
   )
   if (length(st$flagged) == 0 && length(res$prep$split) == 0) {
     # 原文：共同題跨波穩定性：沒有一題標「注意」（點開看細節）
@@ -705,7 +705,7 @@ simple_stability_ui <- function(ns, res) {
 
 # 一列一格的橫向圖：高度跟著列數
 simple_plot_height <- function(n, extra = 0) {
-  paste0(120 + extra + 40 * max(n, 1), "px")
+  paste0(150 + extra + 40 * max(n, 1), "px")
 }
 
 # The reliability above is the run's (all items). With items left out, say so in one line:
@@ -954,9 +954,12 @@ simple_stability_plot <- function(st) {
     ggplot2::geom_col(width = 0.7) +
     ggplot2::geom_vline(xintercept = KITSUI_SIMPLE_DIF_SIZE, linetype = "dashed", colour = KITSUI_GG_INK) +
     ggplot2::annotate("text", x = KITSUI_SIMPLE_DIF_SIZE, y = Inf, label = "0.43 (ETS A)", hjust = -0.05,
-                      vjust = 1.2, size = 3.5, colour = KITSUI_GG_INK) +
+                      vjust = -0.35, size = 3.5, colour = KITSUI_GG_INK) +
+    ggplot2::scale_y_discrete(expand = ggplot2::expansion(add = c(0.6, 1.1))) +
+    ggplot2::coord_cartesian(clip = "off") +
     ggplot2::scale_fill_manual(values = c(pass = cols[[1]], check = cols[[2]], unclear = cols[[3]]), name = NULL) +
-    ggplot2::labs(x = "largest |difference| between two waves (logit)", y = NULL)
+    ggplot2::labs(x = "largest item-level |difference| between two waves (logit)", y = NULL) +
+    ggplot2::theme(plot.margin = ggplot2::margin(18, 12, 10, 8))
 }
 
 # 圖上的題名：太長（例如整句中文題目）會把圖的座標軸擠壞，取前 7 個字加「…」；

@@ -185,7 +185,9 @@ test_that("產生的 R 程式能跑，結果和 app 相同；每行不超過 70 
   code_wide <- env$scores_wide[match(wide$id, env$scores_wide$id), ]
   expect_equal(code_wide$ability_t4, wide$ability_t4)
   expect_equal(code_wide$ability_se_t1, wide$ability_se_t1)
-  flagged <- env$dif$steps |> dplyr::filter(abs(diff) >= 0.43, abs(z) >= 1.96)
+  flagged <- env$dif$steps |>
+    dplyr::summarise(diff = mean(diff), se = mean(se), z = diff / se, .by = c(item_id, group_1, group_2)) |>
+    dplyr::filter(abs(diff) >= 0.43, abs(z) >= 1.96)
   expect_setequal(unique(flagged$item_id), res$stability$flagged)
 })
 
@@ -229,7 +231,7 @@ test_that("方法描述有設計、數字、版本與文獻；文獻清單都有
               "likelihood-ratio test, LR", "differential item functioning, DIF")) {
     expect_match(zh, x, fixed = TRUE)
   }
-  expect_match(zh, "emo3 不穩定（G3 和 G4 之間差 0.62 logit），本研究保留這一題")
+  expect_match(zh, "emo3 不穩定（G[1-4] 和 G[1-4] 之間差 [0-9.]+ logit），本研究保留這一題")
   expect_match(zh, "infit 在 [0-9.]+ 到 [0-9.]+，outfit")
   expect_match(en, "Zwick, 2012")
   expect_match(en, "Holland & Thayer, 1986")

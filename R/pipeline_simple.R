@@ -637,7 +637,8 @@ kitsui_simple_error <- function(e) {
 #' 只有一對時是後面那一波（G2–G3 -> G3）：兩波都分開的話，分出來的題在這兩波之間照樣不一樣
 #' @noRd
 kitsui_simple_split_suggest <- function(st, item) {
-  pairs <- st$steps[st$steps$item_id == item & st$steps$flag, c("group_1", "group_2")]
+  src <- if (!is.null(st$item_pairs)) st$item_pairs else st$steps
+  pairs <- src[src$item_id == item & src$flag, c("group_1", "group_2")]
   if (nrow(pairs) == 0) return(character())
   common <- intersect(st$waves, Reduce(intersect, purrr::map(seq_len(nrow(pairs)), \(i) unlist(pairs[i, ]))))
   if (nrow(pairs) == 1) utils::tail(common, 1) else common
@@ -1088,7 +1089,25 @@ kitsui_simple_stability <- function(dif, waves) {
   steps <- dif$steps |>
     as.data.frame() |>
     dplyr::mutate(flag = kitsui_simple_flag(.data$diff, .data$z))
-  items <- steps |>
+  # 題目層級（item-level）：同一題在兩波之間各步驟難度差的平均，對齊 ETS 0.43 logit 原意
+  item_pairs <- steps |>
+    dplyr::summarise(
+      n_steps = dplyr::n(),
+      max_step_abs_diff = max(abs(.data$diff)),
+      any_step_flag = any(.data$flag),
+      diff = mean(.data$diff),
+      se = mean(.data$se),
+      z = ifelse(is.finite(.data$se) & .data$se > 0, .data$diff / .data$se, NA_real_),
+      flag = kitsui_simple_flag(.data$diff, .data$z),
+      .by = c("item_id", "group_1", "group_2")
+    )
+  step_summary <- steps |>
+    dplyr::summarise(
+      max_step_diff = max(abs(.data$diff)),
+      step_flagged = any(.data$flag),
+      .by = "item_id"
+    )
+  items <- item_pairs |>
     dplyr::summarise(
       pairs = dplyr::n_distinct(paste(.data$group_1, .data$group_2)),
       max_abs_diff = max(abs(.data$diff)),
@@ -1100,14 +1119,19 @@ kitsui_simple_stability <- function(dif, waves) {
       status = if (any(.data$flag)) "\u6ce8\u610f" else if (max(abs(.data$diff)) >= KITSUI_SIMPLE_DIF_SIZE) "\u7121\u6cd5\u5224\u65b7" else "\u901a\u904e",
       .by = "item_id"
     ) |>
+    dplyr::left_join(step_summary, by = "item_id") |>
     dplyr::mutate(note = dplyr::case_when(
-      # 原文：注意 | 差異大而且顯著：這題在那些波次的意思可能不一樣
-      .data$status == "\u6ce8\u610f" ~ "\u5dee\u7570\u5927\u800c\u4e14\u986f\u8457\uff1a\u9019\u984c\u5728\u90a3\u4e9b\u6ce2\u6b21\u7684\u610f\u601d\u53ef\u80fd\u4e0d\u4e00\u6a23",
-      # 原文：差異大但不顯著：資料不足以判斷，不代表一定穩定
-      .data$max_abs_diff >= KITSUI_SIMPLE_DIF_SIZE ~ "\u5dee\u7570\u5927\u4f46\u4e0d\u986f\u8457\uff1a\u8cc7\u6599\u4e0d\u8db3\u4ee5\u5224\u65b7\uff0c\u4e0d\u4ee3\u8868\u4e00\u5b9a\u7a69\u5b9a",
+      # 原文：注意 | 題目平均難度差異大且顯著：這題在那些波次的意思可能不一樣
+      .data$status == "\u6ce8\u610f" ~ "\u984c\u76ee\u5e73\u5747\u96e3\u5ea6\u5dee\u7570\u5927\u4e14\u986f\u8457\uff1a\u9019\u984c\u5728\u90a3\u4e9b\u6ce2\u6b21\u7684\u610f\u601d\u53ef\u80fd\u4e0d\u4e00\u6a23",
+      # 原文：題目平均難度差異大但不顯著：資料不足以判斷，不代表一定穩定
+      .data$max_abs_diff >= KITSUI_SIMPLE_DIF_SIZE ~ "\u984c\u76ee\u5e73\u5747\u96e3\u5ea6\u5dee\u7570\u5927\u4f46\u4e0d\u986f\u8457\uff1a\u8cc7\u6599\u4e0d\u8db3\u4ee5\u5224\u65b7\uff0c\u4e0d\u4ee3\u8868\u4e00\u5b9a\u7a69\u5b9a",
+      # 原文：題目平均難度穩定（部分門檻步驟差異達 %.2f logit，詳見下方門檻明細）
+      isTRUE(.data$step_flagged) | (.data$step_flagged %in% TRUE) ~ sprintf("\u984c\u76ee\u5e73\u5747\u96e3\u5ea6\u7a69\u5b9a\uff08\u90e8\u5206\u9580\u6abb\u6b65\u9a5f\u5dee\u7570\u9054 %.2f logit\uff0c\u8a73\u898b\u4e0b\u65b9\u9580\u6abb\u660e\u7d30\uff09", .data$max_step_diff),
       .default = ""
-    ))
-  list(steps = steps, items = items, lr = (dif$lrtest %||% attr(dif, "lrtest"))[c("LR", "df", "p")],
+    )) |>
+    dplyr::select(-"step_flagged")
+  list(steps = steps, item_pairs = item_pairs, items = items,
+       lr = (dif$lrtest %||% attr(dif, "lrtest"))[c("LR", "df", "p")],
        # 原文：注意
        flagged = items$item_id[items$status == "\u6ce8\u610f"], waves = waves)
 }
@@ -1336,12 +1360,12 @@ kitsui_simple_basis <- function() {
     "wright_masters,wright",
     # 原文：共同題跨波穩定性（DIF）
     "\u5171\u540c\u984c\u8de8\u6ce2\u7a69\u5b9a\u6027\uff08DIF\uff09",
-    # 原文：每一對波次比較每一題每一步的難度。差異 ≥ 0.43 logit 而且 |z| ≥ 1.96（.05 顯著）
-    paste0("\u6bcf\u4e00\u5c0d\u6ce2\u6b21\u6bd4\u8f03\u6bcf\u4e00\u984c\u6bcf\u4e00\u6b65\u7684\u96e3\u5ea6\u3002\u5dee\u7570 \u2265 0.43 logit \u800c\u4e14 |z| \u2265 1.96\uff08.05 \u986f\u8457\uff09",
-           # 原文：時標「注意」，否則「通過」，也就是 ETS 的 A 級界線換成 logit。
-           "\u6642\u6a19\u300c\u6ce8\u610f\u300d\uff0c\u5426\u5247\u300c\u901a\u904e\u300d\uff0c\u4e5f\u5c31\u662f ETS \u7684 A \u7d1a\u754c\u7dda\u63db\u6210 logit\u3002",
-           # 原文：概似比檢定（LR）只當整體參考：樣本大時很小的差異也會顯著，所以判斷以每一題的差異大小為準。
-           "\u6982\u4f3c\u6bd4\u6aa2\u5b9a\uff08LR\uff09\u53ea\u7576\u6574\u9ad4\u53c3\u8003\uff1a\u6a23\u672c\u5927\u6642\u5f88\u5c0f\u7684\u5dee\u7570\u4e5f\u6703\u986f\u8457\uff0c\u6240\u4ee5\u5224\u65b7\u4ee5\u6bcf\u4e00\u984c\u7684\u5dee\u7570\u5927\u5c0f\u70ba\u6e96\u3002",
+    # 原文：每一對波次比較每一題的平均難度（題目層級，各步驟難度差的平均）。差異 ≥ 0.43 logit 而且 |z| ≥ 1.96（.05 顯著）
+    paste0("\u6bcf\u4e00\u5c0d\u6ce2\u6b21\u6bd4\u8f03\u6bcf\u4e00\u984c\u7684\u5e73\u5747\u96e3\u5ea6\uff08\u984c\u76ee\u5c64\u7d1a\uff0c\u5404\u6b65\u9a5f\u96e3\u5ea6\u5dee\u7684\u5e73\u5747\uff09\u3002\u5dee\u7570 \u2265 0.43 logit \u800c\u4e14 |z| \u2265 1.96\uff08.05 \u986f\u8457\uff09",
+           # 原文：時標「注意」，否則「通過」，也就是 ETS 的 A 級界線換成 logit；個別門檻（步驟）差異附於下方摺疊表供進階參考。
+           "\u6642\u6a19\u300c\u6ce8\u610f\u300d\uff0c\u5426\u5247\u300c\u901a\u904e\u300d\uff0c\u4e5f\u5c31\u662f ETS \u7684 A \u7d1a\u754c\u7dda\u63db\u6210 logit\uff1b\u500b\u5225\u9580\u6abb\uff08\u6b65\u9a5f\uff09\u5dee\u7570\u9644\u65bc\u4e0b\u65b9\u647a\u758a\u8868\u4f9b\u9032\u968e\u53c3\u8003\u3002",
+           # 原文：概似比檢定（LR）只當整體參考：樣本大時很小的差異也會顯著，所以判斷以每一題的平均難度差異為準。
+           "\u6982\u4f3c\u6bd4\u6aa2\u5b9a\uff08LR\uff09\u53ea\u7576\u6574\u9ad4\u53c3\u8003\uff1a\u6a23\u672c\u5927\u6642\u5f88\u5c0f\u7684\u5dee\u7570\u4e5f\u6703\u986f\u8457\uff0c\u6240\u4ee5\u5224\u65b7\u4ee5\u6bcf\u4e00\u984c\u7684\u5e73\u5747\u96e3\u5ea6\u5dee\u7570\u70ba\u6e96\u3002",
            # 原文：差異大但不顯著時標「無法判斷」，表示資料不足以判斷，不必處理。
            "\u5dee\u7570\u5927\u4f46\u4e0d\u986f\u8457\u6642\u6a19\u300c\u7121\u6cd5\u5224\u65b7\u300d\uff0c\u8868\u793a\u8cc7\u6599\u4e0d\u8db3\u4ee5\u5224\u65b7\uff0c\u4e0d\u5fc5\u8655\u7406\u3002"),
     "zwick,holland,andersen",
@@ -1517,11 +1541,11 @@ kitsui_simple_glossary <- function() {
     # 原文：同一題對能力相同的兩群人難度不同。本頁的「跨波穩定性」就是看共同題在兩個波次之間有沒有 DIF：
     paste0("\u540c\u4e00\u984c\u5c0d\u80fd\u529b\u76f8\u540c\u7684\u5169\u7fa4\u4eba\u96e3\u5ea6\u4e0d\u540c\u3002\u672c\u9801\u7684\u300c\u8de8\u6ce2\u7a69\u5b9a\u6027\u300d\u5c31\u662f\u770b\u5171\u540c\u984c\u5728\u5169\u500b\u6ce2\u6b21\u4e4b\u9593\u6709\u6c92\u6709 DIF\uff1a",
            # 原文：每一波各自用 CML 估計，比較兩波 \\(a\\)、\\(b\\) 同一步的難度差 \\(d\\)，
-           "\u6bcf\u4e00\u6ce2\u5404\u81ea\u7528 CML \u4f30\u8a08\uff0c\u6bd4\u8f03\u5169\u6ce2 \\(a\\)\u3001\\(b\\) \u540c\u4e00\u6b65\u7684\u96e3\u5ea6\u5dee \\(d\\)\uff0c",
-           # 原文：用 Wald z 檢定（Wald z test）：差異除以它的標準誤，像 t 檢定。標「注意」就是跨波不穩定。
-           "\u7528 Wald z \u6aa2\u5b9a\uff08Wald z test\uff09\uff1a\u5dee\u7570\u9664\u4ee5\u5b83\u7684\u6a19\u6e96\u8aa4\uff0c\u50cf t \u6aa2\u5b9a\u3002\u6a19\u300c\u6ce8\u610f\u300d\u5c31\u662f\u8de8\u6ce2\u4e0d\u7a69\u5b9a\u3002"),
-    paste0("d = \\hat{\\beta}_{ik}^{(b)} - \\hat{\\beta}_{ik}^{(a)}, \\qquad ",
-           "z = \\frac{d}{\\sqrt{SE_a^2 + SE_b^2}}"),
+           "\u6bcf\u4e00\u6ce2\u5404\u81ea\u7528 CML \u4f30\u8a08\uff0c\u5148\u5c07\u540c\u4e00\u984c\u5404\u6b65\u9a5f\u5728\u5169\u6ce2 \\(a\\)\u3001\\(b\\) \u7684\u96e3\u5ea6\u5dee\u53d6\u5e73\u5747\uff08\u984c\u76ee\u5c64\u7d1a \\(\\bar{d}_i\\)\uff0c\u5c0d\u9f4a ETS 0.43 logit \u754c\u7dda\uff09\uff0c",
+           # 原文：用 Wald z 檢定判斷是否達 .05 顯著；標「注意」代表該題整體難度跨波漂移。另附門檻（步驟）層級明細供檢視選項間距變化。
+           "\u7528 Wald z \u6aa2\u5b9a\u5224\u65b7\u662f\u5426\u9054 .05 \u986f\u8457\uff1b\u6a19\u300c\u6ce8\u610f\u300d\u4ee3\u8868\u8a72\u984c\u6574\u9ad4\u96e3\u5ea6\u8de8\u6ce2\u6f02\u79fb\u3002\u53e6\u9644\u9580\u6abb\uff08\u6b65\u9a5f\uff09\u5c64\u7d1a\u660e\u7d30\u4f9b\u6aa2\u8996\u9078\u9805\u9593\u8ddd\u8b8a\u5316\u3002"),
+    paste0("\\bar{d}_i = \\frac{1}{m_i} \\sum_{k=1}^{m_i} (\\hat{\\beta}_{ik}^{(b)} - \\hat{\\beta}_{ik}^{(a)}), \\qquad ",
+           "z_i = \\frac{\\bar{d}_i}{SE(\\bar{d}_i)}"),
     # 原文：ETS 的 A 級（category A; Zwick, 2012）
     "ETS \u7684 A \u7d1a\uff08category A; Zwick, 2012\uff09",
     # 原文：美國教育測驗服務中心（Educational Testing Service, ETS）把 DIF 分成 A（可以忽略）、
@@ -1808,7 +1832,8 @@ kitsui_simple_method <- function(res) {
   p4_zh <- p4_en <- NULL
   if (!is.null(st)) {
     big <- \(items) purrr::map_chr(items, \(it) {
-      s <- st$steps[st$steps$item_id == it & st$steps$flag, ]
+      src <- if (!is.null(st$item_pairs)) st$item_pairs else st$steps
+      s <- src[src$item_id == it & src$flag, ]
       s <- s[which.max(abs(s$diff)), ]
       sprintf("%s|%s|%s|%.2f", it, s$group_1, s$group_2, abs(s$diff))
     }) |> strsplit("|", fixed = TRUE)
@@ -1839,8 +1864,8 @@ kitsui_simple_method <- function(res) {
     p4_zh <- paste0(
       # 原文：共同題的跨波穩定性用差異試題功能（differential item functioning, DIF; Holland & Thayer, 1986）檢查：
       "\u5171\u540c\u984c\u7684\u8de8\u6ce2\u7a69\u5b9a\u6027\u7528\u5dee\u7570\u8a66\u984c\u529f\u80fd\uff08differential item functioning, DIF; Holland & Thayer, 1986\uff09\u6aa2\u67e5\uff1a",
-      # 原文：各波次分開估計，以 Wald z 檢定比較兩兩波次同一步的難度。
-      "\u5404\u6ce2\u6b21\u5206\u958b\u4f30\u8a08\uff0c\u4ee5 Wald z \u6aa2\u5b9a\u6bd4\u8f03\u5169\u5169\u6ce2\u6b21\u540c\u4e00\u6b65\u7684\u96e3\u5ea6\u3002",
+      # 原文：各波次分開估計，以 Wald z 檢定比較兩兩波次每一題的平均難度（題目層級），並附帶門檻步驟明細。
+      "\u5404\u6ce2\u6b21\u5206\u958b\u4f30\u8a08\uff0c\u4ee5 Wald z \u6aa2\u5b9a\u6bd4\u8f03\u5169\u5169\u6ce2\u6b21\u6bcf\u4e00\u984c\u7684\u5e73\u5747\u96e3\u5ea6\uff08\u984c\u76ee\u5c64\u7d1a\uff09\uff0c\u4e26\u9644\u5e36\u9580\u6abb\u6b65\u9a5f\u660e\u7d30\u3002",
       # 原文：差異至少 0.43 logit 且達 .05 顯著的題當作不穩定，也就是不屬於美國教育測驗服務中心
       "\u5dee\u7570\u81f3\u5c11 0.43 logit \u4e14\u9054 .05 \u986f\u8457\u7684\u984c\u7576\u4f5c\u4e0d\u7a69\u5b9a\uff0c\u4e5f\u5c31\u662f\u4e0d\u5c6c\u65bc\u7f8e\u570b\u6559\u80b2\u6e2c\u9a57\u670d\u52d9\u4e2d\u5fc3",
       # 原文：（Educational Testing Service, ETS）的 A 級（Zwick, 2012）。
@@ -1851,7 +1876,7 @@ kitsui_simple_method <- function(res) {
     )
     p4_en <- paste(c(
       "The stability of the common items across waves was checked as differential item functioning (DIF; Holland & Thayer, 1986):",
-      "each wave was calibrated separately, and the same step was compared between every two waves with a Wald z test.",
+      "each wave was calibrated separately, and the mean item difficulty (item-level DIF, with step-level details reported alongside) was compared between every two waves with a Wald z test.",
       "An item was unstable when a difference was at least 0.43 logits and significant at .05, that is, outside category A of the Educational Testing Service (ETS; Zwick, 2012).",
       split_en, result_en,
       sprintf("Andersen's (1973) likelihood-ratio (LR) test was used only as an overall check, %s.", lr_en)
@@ -1984,10 +2009,12 @@ kitsui_simple_code <- function(res, file = NULL, id, wave = "", encoding = NULL)
     "# \u984c\u76ee\u9069\u914d\uff1ainfit\u3001outfit \u5728 0.6\u20131.4 \u4e4b\u9593",
     "summary(item, data = X, type = \"fit\")$fit",
     if (has_wave && length(prep$waves) > 1) c(
-      # 原文：# 共同題跨波穩定性：差異 >= 0.43 logit 而且 |z| >= 1.96
-      "# \u5171\u540c\u984c\u8de8\u6ce2\u7a69\u5b9a\u6027\uff1a\u5dee\u7570 >= 0.43 logit \u800c\u4e14 |z| >= 1.96",
+      # 原文：# 共同題跨波穩定性（題目層級）：差異 >= 0.43 logit 且 |z| >= 1.96
+      "# \u5171\u540c\u984c\u8de8\u6ce2\u7a69\u5b9a\u6027\uff08\u984c\u76ee\u5c64\u7d1a\uff09\uff1a\u5dee\u7570 >= 0.43 logit \u4e14 |z| >= 1.96",
       "dif <- kits_dif(X, group = waves, item = item)",
       "dif$steps |>",
+      "  summarise(diff = mean(diff), se = mean(se),",
+      "            z = diff / se, .by = c(item_id, group_1, group_2)) |>",
       "  filter(abs(diff) >= 0.43, abs(z) >= 1.96)"
     ),
     if (length(exclude) > 0) c(
