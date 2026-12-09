@@ -351,7 +351,7 @@ mod_simple_server <- function(id) {
       if (is.null(p) || length(p$problems) > 0) return()
       run_with(p)
     })
-    # 標「注意」的題分開估計，再算一次
+    # 標「注意」的題分開估計（全放寬：各波獨立估計），再算一次
     shiny::observeEvent(input$split_run, {
       p <- prep()
       st <- result()$res$stability
@@ -360,7 +360,7 @@ mod_simple_server <- function(id) {
       # 已經分開估計過的題留著，再加這一次勾的
       split <- result()$res$prep$split %||% list()
       for (it in items) {
-        split[[it]] <- input[[paste0("split_w_", match(it, st$flagged))]]
+        split[[it]] <- "all"
       }
       split <- split[lengths(split) > 0]
       if (length(split) == 0) return()
@@ -811,13 +811,14 @@ simple_split_ui <- function(ns, res) {
   }
   items <- st$flagged
   suggest <- purrr::map(stats::setNames(items, items), \(it) kitsui_simple_split_suggest(st, it))
+  can_connect <- purrr::imap_lgl(suggest, \(w, it) kitsui_simple_split_ok(res$prep, it, w))
   left <- purrr::imap(suggest, \(w, it) kitsui_simple_split_common(res$prep, it, w))
-  ok <- lengths(suggest) > 0 & lengths(left) >= 2
+  ok <- lengths(suggest) > 0 & can_connect & (if (length(res$prep$common) > 0) lengths(left) >= 2 else TRUE)
   blocked <- items[!ok]
-  # 不能分開的原因：每題各自說（找不到單獨變了的一波，或分開後共同題太少）
-  why_blocked <- purrr::map_chr(blocked, \(it) if (length(suggest[[it]]) == 0)
-    # 原文：%s（標「注意」的幾對波次沒有共同的一波，找不到是哪一波變了）
-    sprintf("%s\uff08\u6a19\u300c\u6ce8\u610f\u300d\u7684\u5e7e\u5c0d\u6ce2\u6b21\u6c92\u6709\u5171\u540c\u7684\u4e00\u6ce2\uff0c\u627e\u4e0d\u5230\u662f\u54ea\u4e00\u6ce2\u8b8a\u4e86\uff09", it) else
+  # 不能分開的原因：每題各自說（分開後接不起來或分數有缺漏，或共同題太少）
+  why_blocked <- purrr::map_chr(blocked, \(it) if (!isTRUE(can_connect[[it]]))
+    # 原文：%s（分開之後各波次接不起來或某波次分數類別有缺漏）
+    sprintf("%s\uff08\u5206\u958b\u4e4b\u5f8c\u5404\u6ce2\u6b21\u63a5\u4e0d\u8d77\u4f86\u6216\u67d0\u6ce2\u6b21\u5206\u6578\u985e\u5225\u6709\u7f3a\u6f0f\uff09", it) else
     # 原文：%s（分開之後共同題少於 2 題，各波次接不穩）
     sprintf("%s\uff08\u5206\u958b\u4e4b\u5f8c\u5171\u540c\u984c\u5c11\u65bc 2 \u984c\uff0c\u5404\u6ce2\u6b21\u63a5\u4e0d\u7a69\uff09", it))
   # 很多題都在同一波標「注意」：可能是這一波整體不同，不是個別題目的問題
@@ -839,10 +840,10 @@ simple_split_ui <- function(ns, res) {
     shiny::tags$ol(
       # 原文：分開估計（建議）：
       shiny::tags$li(shiny::tags$strong("\u5206\u958b\u4f30\u8a08\uff08\u5efa\u8b70\uff09\uff1a"),
-                     # 原文：把這題在變了的波次當成另一題。它不再用來把那些波次接在一起，
-                     "\u628a\u9019\u984c\u5728\u8b8a\u4e86\u7684\u6ce2\u6b21\u7576\u6210\u53e6\u4e00\u984c\u3002\u5b83\u4e0d\u518d\u7528\u4f86\u628a\u90a3\u4e9b\u6ce2\u6b21\u63a5\u5728\u4e00\u8d77\uff0c",
-                     # 原文：但這個人在這題的作答仍然算進能力值。代價是共同題變少。
-                     "\u4f46\u9019\u500b\u4eba\u5728\u9019\u984c\u7684\u4f5c\u7b54\u4ecd\u7136\u7b97\u9032\u80fd\u529b\u503c\u3002\u4ee3\u50f9\u662f\u5171\u540c\u984c\u8b8a\u5c11\u3002",
+                     # 原文：把這題在所有出現的波次都拆成獨立題目（各波各自估計難度，若某波無 0 分會自動重歸 0）。
+                     "\u628a\u9019\u984c\u5728\u6240\u6709\u51fa\u73fe\u7684\u6ce2\u6b21\u90fd\u62c6\u6210\u7368\u7acb\u984c\u76ee\uff08\u5404\u6ce2\u5404\u81ea\u4f30\u8a08\u96e3\u5ea6\uff0c\u82e5\u67d0\u6ce2\u7121 0 \u5206\u6703\u81ea\u52d5\u91cd\u6b78 0\uff09\u3002",
+                     # 原文：它不再用來把各波次接在一起，但這個人在這題的作答仍然算進能力值。代價是共同題變少。
+                     "\u5b83\u4e0d\u518d\u7528\u4f86\u628a\u5404\u6ce2\u6b21\u63a5\u5728\u4e00\u8d77\uff0c\u4f46\u9019\u500b\u4eba\u5728\u9019\u984c\u7684\u4f5c\u7b54\u4ecd\u7136\u7b97\u9032\u80fd\u529b\u503c\u3002\u4ee3\u50f9\u662f\u5171\u540c\u984c\u8b8a\u5c11\u3002",
                      # 原文：依據：把不穩定的共同題移出共同題組（Kolen & Brennan, 2014）。
                      "\u4f9d\u64da\uff1a\u628a\u4e0d\u7a69\u5b9a\u7684\u5171\u540c\u984c\u79fb\u51fa\u5171\u540c\u984c\u7d44\uff08Kolen & Brennan, 2014\uff09\u3002"),
       # 原文：計分時排除：
@@ -864,21 +865,14 @@ simple_split_ui <- function(ns, res) {
       "\u4e0d\u5efa\u8b70\u5206\u958b\u4f30\u8a08\uff1a", paste(why_blocked, collapse = "\uff1b"),
       # 原文：。建議選「保留」，並在報告說明這題跨波不穩定。
       "\u3002\u5efa\u8b70\u9078\u300c\u4fdd\u7559\u300d\uff0c\u4e26\u5728\u5831\u544a\u8aaa\u660e\u9019\u984c\u8de8\u6ce2\u4e0d\u7a69\u5b9a\u3002"))),
-    # 原文：要分開估計的題
-    shiny::checkboxGroupInput(ns("split_items"), "\u8981\u5206\u958b\u4f30\u8a08\u7684\u984c", items, first, inline = TRUE),
-    purrr::imap(unname(items), \(it, i) shiny::selectizeInput(
-      # 原文：%s：哪些波次當成另一題
-      ns(paste0("split_w_", i)), sprintf("%s\uff1a\u54ea\u4e9b\u6ce2\u6b21\u7576\u6210\u53e6\u4e00\u984c", it), st$waves,
-      suggest[[it]], multiple = TRUE
-    )),
+    # 原文：要分開估計的題（勾選即全放寬：各波獨立估計）
+    shiny::checkboxGroupInput(ns("split_items"), "\u8981\u5206\u958b\u4f30\u8a08\u7684\u984c\uff08\u52fe\u9078\u5373\u5168\u653e\u5bec\uff1a\u5404\u6ce2\u7368\u7acb\u4f30\u8a08\uff09", items, first, inline = TRUE),
     shiny::tags$small(class = "kit-hint d-block",
                       # 原文：已經先勾了 | ：可以分開估計的題裡，差異最大的一題（ | ）。
                       if (length(first) > 0) sprintf("\u5df2\u7d93\u5148\u52fe\u4e86 %s\uff1a\u53ef\u4ee5\u5206\u958b\u4f30\u8a08\u7684\u984c\u88e1\uff0c\u5dee\u7570\u6700\u5927\u7684\u4e00\u984c\uff08%s logit\uff09\u3002", first,
                                                        sprintf("%.2f", size[ok][which.max(size[ok])])),
-                      # 原文：預設的波次：這題標「注意」的每一對波次都包含的那一波（例如 G1–G4、G3–G4 都標了，就是 G4）。
-                      "\u9810\u8a2d\u7684\u6ce2\u6b21\uff1a\u9019\u984c\u6a19\u300c\u6ce8\u610f\u300d\u7684\u6bcf\u4e00\u5c0d\u6ce2\u6b21\u90fd\u5305\u542b\u7684\u90a3\u4e00\u6ce2\uff08\u4f8b\u5982 G1\u2013G4\u3001G3\u2013G4 \u90fd\u6a19\u4e86\uff0c\u5c31\u662f G4\uff09\u3002",
-                      # 原文：一次分開一題：按下面的「分開估計，重新計算」後再看其他題，方法描述也會跟著改（原因見判斷依據的「限制」）。
-                      "\u4e00\u6b21\u5206\u958b\u4e00\u984c\uff1a\u6309\u4e0b\u9762\u7684\u300c\u5206\u958b\u4f30\u8a08\uff0c\u91cd\u65b0\u8a08\u7b97\u300d\u5f8c\u518d\u770b\u5176\u4ed6\u984c\uff0c\u65b9\u6cd5\u63cf\u8ff0\u4e5f\u6703\u8ddf\u8457\u6539\uff08\u539f\u56e0\u898b\u5224\u65b7\u4f9d\u64da\u7684\u300c\u9650\u5236\u300d\uff09\u3002"),
+                      # 原文：可勾選一題或多題，按下面的「分開估計，重新計算」後各波將獨立估計；若仍有題標「注意」可再勾選重算，方法描述與 R 程式也會跟著更新。
+                      "\u53ef\u52fe\u9078\u4e00\u984c\u6216\u591a\u984c\uff0c\u6309\u4e0b\u9762\u7684\u300c\u5206\u958b\u4f30\u8a08\uff0c\u91cd\u65b0\u8a08\u7b97\u300d\u5f8c\u5404\u6ce2\u5c07\u7368\u7acb\u4f30\u8a08\uff1b\u82e5\u4ecd\u6709\u984c\u6a19\u300c\u6ce8\u610f\u300d\u53ef\u518d\u52fe\u9078\u91cd\u7b97\uff0c\u65b9\u6cd5\u63cf\u8ff0\u8207 R \u7a0b\u5f0f\u4e5f\u6703\u8ddf\u8457\u66f4\u65b0\u3002"),
     # 原文：分開估計，重新計算
     kitDesign::kit_button(ns("split_run"), "\u5206\u958b\u4f30\u8a08\uff0c\u91cd\u65b0\u8a08\u7b97", "primary"),
     warn = TRUE
@@ -904,8 +898,8 @@ simple_exclude_ui <- function(ns, res) {
         "\u984c\u76ee\u53c3\u6578\u4e0d\u6703\u91cd\u65b0\u4f30\u8a08\uff0c\u9019\u4e9b\u984c\u4ecd\u7136\u7528\u4f86\u628a\u5404\u6ce2\u6b21\u63a5\u5728\u4e00\u8d77\uff0c\u5206\u6578\u4ecd\u7136\u5728\u540c\u4e00\u628a\u5c3a\u4e0a\uff1b",
         # 原文：只是不算進個人分數。跨波不穩定的共同題，建議用「1 題目」裡的「分開估計」。
         "\u53ea\u662f\u4e0d\u7b97\u9032\u500b\u4eba\u5206\u6578\u3002\u8de8\u6ce2\u4e0d\u7a69\u5b9a\u7684\u5171\u540c\u984c\uff0c\u5efa\u8b70\u7528\u300c1 \u984c\u76ee\u300d\u88e1\u7684\u300c\u5206\u958b\u4f30\u8a08\u300d\u3002",
-        # 原文：排除分開估計過的題（例如 emo3）時，它分出來的題（emo3_G4）也一起排除。
-        "\u6392\u9664\u5206\u958b\u4f30\u8a08\u904e\u7684\u984c\uff08\u4f8b\u5982 emo3\uff09\u6642\uff0c\u5b83\u5206\u51fa\u4f86\u7684\u984c\uff08emo3_G4\uff09\u4e5f\u4e00\u8d77\u6392\u9664\u3002",
+        # 原文：排除分開估計過的題（例如 emo3）時，它分出來的各波題目（例如 emo3_G1–emo3_G4）也會一起排除。
+        "\u6392\u9664\u5206\u958b\u4f30\u8a08\u904e\u7684\u984c\uff08\u4f8b\u5982 emo3\uff09\u6642\uff0c\u5b83\u5206\u51fa\u4f86\u7684\u5404\u6ce2\u984c\u76ee\uff08\u4f8b\u5982 emo3_G1\u2013emo3_G4\uff09\u4e5f\u6703\u4e00\u8d77\u6392\u9664\u3002",
         # 原文：下面的能力值、分數對照表、下載與方法描述都會跟著換。
         "\u4e0b\u9762\u7684\u80fd\u529b\u503c\u3001\u5206\u6578\u5c0d\u7167\u8868\u3001\u4e0b\u8f09\u8207\u65b9\u6cd5\u63cf\u8ff0\u90fd\u6703\u8ddf\u8457\u63db\u3002"
       )

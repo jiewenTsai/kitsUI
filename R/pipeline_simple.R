@@ -534,24 +534,88 @@ kitsui_simple_design <- function(prep) {
     purrr::list_rbind()
 }
 
-#' 不穩定的共同題在某些波次當成不同的題（分開估計）
+#' 不穩定的共同題分開估計（預設全放寬：各波獨立估計並自動重歸 0 起點）
 #'
-#' 例如 emo3 在 G4 變了：G4 的作答移到新的一題 emo3_G4，原來的 emo3 只留 G1–G3。
-#' emo3 不再用來把 G4 接到其他波次，但 G4 孩子在這題的作答仍然算進能力值。
-#' @param split 具名的 list：題 -> 要分開的波次
+#' 例如 emo3 跨波不穩定：把 emo3 拆成 emo3_G1、emo3_G2、emo3_G3、emo3_G4（原 emo3 移除），
+#' 若某波次沒有人得 0 分則自動平移至 0 起點，避免 CML 因缺 0 分中斷。
+#' 若僅傳入部分波次（例如 list(emo3 = "G4")），仍支援單獨拆出該波次以維持相容性。
+#' @param split 題名向量（全放寬）或具名 list：題 -> "all" 或要分開的波次
 #' @noRd
 kitsui_simple_split <- function(prep, split) {
+  if (is.character(split) && length(split) > 0) {
+    split <- stats::setNames(rep(list("all"), length(split)), split)
+  }
   split <- split[lengths(split) > 0 & names(split) %in% colnames(prep$X)]
   if (length(split) == 0) return(prep)
   X <- prep$X
+  split_out <- list()
+  split_meta <- list()
+  new_cols_all <- character()
+  kept_orig_all <- character()
   for (item in names(split)) {
-    rows <- prep$persons$wave %in% split[[item]]
-    new <- kitsui_simple_split_name(item, split[[item]])
-    X <- cbind(X, matrix(ifelse(rows, X[, item], NA_integer_), ncol = 1,
-                         dimnames = list(NULL, new)))
-    X[rows, item] <- NA_integer_
+    obs_waves <- prep$waves[purrr::map_lgl(prep$waves, \(w) {
+      any(!is.na(X[prep$persons$wave == w, item]))
+    })]
+    req <- split[[item]]
+    is_all <- identical(req, "all") || (length(obs_waves) > 0 && all(obs_waves %in% req))
+    if (is_all) {
+      kept_waves <- character()
+      cols <- character()
+      shifted_waves <- character()
+      dropped_waves <- character()
+      for (w in obs_waves) {
+        rows <- prep$persons$wave == w
+        vals <- X[rows, item]
+        u <- sort(unique(vals[!is.na(vals)]))
+        if (length(u) < 2) {
+          dropped_waves <- c(dropped_waves, w)
+          next
+        }
+        mn <- min(u)
+        if (mn > 0) {
+          vals <- vals - mn
+          shifted_waves <- c(shifted_waves, w)
+        }
+        col_nm <- kitsui_simple_split_name(item, w)
+        col_vec <- rep(NA_integer_, nrow(X))
+        col_vec[rows] <- as.integer(vals)
+        X <- cbind(X, matrix(col_vec, ncol = 1, dimnames = list(NULL, col_nm)))
+        kept_waves <- c(kept_waves, w)
+        cols <- c(cols, col_nm)
+      }
+      if (length(kept_waves) == 0) {
+        # 原文：分開估計之後，%s 在每個波次都只有單一分數，不能分開。
+        kitDesign::kit_abort(sprintf("\u5206\u958b\u4f30\u8a08\u4e4b\u5f8c\uff0c%s \u5728\u6bcf\u500b\u6ce2\u6b21\u90fd\u53ea\u6709\u55ae\u4e00\u5206\u6578\uff0c\u4e0d\u80fd\u5206\u958b\u3002", item))
+      }
+      X <- X[, colnames(X) != item, drop = FALSE]
+      split_out[[item]] <- kept_waves
+      split_meta[[item]] <- list(mode = "all", waves = kept_waves, cols = cols,
+                                 shifted_waves = shifted_waves, dropped_waves = dropped_waves)
+      new_cols_all <- c(new_cols_all, cols)
+    } else {
+      req <- intersect(prep$waves, req)
+      rows <- prep$persons$wave %in% req
+      vals_new <- X[rows, item]
+      u_new <- sort(unique(vals_new[!is.na(vals_new)]))
+      mn_new <- if (length(u_new) > 0) min(u_new) else 0L
+      if (mn_new > 0) vals_new <- vals_new - mn_new
+      new <- kitsui_simple_split_name(item, req)
+      col_vec <- rep(NA_integer_, nrow(X))
+      col_vec[rows] <- as.integer(vals_new)
+      X <- cbind(X, matrix(col_vec, ncol = 1, dimnames = list(NULL, new)))
+      X[rows, item] <- NA_integer_
+      u_rem <- sort(unique(X[!rows, item][!is.na(X[!rows, item])]))
+      mn_rem <- if (length(u_rem) > 0) min(u_rem) else 0L
+      if (mn_rem > 0) X[!rows, item] <- X[!rows, item] - mn_rem
+      split_out[[item]] <- req
+      split_meta[[item]] <- list(mode = "subset", waves = req, cols = new,
+                                 shifted_waves = if (mn_new > 0) req else character(),
+                                 dropped_waves = character())
+      new_cols_all <- c(new_cols_all, new)
+      kept_orig_all <- c(kept_orig_all, item)
+    }
   }
-  touched <- c(names(split), setdiff(colnames(X), colnames(prep$X)))
+  touched <- c(kept_orig_all, new_cols_all)
   bad <- kitsui_simple_category(X[, touched, drop = FALSE], prep$shift)
   if (nrow(bad) > 0) {
     # 原文：分開估計之後，這些題的分數有問題，不能分開：
@@ -561,7 +625,8 @@ kitsui_simple_split <- function(prep, split) {
   }
   prep$X <- X
   prep$items <- colnames(X)
-  prep$split <- split
+  prep$split <- split_out
+  prep$split_meta <- split_meta
   prep$common <- kitsui_simple_common(prep)
   if (!kitsui_simple_connected(prep)) {
     # 原文：分開估計之後，各波次之間沒有共同的題，接不到同一把尺上。
@@ -574,6 +639,12 @@ kitsui_simple_split <- function(prep, split) {
 }
 
 kitsui_simple_split_name <- function(item, waves) paste0(item, "_", paste(waves, collapse = "_"))
+
+kitsui_simple_split_cols <- function(prep, item) {
+  meta <- prep$split_meta[[item]]
+  if (!is.null(meta) && length(meta$cols) > 0) return(meta$cols)
+  kitsui_simple_split_name(item, prep$split[[item]])
+}
 
 #' 各波次接不接得起來：兩個波次有一題一樣就相連，全部的波次要連成一片
 #' @noRd
@@ -593,9 +664,9 @@ kitsui_simple_connected <- function(prep) {
   length(reached) == length(sets)
 }
 
-#' 分開估計這一題（建議的波次）之後，各波次還接得起來嗎
+#' 分開估計這一題之後，各波次還接得起來嗎
 #' @noRd
-kitsui_simple_split_ok <- function(prep, item, waves) {
+kitsui_simple_split_ok <- function(prep, item, waves = "all") {
   if (length(waves) == 0) return(FALSE)
   tryCatch({
     kitsui_simple_split(prep, stats::setNames(list(waves), item))
@@ -605,7 +676,7 @@ kitsui_simple_split_ok <- function(prep, item, waves) {
 
 #' 分開估計之後剩下的共同題（接不起來時 character()）
 #' @noRd
-kitsui_simple_split_common <- function(prep, item, waves) {
+kitsui_simple_split_common <- function(prep, item, waves = "all") {
   tryCatch({
     kitsui_simple_split(prep, stats::setNames(list(waves), item)) |>
       kitsui_simple_common()
@@ -633,15 +704,14 @@ kitsui_simple_error <- function(e) {
   paste0(zh, "\uff08kits \u7684\u8a0a\u606f\uff1a", msg, "\uff09")
 }
 
-#' 建議分開的波次：這題每一對標「注意」的波次都有的那個（例如 G1–G4、G2–G4、G3–G4 -> G4）。
-#' 只有一對時是後面那一波（G2–G3 -> G3）：兩波都分開的話，分出來的題在這兩波之間照樣不一樣
+#' 建議分開的波次（全放寬：回傳該題有出現的所有波次，各波獨立估計）
 #' @noRd
 kitsui_simple_split_suggest <- function(st, item) {
   src <- if (!is.null(st$item_pairs)) st$item_pairs else st$steps
-  pairs <- src[src$item_id == item & src$flag, c("group_1", "group_2")]
-  if (nrow(pairs) == 0) return(character())
-  common <- intersect(st$waves, Reduce(intersect, purrr::map(seq_len(nrow(pairs)), \(i) unlist(pairs[i, ]))))
-  if (nrow(pairs) == 1) utils::tail(common, 1) else common
+  flagged <- src[src$item_id == item & src$flag, c("group_1", "group_2"), drop = FALSE]
+  if (nrow(flagged) == 0) return(character())
+  all_rows <- src[src$item_id == item, c("group_1", "group_2"), drop = FALSE]
+  intersect(st$waves, unique(c(all_rows$group_1, all_rows$group_2)))
 }
 
 #' 計算：一次校準、適配、共同題跨波穩定性、能力值、分數對照表
@@ -939,7 +1009,7 @@ kitsui_simple_score <- function(prep, res, exclude = character(), cache = NULL) 
 #' @noRd
 kitsui_simple_score_x <- function(prep, exclude = character()) {
   # 排除分開估計過的題時，連它分出來的新題一起排除
-  extra <- purrr::imap(prep$split, \(w, item) if (item %in% exclude) kitsui_simple_split_name(item, w))
+  extra <- purrr::map(intersect(exclude, names(prep$split)), \(item) kitsui_simple_split_cols(prep, item))
   exclude <- intersect(c(exclude, unlist(extra)), colnames(prep$X))
   X <- prep$X[, !colnames(prep$X) %in% exclude, drop = FALSE]
   keep <- rowSums(!is.na(X)) > 0
@@ -1235,11 +1305,22 @@ kitsui_simple_lost_waves <- function(res) {
 # 分開估計了哪些題（沒有時是空的）
 kitsui_simple_split_text <- function(prep) {
   if (length(prep$split) == 0) return(character())
-  # 原文：%s 在 %s 的作答當成另一題（%s）分開估計，不再用來把這些波次接到其他波次。
-  sprintf("%s \u5728 %s \u7684\u4f5c\u7b54\u7576\u6210\u53e6\u4e00\u984c\uff08%s\uff09\u5206\u958b\u4f30\u8a08\uff0c\u4e0d\u518d\u7528\u4f86\u628a\u9019\u4e9b\u6ce2\u6b21\u63a5\u5230\u5176\u4ed6\u6ce2\u6b21\u3002",
-          # 原文：、
-          names(prep$split), purrr::map_chr(prep$split, \(w) paste(w, collapse = "\u3001")),
-          purrr::imap_chr(prep$split, \(w, item) kitsui_simple_split_name(item, w)))
+  purrr::imap_chr(prep$split, \(w, item) {
+    meta <- prep$split_meta[[item]]
+    if (!is.null(meta) && identical(meta$mode, "all")) {
+      shift_note <- if (length(meta$shifted_waves) > 0) {
+        # 原文：（%s 無 0 分已自動重歸 0） | 、
+        sprintf("\uff08%s \u7121 0 \u5206\u5df2\u81ea\u52d5\u91cd\u6b78 0\uff09", paste(meta$shifted_waves, collapse = "\u3001"))
+      } else ""
+      # 原文：%s 在各波次（%s）獨立估計（%s），不再作為共同題%s。 | 、 | 、
+      sprintf("%s \u5728\u5404\u6ce2\u6b21\uff08%s\uff09\u7368\u7acb\u4f30\u8a08\uff08%s\uff09\uff0c\u4e0d\u518d\u4f5c\u70ba\u5171\u540c\u984c%s\u3002",
+              item, paste(w, collapse = "\u3001"), paste(meta$cols, collapse = "\u3001"), shift_note)
+    } else {
+      # 原文：%s 在 %s 的作答當成另一題（%s）分開估計，不再用來把這些波次接到其他波次。 | 、
+      sprintf("%s \u5728 %s \u7684\u4f5c\u7b54\u7576\u6210\u53e6\u4e00\u984c\uff08%s\uff09\u5206\u958b\u4f30\u8a08\uff0c\u4e0d\u518d\u7528\u4f86\u628a\u9019\u4e9b\u6ce2\u6b21\u63a5\u5230\u5176\u4ed6\u6ce2\u6b21\u3002",
+              item, paste(w, collapse = "\u3001"), kitsui_simple_split_name(item, w))
+    }
+  })
 }
 
 # 文獻：畫面上「判斷依據與文獻」與方法描述共用（都已用 OpenAlex 核對）
@@ -1838,14 +1919,32 @@ kitsui_simple_method <- function(res) {
       sprintf("%s|%s|%s|%.2f", it, s$group_1, s$group_2, abs(s$diff))
     }) |> strsplit("|", fixed = TRUE)
     split <- prep$split
-    split_zh <- purrr::imap_chr(split, \(w, it) sprintf(
-      # 原文：%s 在 %s 不穩定，所以把它在 %s 的作答當作另一題（%s），不再用來連結 %s（Kolen & Brennan, 2014）。
-      "%s \u5728 %s \u4e0d\u7a69\u5b9a\uff0c\u6240\u4ee5\u628a\u5b83\u5728 %s \u7684\u4f5c\u7b54\u7576\u4f5c\u53e6\u4e00\u984c\uff08%s\uff09\uff0c\u4e0d\u518d\u7528\u4f86\u9023\u7d50 %s\uff08Kolen & Brennan, 2014\uff09\u3002",
-      q(it), zh_list(w), zh_list(w), q(kitsui_simple_split_name(it, w)), zh_list(w)))
-    split_en <- purrr::imap_chr(split, \(w, it) sprintf(paste0(
-      "Item %s was unstable in %s, so its responses there were estimated as a separate item (%s) ",
-      "that did not link %s (Kolen & Brennan, 2014)."), it, en_list(w), kitsui_simple_split_name(it, w),
-      en_list(w)))
+    split_zh <- purrr::imap_chr(split, \(w, it) {
+      meta <- prep$split_meta[[it]]
+      if (!is.null(meta) && identical(meta$mode, "all")) {
+        # 原文：%s 跨波不穩定，因此在各波次（%s）獨立估計（%s），不再作為共同題（Kolen & Brennan, 2014）。
+        sprintf("%s \u8de8\u6ce2\u4e0d\u7a69\u5b9a\uff0c\u56e0\u6b64\u5728\u5404\u6ce2\u6b21\uff08%s\uff09\u7368\u7acb\u4f30\u8a08\uff08%s\uff09\uff0c\u4e0d\u518d\u4f5c\u70ba\u5171\u540c\u984c\uff08Kolen & Brennan, 2014\uff09\u3002",
+                q(it), zh_list(w), zh_items(meta$cols))
+      } else {
+        # 原文：%s 在 %s 不穩定，所以把它在 %s 的作答當作另一題（%s），不再用來連結 %s（Kolen & Brennan, 2014）。
+        sprintf("%s \u5728 %s \u4e0d\u7a69\u5b9a\uff0c\u6240\u4ee5\u628a\u5b83\u5728 %s \u7684\u4f5c\u7b54\u7576\u4f5c\u53e6\u4e00\u984c\uff08%s\uff09\uff0c\u4e0d\u518d\u7528\u4f86\u9023\u7d50 %s\uff08Kolen & Brennan, 2014\uff09\u3002",
+                q(it), zh_list(w), zh_list(w), q(kitsui_simple_split_name(it, w)), zh_list(w))
+      }
+    })
+    split_en <- purrr::imap_chr(split, \(w, it) {
+      meta <- prep$split_meta[[it]]
+      if (!is.null(meta) && identical(meta$mode, "all")) {
+        sprintf(paste0(
+          "Item %s was unstable across waves, so it was estimated separately in each wave (%s) ",
+          "and no longer served as a common item (Kolen & Brennan, 2014)."),
+          it, en_list(meta$cols))
+      } else {
+        sprintf(paste0(
+          "Item %s was unstable in %s, so its responses there were estimated as a separate item (%s) ",
+          "that did not link %s (Kolen & Brennan, 2014)."), it, en_list(w), kitsui_simple_split_name(it, w),
+          en_list(w))
+      }
+    })
     # 原文：LR = %.2f，df = %d，p %s
     lr <- sprintf("LR = %.2f\uff0cdf = %d\uff0cp %s", st$lr$LR, st$lr$df, kitsui_simple_p_text(st$lr$p))
     lr_en <- sprintf("LR = %.2f, df = %d, p %s", st$lr$LR, st$lr$df, kitsui_simple_p_text(st$lr$p))
@@ -1921,7 +2020,7 @@ kitsui_simple_refs <- function() {
 kitsui_simple_base_items <- function(prep) {
   base <- colnames(prep$X)
   for (item in names(prep$split)) {
-    base[base == kitsui_simple_split_name(item, prep$split[[item]])] <- item
+    base[base %in% kitsui_simple_split_cols(prep, item)] <- item
   }
   base
 }
@@ -1966,13 +2065,33 @@ kitsui_simple_code <- function(res, file = NULL, id, wave = "", encoding = NULL)
   combo_lines <- purrr::map2_chr(res$patterns$pattern_id %||% character(), combos,
                                  \(pid, ids) paste0("  ", kitsui_r(pid), " = ", kitsui_r(ids)))
   split_lines <- purrr::imap(prep$split, \(w, item) {
-    new <- kitsui_simple_split_name(item, w)
-    # 原文：# %s 在 %s 當成另一題（%s） | 、
-    c(sprintf("# %s \u5728 %s \u7576\u6210\u53e6\u4e00\u984c\uff08%s\uff09", item, paste(w, collapse = "\u3001"), new),
-      sprintf("in_w <- waves %%in%% %s", kitsui_r(w)),
-      sprintf("X <- cbind(X, ifelse(in_w, X[, %s], NA))", kitsui_r(item)),
-      sprintf("colnames(X)[ncol(X)] <- %s", kitsui_r(new)),
-      sprintf("X[in_w, %s] <- NA", kitsui_r(item)))
+    meta <- prep$split_meta[[item]]
+    if (!is.null(meta) && identical(meta$mode, "all")) {
+      c(
+        # 原文：# %s 各波獨立估計（不再當共同題；無 0 分時自動重歸 0）
+        sprintf("# %s \u5404\u6ce2\u7368\u7acb\u4f30\u8a08\uff08\u4e0d\u518d\u7576\u5171\u540c\u984c\uff1b\u7121 0 \u5206\u6642\u81ea\u52d5\u91cd\u6b78 0\uff09", item),
+        "w_split <- c(",
+        kitsui_code_pack(kitsui_r(w), width = 70, indent = "  "),
+        ")",
+        "for (w in w_split) {",
+        sprintf("  v <- ifelse(waves == w, X[, %s], NA)", kitsui_r(item)),
+        "  v <- v - min(v, na.rm = TRUE)",
+        "  X <- cbind(X, v)",
+        sprintf('  colnames(X)[ncol(X)] <- paste0(%s, "_", w)', kitsui_r(item)),
+        "}",
+        sprintf("X <- X[, colnames(X) != %s, drop = FALSE]", kitsui_r(item))
+      )
+    } else {
+      new <- kitsui_simple_split_name(item, w)
+      # 原文：# %s 在 %s 當成另一題（%s） | 、
+      c(sprintf("# %s \u5728 %s \u7576\u6210\u53e6\u4e00\u984c\uff08%s\uff09", item, paste(w, collapse = "\u3001"), new),
+        sprintf("in_w <- waves %%in%% %s", kitsui_r(w)),
+        sprintf("v <- ifelse(in_w, X[, %s], NA)", kitsui_r(item)),
+        "v <- v - min(v, na.rm = TRUE)",
+        "X <- cbind(X, v)",
+        sprintf("colnames(X)[ncol(X)] <- %s", kitsui_r(new)),
+        sprintf("X[in_w, %s] <- NA", kitsui_r(item)))
+    }
   }) |>
     unlist(use.names = FALSE)
   c(

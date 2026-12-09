@@ -81,11 +81,12 @@ test_that("示範資料：選好欄位、按開始計算，結果與下載都出
     session$setInputs(exclude = paste0("emo", 1:6))
     expect_error(output$scores, "至少要留一題")
     session$setInputs(score_mode = "all")
-    # 分開估計 emo3（建議的波次 G4），重新計算：之後沒有題標注意
-    session$setInputs(split_items = "emo3", split_w_1 = "G4", split_run = 1)
+    # 分開估計 emo3（全放寬：各波獨立估計），重新計算：之後沒有題標注意
+    session$setInputs(split_items = "emo3", split_run = 1)
     r <- session$getReturned()()
     expect_length(r$stability$flagged, 0)
-    expect_true("emo3_G4" %in% r$prep$items)
+    expect_true(all(paste0("emo3_G", 1:4) %in% r$prep$items))
+    expect_false("emo3" %in% r$prep$items)
     expect_match(output$results$html, "已經分開估計")
     expect_match(output$method$html, "emo3_G4")
     expect_match(output$results$html, "取消分開估計")

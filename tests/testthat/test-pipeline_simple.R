@@ -28,15 +28,18 @@ test_that("示範資料：猜對欄位，四個波次一次校準，emo3 在 G4 
   expect_equal(res$waves$wave, paste0("G", 1:4))
   expect_equal(res$patterns$n_items, c(5, 4))
   expect_match(kitsui_simple_stability_text(res$stability), "^注意：emo3")
-  expect_equal(kitsui_simple_split_suggest(res$stability, "emo3"), "G4")
-  # 只有一對標「注意」：分後面那一波（兩波都分的話，分出來的題在這兩波之間照樣不一樣）
+  expect_equal(kitsui_simple_split_suggest(res$stability, "emo3"), paste0("G", 1:4))
+  # 全放寬模式：只要任一對標「注意」，建議分開該題有出現的所有波次
   st <- list(waves = paste0("G", 1:4),
              steps = data.frame(item_id = "x", group_1 = c("G1", "G2", "G1"), group_2 = c("G2", "G3", "G3"),
                                 flag = c(FALSE, TRUE, FALSE)))
-  expect_equal(kitsui_simple_split_suggest(st, "x"), "G3")
-  # 兩對沒有共同的波次：不建議
+  expect_equal(kitsui_simple_split_suggest(st, "x"), paste0("G", 1:3))
+  # 即使兩對沒有共同波次，全放寬仍回傳該題所有波次
   st$steps$flag <- c(TRUE, FALSE, FALSE)
   st$steps <- rbind(st$steps, data.frame(item_id = "x", group_1 = "G3", group_2 = "G4", flag = TRUE))
+  expect_equal(kitsui_simple_split_suggest(st, "x"), paste0("G", 1:4))
+  # 沒有任何一對標「注意」時不建議
+  st$steps$flag <- FALSE
   expect_equal(kitsui_simple_split_suggest(st, "x"), character())
   expect_equal(kitsui_simple_status(res)$state, "warning")
 })
@@ -56,27 +59,25 @@ test_that("一條標準：0.43 logit 而且 |z| >= 1.96；差異大但不顯著�
   expect_false("無法判斷" %in% res$stability$flagged)
 })
 
-test_that("分開估計：emo3 在 G4 當成另一題，之後沒有題標注意；方法描述與程式跟著換", {
+test_that("分開估計（全放寬）：emo3 各波獨立估計，之後沒有題標注意；方法描述與程式跟著換", {
   prep <- demo_prep()
-  res <- kitsui_simple_run(prep, split = list(emo3 = "G4"))
-  expect_true("emo3_G4" %in% colnames(res$prep$X))
-  expect_equal(sum(!is.na(res$prep$X[res$prep$persons$wave == "G4", "emo3"])), 0)
+  res <- kitsui_simple_run(prep, split = "emo3")
+  expect_true(all(paste0("emo3_G", 1:4) %in% colnames(res$prep$X)))
+  expect_false("emo3" %in% colnames(res$prep$X))
   expect_equal(res$prep$common, c("emo1", "emo2"))
   expect_length(res$stability$flagged, 0)
-  expect_match(kitsui_simple_split_text(res$prep), "emo3 在 G4")
+  expect_match(kitsui_simple_split_text(res$prep), "emo3 在各波次（G1、G2、G3、G4）獨立估計")
   m <- kitsui_simple_method(res)
   zh <- paste(m$zh, collapse = "\n")
   en <- paste(m$en, collapse = "\n")
-  expect_match(zh, "emo3 在 G4 不穩定，所以把它在 G4 的作答當作另一題（emo3_G4）")
-  expect_match(zh, "G4 作答 emo1、emo2、emo6、emo3_G4 四題，其中 emo1、emo2 四個波次都有，是共同題")
-  expect_match(zh, "同時校準 7 題")
+  expect_match(zh, "emo3 跨波不穩定，因此在各波次（G1、G2、G3、G4）獨立估計")
+  expect_match(zh, "同時校準 9 題")
   expect_match(zh, "分開估計後，所有共同題都穩定。")
-  expect_match(en, "and in G4, persons answered emo1, emo2, emo6, and emo3_G4 \\(four items\\)")
+  expect_match(en, "estimated separately in each wave \\(emo3_G1, emo3_G2, emo3_G3, and emo3_G4\\)")
   expect_true(any(grepl("共同題.*只有 2 題", res$prep$warnings)))
-  # 排除 emo3 時，分出來的 emo3_G4 也一起排除
+  # 排除 emo3 時，分出來的各波題目都一起排除
   ex <- kitsui_simple_score(res$prep, res, "emo3")
-  expect_setequal(ex$exclude, c("emo3", "emo3_G4"))
-  expect_match(en, "estimated as a separate item \\(emo3_G4\\)")
+  expect_setequal(ex$exclude, paste0("emo3_G", 1:4))
   code <- kitsui_simple_code(res, NULL, "id", "wave")
   expect_true(all(nchar(strsplit(code, "\n")[[1]], type = "width") <= 70))
   dir <- withr::local_tempdir()
@@ -85,6 +86,25 @@ test_that("分開估計：emo3 在 G4 當成另一題，之後沒有題標注意
   withr::with_dir(dir, suppressMessages(eval(parse(text = code), envir = env)))
   expect_equal(coef(env$item)$beta, res$coef$beta)
   expect_equal(env$scores$theta, res$scores$theta)
+  # 某波次沒有人得 0 分時，全放寬自動重歸 0 起點，CML 仍順利估計且程式可重現
+  d2 <- kitsui_simple_demo()
+  d2$emo3[d2$wave == "G4" & d2$emo3 == 0] <- 1L
+  prep2 <- kitsui_simple_prepare(d2, "id", "wave", paste0("emo", 1:6))
+  res2 <- kitsui_simple_run(prep2, split = "emo3")
+  expect_equal(res2$prep$split_meta$emo3$shifted_waves, "G4")
+  expect_match(kitsui_simple_split_text(res2$prep), "G4 無 0 分已自動重歸 0")
+  code2 <- kitsui_simple_code(res2, "d2.csv", "id", "wave")
+  expect_true(all(nchar(strsplit(code2, "\n")[[1]], type = "width") <= 70))
+  readr::write_csv(d2, file.path(dir, "d2.csv"))
+  env2 <- new.env(parent = globalenv())
+  withr::with_dir(dir, suppressMessages(eval(parse(text = code2), envir = env2)))
+  expect_equal(coef(env2$item)$beta, res2$coef$beta)
+  expect_equal(env2$scores$theta, res2$scores$theta)
+  # 相容性：仍支援指定單一波次分開估計
+  res_sub <- kitsui_simple_run(prep, split = list(emo3 = "G4"))
+  expect_true("emo3_G4" %in% colnames(res_sub$prep$X))
+  expect_equal(sum(!is.na(res_sub$prep$X[res_sub$prep$persons$wave == "G4", "emo3"])), 0)
+  expect_length(res_sub$stability$flagged, 0)
 })
 
 test_that("1-4 分量表、遺漏碼 9、總分欄：猜欄位、找出遺漏碼、說明用原始分數", {
