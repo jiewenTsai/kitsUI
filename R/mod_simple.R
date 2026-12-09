@@ -963,8 +963,8 @@ simple_split_ui <- function(ns, res) {
     # 原文：怎麼處理標「注意」的題
     shiny::tags$strong("\u600e\u9ebc\u8655\u7406\u6a19\u300c\u6ce8\u610f\u300d\u7684\u984c"),
     shiny::tags$ol(
-      # 原文：自動逐步純化（建議）：
-      shiny::tags$li(shiny::tags$strong("\u81ea\u52d5\u9010\u6b65\u7d14\u5316\uff08\u5efa\u8b70\uff09\uff1a"),
+      # 原文：自動逐步純化：
+      shiny::tags$li(shiny::tags$strong("\u81ea\u52d5\u9010\u6b65\u7d14\u5316\uff1a"),
                      # 原文：系統每輪自動將漂移最大的一題拆成各波獨立估計（若某波無 0 分會自動重歸 0）並重估量尺，直到剩餘共同題皆收斂或觸及錨題底線，並回報純化前後 WLE 相關（敏感性檢驗）。
                      "\u7cfb\u7d71\u6bcf\u8f2a\u81ea\u52d5\u5c07\u6f02\u79fb\u6700\u5927\u7684\u4e00\u984c\u62c6\u6210\u5404\u6ce2\u7368\u7acb\u4f30\u8a08\uff08\u82e5\u67d0\u6ce2\u7121 0 \u5206\u6703\u81ea\u52d5\u91cd\u6b78 0\uff09\u4e26\u91cd\u4f30\u91cf\u5c3a\uff0c\u76f4\u5230\u5269\u9918\u5171\u540c\u984c\u7686\u6536\u6582\u6216\u89f8\u53ca\u9328\u984c\u5e95\u7dda\uff0c\u4e26\u56de\u5831\u7d14\u5316\u524d\u5f8c WLE \u76f8\u95dc\uff08\u654f\u611f\u6027\u6aa2\u9a57\uff09\u3002",
                      # 原文：若想自行挑選特定題目，也可展開下方「手動逐步純化（選備）」。依據：Woods (2009)、Kolen & Brennan (2014)、Kopf et al. (2015)。
@@ -990,8 +990,8 @@ simple_split_ui <- function(ns, res) {
       "\u3002\u5efa\u8b70\u9078\u300c\u4fdd\u7559\u300d\uff0c\u4e26\u5728\u5831\u544a\u8aaa\u660e\u9019\u984c\u8de8\u6ce2\u4e0d\u7a69\u5b9a\u3002"))),
     shiny::tags$div(
       class = "mt-2",
-      # 原文：自動逐步純化（建議）
-      kitDesign::kit_button(ns("split_auto"), "\u81ea\u52d5\u9010\u6b65\u7d14\u5316\uff08\u5efa\u8b70\uff09", "primary"),
+      # 原文：自動逐步純化
+      kitDesign::kit_button(ns("split_auto"), "\u81ea\u52d5\u9010\u6b65\u7d14\u5316", "primary"),
       shiny::tags$small(
         class = "kit-hint d-block mt-1",
         # 原文：執行中右下角會即時顯示目前輪次、正在放寬的題目與經過秒數；完成後方法描述與 R 程式也會自動更新。

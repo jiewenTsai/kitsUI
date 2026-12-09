@@ -73,12 +73,15 @@ kit_ui <- function(request) {
 KITSUI_CSS <- paste(
   ".kit-kitjoin-local code { font-size: 0.85rem; }",
   ".kitsui-manual-split > summary { cursor: pointer; font-weight: 600; color: #004D27; }",
-  ".shiny-progress-notification { min-width: 340px; max-width: 480px; border: 2px solid #006835 !important; box-shadow: 0 4px 14px rgba(0,0,0,0.16) !important; }",
+  "#shiny-notification-panel { width: 380px !important; max-width: calc(100vw - 24px) !important; }",
+  ".shiny-notification { width: 100% !important; box-sizing: border-box !important; overflow: hidden !important; }",
+  ".shiny-progress-notification { width: 100%; box-sizing: border-box; }",
   ".shiny-progress-notification .progress-bar { background-color: #006835 !important; background-image: linear-gradient(45deg, rgba(255,255,255,0.22) 25%, transparent 25%, transparent 50%, rgba(255,255,255,0.22) 50%, rgba(255,255,255,0.22) 75%, transparent 75%, transparent) !important; background-size: 1rem 1rem !important; animation: kitsui-stripes 0.8s linear infinite; }",
   "@keyframes kitsui-stripes { from { background-position: 1rem 0; } to { background-position: 0 0; } }",
-  ".shiny-progress-notification .progress-message::before { content: ''; display: inline-block; width: 0.75em; height: 0.75em; margin-right: 0.45em; border: 2px solid #006835; border-top-color: transparent; border-radius: 50%; vertical-align: -0.1em; animation: kitsui-spin 0.8s linear infinite; }",
+  ".shiny-progress-notification .progress-message { display: block; white-space: normal; word-break: break-word; padding-right: 18px; }",
+  ".shiny-progress-notification .progress-message::before { content: ''; display: inline-block; width: 0.72em; height: 0.72em; margin-right: 0.4em; border: 2px solid #006835; border-top-color: transparent; border-radius: 50%; vertical-align: -0.08em; animation: kitsui-spin 0.8s linear infinite; }",
   "@keyframes kitsui-spin { to { transform: rotate(360deg); } }",
-  ".shiny-progress-notification .progress-detail { display: block; white-space: pre-line; margin-top: 4px; font-size: 0.85rem; line-height: 1.45; }",
+  ".shiny-progress-notification .progress-detail { display: block; white-space: pre-line; word-break: break-word; margin-top: 4px; font-size: 0.84rem; line-height: 1.45; }",
   ".kitsui-elapsed { margin-top: 5px; font-size: 0.8rem; color: #006835; font-weight: 600; }",
   sep = "\n"
 )
