@@ -366,6 +366,31 @@ mod_simple_server <- function(id) {
       if (length(split) == 0) return()
       run_with(p, split)
     })
+    # 自動逐步純化（auto）：逐題放寬漂移最大者直到收斂或達錨題底線，附前後 WLE 相關敏感性檢驗
+    shiny::observeEvent(input$split_auto, {
+      p <- prep()
+      cur <- result()$res
+      if (is.null(p) || is.null(cur) || is.null(cur$stability)) return()
+      cache <- new.env(parent = emptyenv())
+      # 原文：自動逐步純化中…
+      res <- shiny::withProgress(message = "\u81ea\u52d5\u9010\u6b65\u7d14\u5316\u4e2d\u2026", value = 0.3, tryCatch(
+        kitsui_simple_auto_split(p, res0 = cur, cache = cache),
+        error = \(e) list(error = kitsui_simple_error(e))
+      ))
+      if (!is.null(res$error)) {
+        old <- result()
+        old$split_error <- res$error
+        result(old)
+        # 原文：自動逐步純化停下來了，結果還是原來的。
+        kitsui_after_run("error", "\u81ea\u52d5\u9010\u6b65\u7d14\u5316\u505c\u4e0b\u4f86\u4e86\uff0c\u7d50\u679c\u9084\u662f\u539f\u4f86\u7684\u3002")
+        return()
+      }
+      r <- raw()
+      result(list(res = res, cache = cache, file = r$name, encoding = r$encoding,
+                  id = shiny::isolate(input$id), wave = shiny::isolate(input$wave %||% "")))
+      st <- kitsui_simple_status(res)
+      kitsui_after_run(st$state, st$message)
+    })
     # 取消分開估計：用原來的資料重算
     shiny::observeEvent(input$split_reset, {
       p <- prep()
@@ -795,14 +820,41 @@ simple_reverse_hint <- function(res) {
 simple_split_ui <- function(ns, res) {
   st <- res$stability
   done <- res$prep$split
-  undo <- if (length(done) > 0) shiny::tagList(
-    # 原文：已經分開估計：
-    shiny::tags$p(shiny::tags$strong("\u5df2\u7d93\u5206\u958b\u4f30\u8a08\uff1a"),
-                  paste(kitsui_simple_split_text(res$prep), collapse = " "),
-                  # 原文：所以題數變成 %d 題（分出來的題算另一題）。
-                  sprintf("\u6240\u4ee5\u984c\u6578\u8b8a\u6210 %d \u984c\uff08\u5206\u51fa\u4f86\u7684\u984c\u7b97\u53e6\u4e00\u984c\uff09\u3002", length(res$prep$items))),
+  auto_box <- if (!is.null(res$auto_split)) {
+    au <- res$auto_split
+    reason_zh <- switch(
+      au$stop_reason,
+      # 原文：已收斂：剩餘共同題皆在 0.43 logit 標準內。
+      converged = "\u5df2\u6536\u6582\uff1a\u5269\u9918\u5171\u540c\u984c\u7686\u5728 0.43 logit \u6a19\u6e96\u5167\u3002",
+      # 原文：已達錨題底線（再放寬會破壞跨波連結或共同題少於 2 題），故停在此輪。
+      anchor_limit = "\u5df2\u9054\u9328\u984c\u5e95\u7dda\uff08\u518d\u653e\u5bec\u6703\u7834\u58de\u8de8\u6ce2\u9023\u7d50\u6216\u5171\u540c\u984c\u5c11\u65bc 2 \u984c\uff09\uff0c\u6545\u505c\u5728\u6b64\u8f2a\u3002",
+      # 原文：再放寬時估計無法收斂，故停在前一輪。
+      estimation_limit = "\u518d\u653e\u5bec\u6642\u4f30\u8a08\u7121\u6cd5\u6536\u6582\uff0c\u6545\u505c\u5728\u524d\u4e00\u8f2a\u3002",
+      # 原文：已達最大迭代輪數上限。
+      "\u5df2\u9054\u6700\u5927\u8fed\u4ee3\u8f2a\u6578\u4e0a\u9650\u3002"
+    )
+    sens_zh <- if (is.finite(au$min_r) && is.finite(au$max_r)) {
+      # 原文：敏感性檢驗：與純化前相比，各波能力值（WLE）相關為 r = %.4f–%.4f。
+      sprintf("\u654f\u611f\u6027\u6aa2\u9a57\uff1a\u8207\u7d14\u5316\u524d\u76f8\u6bd4\uff0c\u5404\u6ce2\u80fd\u529b\u503c\uff08WLE\uff09\u76f8\u95dc\u70ba r = %.4f\u2013%.4f\u3002",
+              au$min_r, au$max_r)
+    } else ""
+    shiny::tags$p(
+      # 原文：自動逐步純化（共 %d 輪）：
+      shiny::tags$strong(sprintf("\u81ea\u52d5\u9010\u6b65\u7d14\u5316\uff08\u5171 %d \u8f2a\uff09\uff1a", au$rounds)),
+      reason_zh, " ", sens_zh
+    )
+  }
+  undo <- if (length(done) > 0 || !is.null(auto_box)) shiny::tagList(
+    auto_box,
+    if (length(done) > 0) shiny::tags$p(
+      # 原文：已經分開估計：
+      shiny::tags$strong("\u5df2\u7d93\u5206\u958b\u4f30\u8a08\uff1a"),
+      paste(kitsui_simple_split_text(res$prep), collapse = " "),
+      # 原文：所以題數變成 %d 題（分出來的題算另一題）。
+      sprintf("\u6240\u4ee5\u984c\u6578\u8b8a\u6210 %d \u984c\uff08\u5206\u51fa\u4f86\u7684\u984c\u7b97\u53e6\u4e00\u984c\uff09\u3002", length(res$prep$items))
+    ),
     # 原文：取消分開估計，回到原來的結果
-    kitDesign::kit_button(ns("split_reset"), "\u53d6\u6d88\u5206\u958b\u4f30\u8a08\uff0c\u56de\u5230\u539f\u4f86\u7684\u7d50\u679c", "secondary")
+    if (length(done) > 0) kitDesign::kit_button(ns("split_reset"), "\u53d6\u6d88\u5206\u958b\u4f30\u8a08\uff0c\u56de\u5230\u539f\u4f86\u7684\u7d50\u679c", "secondary")
   )
   if (length(st$flagged) == 0 && length(done) == 0) return(NULL)
   if (length(st$flagged) == 0) {
@@ -873,8 +925,13 @@ simple_split_ui <- function(ns, res) {
                                                        sprintf("%.2f", size[ok][which.max(size[ok])])),
                       # 原文：可勾選一題或多題，按下面的「分開估計，重新計算」後各波將獨立估計；若仍有題標「注意」可再勾選重算，方法描述與 R 程式也會跟著更新。
                       "\u53ef\u52fe\u9078\u4e00\u984c\u6216\u591a\u984c\uff0c\u6309\u4e0b\u9762\u7684\u300c\u5206\u958b\u4f30\u8a08\uff0c\u91cd\u65b0\u8a08\u7b97\u300d\u5f8c\u5404\u6ce2\u5c07\u7368\u7acb\u4f30\u8a08\uff1b\u82e5\u4ecd\u6709\u984c\u6a19\u300c\u6ce8\u610f\u300d\u53ef\u518d\u52fe\u9078\u91cd\u7b97\uff0c\u65b9\u6cd5\u63cf\u8ff0\u8207 R \u7a0b\u5f0f\u4e5f\u6703\u8ddf\u8457\u66f4\u65b0\u3002"),
-    # 原文：分開估計，重新計算
-    kitDesign::kit_button(ns("split_run"), "\u5206\u958b\u4f30\u8a08\uff0c\u91cd\u65b0\u8a08\u7b97", "primary"),
+    shiny::tags$div(
+      class = "d-flex flex-wrap gap-2 mt-2",
+      # 原文：分開估計，重新計算
+      kitDesign::kit_button(ns("split_run"), "\u5206\u958b\u4f30\u8a08\uff0c\u91cd\u65b0\u8a08\u7b97", "primary"),
+      # 原文：自動逐步純化（auto）
+      kitDesign::kit_button(ns("split_auto"), "\u81ea\u52d5\u9010\u6b65\u7d14\u5316\uff08auto\uff09", "secondary")
+    ),
     warn = TRUE
   )
 }

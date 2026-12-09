@@ -714,6 +714,98 @@ kitsui_simple_split_suggest <- function(st, item) {
   intersect(st$waves, unique(c(all_rows$group_1, all_rows$group_2)))
 }
 
+#' 自動逐步純化（auto iterative purification）：每次放寬漂移最大的一題，
+#' 直到剩餘共同題皆穩定收斂，或再放寬會觸及錨題底線為止，並計算前後 WLE 相關作敏感性檢驗
+#' @param prep 原始 kitsui_simple_prepare() 結果
+#' @param res0 目前（或未分開估計前）的 kitsui_simple_run() 結果；NULL 時先跑一次
+#' @param max_iter 最多迭代輪數（預設 20）
+#' @param cache 可選快取環境
+#' @noRd
+kitsui_simple_auto_split <- function(prep, res0 = NULL, max_iter = 20L, cache = NULL) {
+  if (is.null(res0)) res0 <- kitsui_simple_run(prep, cache = cache)
+  orig_scores <- res0$scores
+  cur_res <- res0
+  split_list <- res0$prep$split %||% list()
+  history <- list()
+  stop_reason <- "converged"
+  has_all_common <- length(prep$common) > 0
+
+  for (iter in seq_len(max_iter)) {
+    st <- cur_res$stability
+    if (is.null(st) || length(st$flagged) == 0) {
+      stop_reason <- "converged"
+      break
+    }
+    flagged <- st$flagged
+    diffs <- st$items$max_abs_diff[match(flagged, st$items$item_id)]
+    ord <- order(diffs, decreasing = TRUE, na.last = TRUE)
+    flagged <- flagged[ord]
+    diffs <- diffs[ord]
+
+    picked <- NULL
+    picked_diff <- NA_real_
+    for (k in seq_along(flagged)) {
+      cand <- flagged[k]
+      try_split <- split_list
+      try_split[[cand]] <- "all"
+      try_prep <- tryCatch(kitsui_simple_split(prep, try_split), error = \(e) NULL)
+      if (is.null(try_prep)) next
+      if (has_all_common && length(try_prep$common) < 2L) next
+      picked <- cand
+      picked_diff <- diffs[k]
+      break
+    }
+
+    if (is.null(picked)) {
+      stop_reason <- "anchor_limit"
+      break
+    }
+
+    try_split <- split_list
+    try_split[[picked]] <- "all"
+    next_res <- tryCatch(kitsui_simple_run(prep, split = try_split, cache = cache), error = \(e) NULL)
+    if (is.null(next_res)) {
+      stop_reason <- "estimation_limit"
+      break
+    }
+    history[[length(history) + 1L]] <- tibble::tibble(
+      round = iter,
+      item_id = picked,
+      max_abs_diff = round(picked_diff, 3),
+      n_flagged_after = length(next_res$stability$flagged)
+    )
+    split_list <- try_split
+    cur_res <- next_res
+    if (length(cur_res$stability$flagged) == 0) {
+      stop_reason <- "converged"
+      break
+    }
+    if (iter == max_iter) stop_reason <- "max_iter"
+  }
+
+  # 敏感性檢驗：計算純化前後各波 WLE 相關
+  wave_rs <- purrr::map_dbl(prep$waves, \(w) {
+    s0 <- orig_scores[orig_scores$wave == w, c("id", "theta"), drop = FALSE]
+    s1 <- cur_res$scores[cur_res$scores$wave == w, c("id", "theta"), drop = FALSE]
+    m <- merge(s0, s1, by = "id", suffixes = c("_0", "_1"))
+    if (nrow(m) < 3L) return(NA_real_)
+    suppressWarnings(stats::cor(m$theta_0, m$theta_1, use = "complete.obs"))
+  })
+  names(wave_rs) <- prep$waves
+  valid_r <- wave_rs[is.finite(wave_rs)]
+  cur_res$auto_split <- list(
+    stop_reason = stop_reason,
+    rounds = length(history),
+    history = if (length(history) > 0) dplyr::bind_rows(history) else tibble::tibble(
+      round = integer(), item_id = character(), max_abs_diff = numeric(), n_flagged_after = integer()
+    ),
+    wave_r = wave_rs,
+    min_r = if (length(valid_r) > 0) min(valid_r) else NA_real_,
+    max_r = if (length(valid_r) > 0) max(valid_r) else NA_real_
+  )
+  cur_res
+}
+
 #' 計算：一次校準、適配、共同題跨波穩定性、能力值、分數對照表
 #' @param prep kitsui_simple_prepare() 的結果（沒有 problems）
 #' @param exclude 計算能力值時不用的題（題目參數仍然是全部的題一次校準的）

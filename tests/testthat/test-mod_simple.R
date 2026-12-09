@@ -95,6 +95,13 @@ test_that("示範資料：選好欄位、按開始計算，結果與下載都出
     r <- session$getReturned()()
     expect_length(r$prep$split, 0)
     expect_equal(r$stability$flagged, "emo3")
+    # 一鍵自動逐步純化（auto）：自動放寬 emo3 至收斂並顯示敏感性檢驗相關
+    session$setInputs(split_auto = 1)
+    r <- session$getReturned()()
+    expect_equal(r$auto_split$stop_reason, "converged")
+    expect_length(r$stability$flagged, 0)
+    expect_match(output$results$html, "自動逐步純化")
+    expect_match(output$results$html, "敏感性檢驗")
     # 換欄位：舊的結果拿掉
     session$setInputs(items = paste0("emo", 1:5))
     session$elapse(600)

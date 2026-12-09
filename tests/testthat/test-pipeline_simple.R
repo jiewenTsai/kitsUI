@@ -105,6 +105,21 @@ test_that("分開估計（全放寬）：emo3 各波獨立估計，之後沒有�
   expect_true("emo3_G4" %in% colnames(res_sub$prep$X))
   expect_equal(sum(!is.na(res_sub$prep$X[res_sub$prep$persons$wave == "G4", "emo3"])), 0)
   expect_length(res_sub$stability$flagged, 0)
+
+  # 自動逐步純化（auto）：1 輪自動收斂並回報前後 WLE 相關敏感性檢驗
+  res_auto <- kitsui_simple_auto_split(prep)
+  expect_equal(res_auto$auto_split$stop_reason, "converged")
+  expect_equal(res_auto$auto_split$rounds, 1L)
+  expect_equal(res_auto$auto_split$history$item_id, "emo3")
+  expect_length(res_auto$stability$flagged, 0)
+  expect_true(res_auto$auto_split$min_r > 0.99)
+  # 僅剩 2 題共同題（emo1, emo3）且有明顯漂移時：再放寬會少於 2 題共同題，自動偵測錨題底線並停止
+  d_lim <- kitsui_simple_demo()
+  d_lim$emo3[d_lim$wave == "G4"] <- pmax(0L, d_lim$emo3[d_lim$wave == "G4"] - 1L)
+  prep_min <- kitsui_simple_prepare(d_lim, "id", "wave", c("emo1", "emo3", "emo4", "emo5", "emo6"))
+  res_lim <- kitsui_simple_auto_split(prep_min)
+  expect_equal(res_lim$auto_split$stop_reason, "anchor_limit")
+  expect_equal(res_lim$auto_split$rounds, 0L)
 })
 
 test_that("1-4 分量表、遺漏碼 9、總分欄：猜欄位、找出遺漏碼、說明用原始分數", {
