@@ -1109,7 +1109,7 @@ simple_stability_plot <- function(st) {
     ggplot2::scale_y_discrete(expand = ggplot2::expansion(add = c(0.6, 1.1))) +
     ggplot2::coord_cartesian(clip = "off") +
     ggplot2::scale_fill_manual(values = c(pass = cols[[1]], check = cols[[2]], unclear = cols[[3]]), name = NULL) +
-    ggplot2::labs(x = "largest item-level |difference| between two waves (logit; error bar = \u00b11.96 SE)", y = NULL) +
+    ggplot2::labs(x = "largest item-level |difference| between two waves (logit; error bar = \u00b11.96 SE, left > 0 => p < .05)", y = NULL) +
     ggplot2::theme(plot.margin = ggplot2::margin(18, 12, 10, 8))
 }
 

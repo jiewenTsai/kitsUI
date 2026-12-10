@@ -1292,7 +1292,7 @@ kitsui_simple_stability <- function(dif, waves) {
       max_step_abs_diff = max(abs(.data$diff)),
       any_step_flag = any(.data$flag),
       diff = mean(.data$diff),
-      se = mean(.data$se),
+      se = sqrt(sum(.data$se^2)) / dplyr::n(),
       z = ifelse(is.finite(.data$se) & .data$se > 0, .data$diff / .data$se, NA_real_),
       flag = kitsui_simple_flag(.data$diff, .data$z),
       .by = c("item_id", "group_1", "group_2")
@@ -2258,7 +2258,7 @@ kitsui_simple_code <- function(res, file = NULL, id, wave = "", encoding = NULL)
       "# \u5171\u540c\u984c\u8de8\u6ce2\u7a69\u5b9a\u6027\uff08\u984c\u76ee\u5c64\u7d1a\uff09\uff1a\u5dee\u7570 >= 0.64 logit \u4e14 |z| >= 1.96",
       "dif <- kits_dif(X, group = waves, item = item)",
       "dif$steps |>",
-      "  summarise(diff = mean(diff), se = mean(se),",
+      "  summarise(diff = mean(diff), se = sqrt(sum(se^2)) / n(),",
       "            z = diff / se, .by = c(item_id, group_1, group_2)) |>",
       "  filter(abs(diff) >= 0.64, abs(z) >= 1.96)"
     ),

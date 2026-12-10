@@ -60,6 +60,10 @@ test_that("純化標準：0.64 logit 而且 |z| >= 1.96；差異大但不顯著�
   expect_false("無法判斷" %in% res$stability$flagged)
   expect_true("se_at_max" %in% names(items))
   expect_true(all(is.finite(items$se_at_max) & items$se_at_max > 0))
+  # 題目層級 SE 採標準獨立誤差傳遞：sqrt(sum(se^2)) / n_steps
+  ip1 <- res$stability$item_pairs[1L, ]
+  st1 <- dplyr::filter(res$stability$steps, item_id == ip1$item_id, group_1 == ip1$group_1, group_2 == ip1$group_2)
+  expect_equal(ip1$se, sqrt(sum(st1$se^2)) / nrow(st1), tolerance = 1e-12)
   p <- simple_stability_plot(res$stability)
   expect_s3_class(p, "ggplot")
   layer_classes <- vapply(p$layers, function(l) class(l$geom)[1L], character(1))
