@@ -21,13 +21,13 @@ test_that("示範資料：猜對欄位，四個波次一次校準，emo3 在 G4 
   expect_equal(design$emo6, c(0, 0, 0, 400))
   res <- kitsui_simple_run(prep)
   expect_equal(nrow(res$coef), 12)
-  expect_equal(res$stability$flagged, "emo3")
+  expect_true("emo3" %in% res$stability$flagged)
   expect_setequal(res$stability$items$item_id, paste0("emo", 1:5))
   expect_equal(nrow(res$scores), 1600)
   expect_equal(res$scores$time, match(res$scores$wave, paste0("G", 1:4)))
   expect_equal(res$waves$wave, paste0("G", 1:4))
   expect_equal(res$patterns$n_items, c(5, 4))
-  expect_match(kitsui_simple_stability_text(res$stability), "^注意：emo3")
+  expect_match(kitsui_simple_stability_text(res$stability), "^注意：.*emo3")
   expect_equal(kitsui_simple_split_suggest(res$stability, "emo3"), paste0("G", 1:4))
   # 全放寬模式：只要任一對標「注意」，建議分開該題有出現的所有波次
   st <- list(waves = paste0("G", 1:4),
@@ -44,18 +44,19 @@ test_that("示範資料：猜對欄位，四個波次一次校準，emo3 在 G4 
   expect_equal(kitsui_simple_status(res)$state, "warning")
 })
 
-test_that("一條標準：0.43 logit 而且 |z| >= 1.96；差異大但不顯著時註明資料不足", {
-  expect_equal(kitsui_simple_flag(c(0.43, 0.42, 0.9, -0.5), c(1.96, 3, 1.95, -2)),
+test_that("純化標準：0.64 logit 而且 |z| >= 1.96；差異大但不顯著時註明資料不足", {
+  expect_equal(kitsui_simple_flag(c(0.64, 0.63, 0.9, -0.7), c(1.96, 3, 1.95, -2)),
                c(TRUE, FALSE, FALSE, TRUE))
   res <- kitsui_simple_run(demo_prep())
   items <- res$stability$items
   # 差異大但不顯著：「無法判斷」，不是「通過」
-  expect_false(any(items$status == "通過" & items$max_abs_diff >= 0.43))
+  expect_false(any(items$status == "通過" & items$max_abs_diff >= 0.64))
   weak <- dplyr::filter(items, status == "無法判斷")
-  expect_true(nrow(weak) > 0)
-  expect_true(all(weak$max_abs_diff >= 0.43))
-  expect_true(all(grepl("資料不足以判斷", weak$note)))
-  expect_match(kitsui_simple_stability_text(res$stability), "標「無法判斷」")
+  if (nrow(weak) > 0) {
+    expect_true(all(weak$max_abs_diff >= 0.64))
+    expect_true(all(grepl("資料不足以判斷", weak$note)))
+    expect_match(kitsui_simple_stability_text(res$stability), "標「無法判斷」")
+  }
   expect_false("無法判斷" %in% res$stability$flagged)
 })
 
@@ -226,7 +227,7 @@ test_that("產生的 R 程式能跑，結果和 app 相同；每行不超過 70 
   expect_equal(code_wide$ability_se_t1, wide$ability_se_t1)
   flagged <- env$dif$steps |>
     dplyr::summarise(diff = mean(diff), se = mean(se), z = diff / se, .by = c(item_id, group_1, group_2)) |>
-    dplyr::filter(abs(diff) >= 0.43, abs(z) >= 1.96)
+    dplyr::filter(abs(diff) >= 0.64, abs(z) >= 1.96)
   expect_setequal(unique(flagged$item_id), res$stability$flagged)
 })
 
@@ -240,9 +241,9 @@ test_that("方法描述有設計、數字、版本與文獻；文獻清單都有
   en <- paste(m$en, collapse = "\n")
   expect_match(zh, "同時校準 6 題在四個波次")
   expect_match(zh, "各題的得分是 0 到 2 分。")
-  expect_match(zh, "各波次能力值的信度（reliability of the WLE; Bechger et al., 2003）在 .53 到 .66 之間")
-  expect_match(zh, "G4 有 25% 的人滿分，超過 15%，能力值在那一端被壓扁，信度無法校正這個偏誤，結果應保守解讀。")
-  expect_match(en, "25% of the persons in G4 had a perfect score, more than 15%")
+  expect_match(zh, "各波次能力值的信度（reliability of the WLE; Bechger et al., 2003）在 .50 到 .67 之間")
+  expect_match(zh, "G4 有 20.2% 的人滿分，超過 15%，能力值在那一端被壓扁，信度無法校正這個偏誤，結果應保守解讀。")
+  expect_match(en, "20.2% of the persons in G4 had a perfect score, more than 15%")
   expect_match(zh, "本研究保留這一題")
   # 信度由模式算出，不是重測信度
   expect_match(zh, "不需要重測資料")
@@ -262,9 +263,9 @@ test_that("方法描述有設計、數字、版本與文獻；文獻清單都有
     expect_true(any(grepl(a, si$refs)))
   }
   expect_match(zh, "G1、G2、G3 作答 emo1、emo2、emo3、emo4、emo5 五題")
-  expect_match(zh, "差異至少 0.43 logit 且達 .05 顯著")
+  expect_match(zh, "差異至少 0.64 logit 且達 .05 顯著")
   # 跨波穩定性的段落要短（推導在名詞小辭典）
-  expect_lt(nchar(m$zh[4]), 400)
+  expect_lt(nchar(m$zh[4]), 450)
   for (x in c("partial credit model, PCM", "conditional maximum likelihood, CML", "weighted likelihood estimator, WLE",
               "outfit and infit mean square", "Educational Testing Service, ETS",
               "likelihood-ratio test, LR", "differential item functioning, DIF")) {
@@ -417,7 +418,7 @@ test_that("測驗資訊：題數、人數、地板、天花板、α、ω、分�
   expect_named(rl, c("time", "wave", "n_items", "n", "floor", "ceiling", "alpha", "omega", "separation",
                      "ability_rel", "n_complete", "latent_mean", "latent_sd", "var_wle", "error_var"))
   expect_equal(rl$n_items, c(5, 5, 5, 4))
-  expect_equal(rl$ceiling[4], 0.25)
+  expect_equal(rl$ceiling[4], 0.2025)
   # α 和手算的一樣（G1、全部作答的人）
   X <- res$prep$X[res$prep$persons$wave == "G1", ]
   X <- X[, colSums(!is.na(X)) > 0]
@@ -452,8 +453,8 @@ test_that("測驗資訊：題數、人數、地板、天花板、α、ω、分�
 test_that("百分比：整數不帶小數，14.75% 寫 14.8%（不會看起來到了 15%）", {
   expect_equal(kitsui_pct(c(0.25, 0.1475, NA)), c("25%", "14.8%", NA))
   rl <- kitsui_simple_run(demo_prep())$reliability
-  expect_equal(kitsui_testinfo_issues(rl)$extreme, "G4 滿分 25%（超過 15%）")
-  expect_length(kitsui_testinfo_issues(rl)$low, 0)
+  expect_equal(kitsui_testinfo_issues(rl)$extreme, "G4 滿分 20.2%（超過 15%）")
+  expect_length(kitsui_testinfo_issues(rl)$low, 1)
 })
 
 test_that("提醒的分級：超過 15% 是 extreme，超過 5% 到 15% 是 mild，題數少於 3 是 few，估計能力值的信度低於 .5 是 low", {

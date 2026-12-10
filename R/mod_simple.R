@@ -885,8 +885,8 @@ simple_split_ui <- function(ns, res) {
     au <- res$auto_split
     reason_zh <- switch(
       au$stop_reason,
-      # 原文：已收斂：剩餘共同題皆在 0.43 logit 標準內。
-      converged = "\u5df2\u6536\u6582\uff1a\u5269\u9918\u5171\u540c\u984c\u7686\u5728 0.43 logit \u6a19\u6e96\u5167\u3002",
+      # 原文：已收斂：剩餘共同題皆在 0.64 logit 標準內。
+      converged = "\u5df2\u6536\u6582\uff1a\u5269\u9918\u5171\u540c\u984c\u7686\u5728 0.64 logit \u6a19\u6e96\u5167\u3002",
       # 原文：已達錨題底線（再放寬會破壞跨波連結或共同題少於 2 題），故停在此輪。
       anchor_limit = "\u5df2\u9054\u9328\u984c\u5e95\u7dda\uff08\u518d\u653e\u5bec\u6703\u7834\u58de\u8de8\u6ce2\u9023\u7d50\u6216\u5171\u540c\u984c\u5c11\u65bc 2 \u984c\uff09\uff0c\u6545\u505c\u5728\u6b64\u8f2a\u3002",
       # 原文：再放寬時估計無法收斂，故停在前一輪。
@@ -1078,7 +1078,7 @@ simple_tables <- function(res) {
   )
 }
 
-# 每一題最大的差異，和 0.43 logit 的線（靜態圖；圖上的字用英文）
+# 每一題最大的差異，和 0.43、0.64 logit 兩條參考線（靜態圖；圖上的字用英文）
 simple_stability_plot <- function(st) {
   shiny::req(st)
   d <- st$items |>
@@ -1090,8 +1090,11 @@ simple_stability_plot <- function(st) {
   cols <- kitDesign::kit_chart_colors()
   ggplot2::ggplot(d, ggplot2::aes(.data$max_abs_diff, .data$item_id, fill = .data$status)) +
     ggplot2::geom_col(width = 0.7) +
+    ggplot2::geom_vline(xintercept = KITSUI_SIMPLE_DIF_REF, linetype = "dotted", colour = "#6e6a60") +
+    ggplot2::annotate("text", x = KITSUI_SIMPLE_DIF_REF, y = Inf, label = "0.43", hjust = 1.15,
+                      vjust = -0.35, size = 3.5, colour = "#6e6a60") +
     ggplot2::geom_vline(xintercept = KITSUI_SIMPLE_DIF_SIZE, linetype = "dashed", colour = KITSUI_GG_INK) +
-    ggplot2::annotate("text", x = KITSUI_SIMPLE_DIF_SIZE, y = Inf, label = "0.43 (ETS A)", hjust = -0.05,
+    ggplot2::annotate("text", x = KITSUI_SIMPLE_DIF_SIZE, y = Inf, label = "0.64", hjust = -0.15,
                       vjust = -0.35, size = 3.5, colour = KITSUI_GG_INK) +
     ggplot2::scale_y_discrete(expand = ggplot2::expansion(add = c(0.6, 1.1))) +
     ggplot2::coord_cartesian(clip = "off") +

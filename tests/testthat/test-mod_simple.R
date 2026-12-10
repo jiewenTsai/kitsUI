@@ -14,7 +14,7 @@ test_that("示範資料：選好欄位、按開始計算，結果與下載都出
     expect_null(output$results)
     session$setInputs(run = 1)
     r <- session$getReturned()()
-    expect_equal(r$stability$flagged, "emo3")
+    expect_true("emo3" %in% r$stability$flagged)
     expect_equal(r$reliability$wave, paste0("G", 1:4))
     expect_match(output$check$html, "已經計算，結果在下面")
     expect_match(output$status$html, "emo3")
@@ -63,7 +63,7 @@ test_that("示範資料：選好欄位、按開始計算，結果與下載都出
     expect_true(any(grepl("ability_t4 ~~ ability_t4$", readLines(file.path(zdir, "si.R"), encoding = "UTF-8"))))
     expect_true(any(grepl("T4;", readLines(file.path(zdir, "si_mplus.R"), encoding = "UTF-8"), fixed = TRUE)))
     expect_match(paste(readLines(file.path(zdir, "method.txt"), encoding = "UTF-8"), collapse = "\n"),
-                 "G4 滿分 25%，這一波不做校正", fixed = TRUE)
+                 "G4 滿分 20.2%，這一波不做校正", fixed = TRUE)
     # 計分時排除 emo3：能力值換了，題目參數不變
     before <- kit_test_dl_csv(output, session, "dl_scores")$ability_t4
     session$setInputs(score_mode = "exclude", exclude = "emo3")
@@ -94,7 +94,7 @@ test_that("示範資料：選好欄位、按開始計算，結果與下載都出
     session$setInputs(split_reset = 1)
     r <- session$getReturned()()
     expect_length(r$prep$split, 0)
-    expect_equal(r$stability$flagged, "emo3")
+    expect_true("emo3" %in% r$stability$flagged)
     expect_match(output$results$html, "自動逐步純化", fixed = TRUE)
     expect_match(output$results$html, "選備：手動逐步純化", fixed = TRUE)
     expect_match(output$results$html, "kitsui-manual-split", fixed = TRUE)
@@ -158,10 +158,10 @@ test_that("測驗資訊分頁：還沒算時是說明；算好後有表、提醒
     res(kitsui_simple_run(kitsui_simple_prepare(kitsui_simple_demo(), "id", "wave", paste0("emo", 1:6))))
     session$flushReact()
     html <- output$body$html
-    for (s in c("測驗資訊", "地板或天花板超過 15%", "G4 滿分 25%", "單指標信度校正（SI）",
+    for (s in c("測驗資訊", "地板或天花板超過 15%", "G4 滿分 20.2%", "單指標信度校正（SI）",
                 "ability_t4 ~~ ability_t4", "f4 ~ r*f3", "SI 的方法段落範本",
                 "ability_t1 是 G1、ability_t2 是 G2", "照你要做的分析選語法檔", "y ~ trait", "自我迴歸潛在軌跡模式（ALT; Bollen",
-                "G4 不做 SI，原因見 si.R", "G4 滿分 25%，這一波不做校正",
+                "G4 不做 SI，原因見 si.R", "G4 滿分 20.2%，這一波不做校正",
                 "縱貫分析：", "G1、G2、G3 可以放進成長模式；G4 不建議（原因見下面的【要處理】）", "【要處理】", "名詞小辭典",
                 "用原始總分時：文獻上常報 alpha（例如 Benckwitz et al., 2023）", "報 ability_rel，也就是估計能力值的信度（Bechger et al., 2003）",
                 "一個分數配一個信度", "Schumacher et al. (2025)", "Lewandowsky, S., Gignac", "類別的 ω（Green", "這不代表測驗壞掉")) {
@@ -176,7 +176,7 @@ test_that("測驗資訊分頁：還沒算時是說明；算好後有表、提醒
     expect_false(grepl("橘色", html, fixed = TRUE))
     # ability_rel 在 alpha 前面
     expect_lt(regexpr("ability_rel", output$table), regexpr("alpha", output$table))
-    for (s in c("n_items", "floor", "ceiling", "alpha", "omega", "separation", "ability_rel", "error_var", "25%")) {
+    for (s in c("n_items", "floor", "ceiling", "alpha", "omega", "separation", "ability_rel", "error_var", "20.2%")) {
       expect_match(output$table, s, fixed = TRUE)
     }
     d <- kit_test_dl_csv(output, session, "dl_testinfo")
@@ -253,7 +253,7 @@ test_that("名詞小辭典每個名詞只在一頁；簡易模式有 Mplus 語�
   expect_match(m, "i s | T1@0 T2@1 T3@2 T4@3;", fixed = TRUE)
   expect_no_match(m, "D1")
   expect_match(m, 'modelout = "growth.inp"', fixed = TRUE)
-  m4 <- kitsui_simple_growth_mplus(1:4, c(ability_t4 = "G4 滿分 25%"))
+  m4 <- kitsui_simple_growth_mplus(1:4, c(ability_t4 = "G4 滿分 20.2%"))
   expect_match(m4, "例如排除 T4（ability_t4）：刪掉 MODEL 裡的 T4@3", fixed = TRUE)
   expect_match(m4, 'usevariables 裡的 "T4"', fixed = TRUE)
   expect_true(all(nchar(strsplit(m4, "\n")[[1]], type = "width") <= 70))

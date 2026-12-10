@@ -2,15 +2,16 @@
 # 共同題跨波的穩定性、每一列的能力值、分數對照表。沒有固定檔、回合、連結。
 # 給完全不懂心理計量的人用：選項少、每個判斷都有文獻（KITSUI_SIMPLE_REFS）。
 
-# 共同題跨波穩定性：只用一條標準，ETS 的 A 級界線（Zwick, 2012）換成 logit：
-# |差異| >= 1.0 / 2.35 = 0.43 logit，而且在 .05 顯著（|z| >= 1.96）時標「注意」
-KITSUI_SIMPLE_DIF_SIZE <- 0.43
+# 共同題跨波穩定性：以 0.64 logit（1.5 delta / 2.35）且 |z| >= 1.96（.05 顯著）標「注意」並作為純化標準；
+# 圖上另畫 0.43 logit（1.0 delta / 2.35）參考線（Holland & Thayer, 1986; Zwick, 2012）
+KITSUI_SIMPLE_DIF_REF <- 0.43
+KITSUI_SIMPLE_DIF_SIZE <- 0.64
 KITSUI_SIMPLE_DIF_Z <- 1.96
 
 #' 簡易模式的示範資料：情緒表達四個波次（G1–G4）
 #'
 #' 400 個孩子，每一波長 0.6 logit。emo1–emo3 是共同題；emo4、emo5 只在 G1–G3；
-#' emo6 只在 G4。每題 0、1、2 分。emo3 在 G4 故意變難 0.8 logit（跨波不穩定的例子）。
+#' emo6 只在 G4。每題 0、1、2 分。emo3 在 G4 故意變難 1.6 logit（跨波不穩定的例子）。
 #' @return tibble：id、wave、emo1–emo6（沒施測是 NA）
 #' @noRd
 kitsui_simple_demo <- function() {
@@ -25,9 +26,9 @@ kitsui_simple_demo <- function() {
                 emo4 = c(0, 1), emo5 = c(0.5, 1.5), emo6 = c(1, 2))
   theta <- long$start + long$slope * (long$wave - 1)
   X <- kits::kits_sim(theta, betas, seed = 1)
-  # emo3 在 G4 變難 0.8 logit
+  # emo3 在 G4 變難 1.6 logit
   g4 <- long$wave == 4
-  X[g4, "emo3"] <- kits::kits_sim(theta[g4], list(emo3 = c(0.3, 1.3)), seed = 101)[, "emo3"]
+  X[g4, "emo3"] <- kits::kits_sim(theta[g4], list(emo3 = c(1.1, 2.1)), seed = 101)[, "emo3"]
   X[long$wave == 4, c("emo4", "emo5")] <- NA
   X[long$wave < 4, "emo6"] <- NA
   dplyr::bind_cols(
@@ -1274,7 +1275,7 @@ kitsui_simple_patterns <- function(X, scores, order = unique(scores$wave)) {
 
 #' 共同題跨波穩定性：每一對波次、每一題的每個步驟的差異，照一條標準判斷
 #'
-#' 標準：|差異| >= 0.43 logit 而且 |z| >= 1.96（ETS 的 A 級界線，Zwick, 2012）標「注意」。
+#' 標準：|差異| >= 0.64 logit 而且 |z| >= 1.96（.05 顯著）標「注意」（圖上另附 0.43 logit 參考線）。
 #' LR 檢定（Andersen, 1973）只顯示，不拿來判斷（樣本大時很小的差異也會顯著）。
 #' 差異大但不顯著的題標「無法判斷」（資料不足以判斷，不必處理），note 欄寫原因。
 #' @param dif kits::kits_dif() 的結果（group 是波次）；waves 是波次的順序
@@ -1284,7 +1285,7 @@ kitsui_simple_stability <- function(dif, waves) {
   steps <- dif$steps |>
     as.data.frame() |>
     dplyr::mutate(flag = kitsui_simple_flag(.data$diff, .data$z))
-  # 題目層級（item-level）：同一題在兩波之間各步驟難度差的平均，對齊 ETS 0.43 logit 原意
+  # 題目層級（item-level）：同一題在兩波之間各步驟難度差的平均，對齊 logit 尺度下的題目漂移門檻
   item_pairs <- steps |>
     dplyr::summarise(
       n_steps = dplyr::n(),
@@ -1331,7 +1332,7 @@ kitsui_simple_stability <- function(dif, waves) {
        flagged = items$item_id[items$status == "\u6ce8\u610f"], waves = waves)
 }
 
-#' 一條標準：差異夠大（0.43 logit）而且顯著（|z| >= 1.96）
+#' 純化與「注意」標準：差異夠大（0.64 logit）而且顯著（|z| >= 1.96）
 #' @noRd
 kitsui_simple_flag <- function(diff, z) {
   abs(diff) >= KITSUI_SIMPLE_DIF_SIZE & abs(z) >= KITSUI_SIMPLE_DIF_Z
@@ -1349,8 +1350,8 @@ kitsui_simple_status <- function(res) {
   st <- res$stability
   if (!is.null(st) && length(st$flagged) > 0) {
     warnings <- c(warnings, sprintf(paste0(
-      # 原文：共同題跨波穩定性：%s 在某些波次之間差異達 0.43 logit 以上而且顯著，
-      "\u5171\u540c\u984c\u8de8\u6ce2\u7a69\u5b9a\u6027\uff1a%s \u5728\u67d0\u4e9b\u6ce2\u6b21\u4e4b\u9593\u5dee\u7570\u9054 0.43 logit \u4ee5\u4e0a\u800c\u4e14\u986f\u8457\uff0c",
+      # 原文：共同題跨波穩定性：%s 在某些波次之間差異達 0.64 logit 以上而且顯著，
+      "\u5171\u540c\u984c\u8de8\u6ce2\u7a69\u5b9a\u6027\uff1a%s \u5728\u67d0\u4e9b\u6ce2\u6b21\u4e4b\u9593\u5dee\u7570\u9054 0.64 logit \u4ee5\u4e0a\u800c\u4e14\u986f\u8457\uff0c",
       # 原文：怎麼處理見「1 題目」的「共同題跨波穩定性」。
       "\u600e\u9ebc\u8655\u7406\u898b\u300c1 \u984c\u76ee\u300d\u7684\u300c\u5171\u540c\u984c\u8de8\u6ce2\u7a69\u5b9a\u6027\u300d\u3002"
     # 原文：、
@@ -1380,22 +1381,22 @@ kitsui_simple_stability_text <- function(st) {
   weak <- st$items$item_id[st$items$status == "\u7121\u6cd5\u5224\u65b7"]
   weak_size <- sprintf("%.2f", st$items$max_abs_diff[match(weak, st$items$item_id)])
   weak_text <- if (length(weak) > 0) sprintf(paste0(
-    # 原文：的差異超過 | ，但不顯著，所以標「無法判斷」：資料不足以判斷，
-    "%s\u7684\u5dee\u7570\u8d85\u904e 0.43 logit\uff0c\u4f46\u4e0d\u986f\u8457\uff0c\u6240\u4ee5\u6a19\u300c\u7121\u6cd5\u5224\u65b7\u300d\uff1a\u8cc7\u6599\u4e0d\u8db3\u4ee5\u5224\u65b7\uff0c",
+    # 原文：的差異超過 0.64 logit，但不顯著，所以標「無法判斷」：資料不足以判斷，
+    "%s\u7684\u5dee\u7570\u8d85\u904e 0.64 logit\uff0c\u4f46\u4e0d\u986f\u8457\uff0c\u6240\u4ee5\u6a19\u300c\u7121\u6cd5\u5224\u65b7\u300d\uff1a\u8cc7\u6599\u4e0d\u8db3\u4ee5\u5224\u65b7\uff0c",
     # 原文：不代表一定穩定，也不必處理。
     "\u4e0d\u4ee3\u8868\u4e00\u5b9a\u7a69\u5b9a\uff0c\u4e5f\u4e0d\u5fc5\u8655\u7406\u3002"
   # 原文：（ | ） | 、
   ), paste0(weak, "\uff08", weak_size, " logit\uff09", collapse = "\u3001")) else ""
   if (length(st$flagged) == 0) {
-    # 原文：通過：沒有一題的差異同時達到 0.43 logit 而且顯著，
-    return(paste0("\u901a\u904e\uff1a\u6c92\u6709\u4e00\u984c\u7684\u5dee\u7570\u540c\u6642\u9054\u5230 0.43 logit \u800c\u4e14\u986f\u8457\uff0c",
+    # 原文：通過：沒有一題的差異同時達到 0.64 logit 而且顯著，
+    return(paste0("\u901a\u904e\uff1a\u6c92\u6709\u4e00\u984c\u7684\u5dee\u7570\u540c\u6642\u9054\u5230 0.64 logit \u800c\u4e14\u986f\u8457\uff0c",
                   # 原文：共同題可以把各波次放在同一把尺上。
                   "\u5171\u540c\u984c\u53ef\u4ee5\u628a\u5404\u6ce2\u6b21\u653e\u5728\u540c\u4e00\u628a\u5c3a\u4e0a\u3002", weak_text, lr))
   }
   # 原文：注意： | 、
   paste0("\u6ce8\u610f\uff1a", paste(st$flagged, collapse = "\u3001"),
-         # 原文： 在某些波次之間的差異達 0.43 logit 以上而且顯著，這題在那些波次的意思可能不一樣。
-         " \u5728\u67d0\u4e9b\u6ce2\u6b21\u4e4b\u9593\u7684\u5dee\u7570\u9054 0.43 logit \u4ee5\u4e0a\u800c\u4e14\u986f\u8457\uff0c\u9019\u984c\u5728\u90a3\u4e9b\u6ce2\u6b21\u7684\u610f\u601d\u53ef\u80fd\u4e0d\u4e00\u6a23\u3002",
+         # 原文： 在某些波次之間的差異達 0.64 logit 以上而且顯著，這題在那些波次的意思可能不一樣。
+         " \u5728\u67d0\u4e9b\u6ce2\u6b21\u4e4b\u9593\u7684\u5dee\u7570\u9054 0.64 logit \u4ee5\u4e0a\u800c\u4e14\u986f\u8457\uff0c\u9019\u984c\u5728\u90a3\u4e9b\u6ce2\u6b21\u7684\u610f\u601d\u53ef\u80fd\u4e0d\u4e00\u6a23\u3002",
          # 原文：怎麼處理見下面的「怎麼處理標『注意』的題」。
          "\u600e\u9ebc\u8655\u7406\u898b\u4e0b\u9762\u7684\u300c\u600e\u9ebc\u8655\u7406\u6a19\u300e\u6ce8\u610f\u300f\u7684\u984c\u300d\u3002", weak_text, lr)
 }
@@ -1566,10 +1567,10 @@ kitsui_simple_basis <- function() {
     "wright_masters,wright",
     # 原文：共同題跨波穩定性（DIF）
     "\u5171\u540c\u984c\u8de8\u6ce2\u7a69\u5b9a\u6027\uff08DIF\uff09",
-    # 原文：每一對波次比較每一題的平均難度（題目層級，各步驟難度差的平均）。差異 ≥ 0.43 logit 而且 |z| ≥ 1.96（.05 顯著）
-    paste0("\u6bcf\u4e00\u5c0d\u6ce2\u6b21\u6bd4\u8f03\u6bcf\u4e00\u984c\u7684\u5e73\u5747\u96e3\u5ea6\uff08\u984c\u76ee\u5c64\u7d1a\uff0c\u5404\u6b65\u9a5f\u96e3\u5ea6\u5dee\u7684\u5e73\u5747\uff09\u3002\u5dee\u7570 \u2265 0.43 logit \u800c\u4e14 |z| \u2265 1.96\uff08.05 \u986f\u8457\uff09",
-           # 原文：時標「注意」，否則「通過」，也就是 ETS 的 A 級界線換成 logit；個別門檻（步驟）差異附於下方摺疊表供進階參考。
-           "\u6642\u6a19\u300c\u6ce8\u610f\u300d\uff0c\u5426\u5247\u300c\u901a\u904e\u300d\uff0c\u4e5f\u5c31\u662f ETS \u7684 A \u7d1a\u754c\u7dda\u63db\u6210 logit\uff1b\u500b\u5225\u9580\u6abb\uff08\u6b65\u9a5f\uff09\u5dee\u7570\u9644\u65bc\u4e0b\u65b9\u647a\u758a\u8868\u4f9b\u9032\u968e\u53c3\u8003\u3002",
+    # 原文：每一對波次比較每一題的平均難度（題目層級，各步驟難度差的平均）。差異 ≥ 0.64 logit 而且 |z| ≥ 1.96（.05 顯著）
+    paste0("\u6bcf\u4e00\u5c0d\u6ce2\u6b21\u6bd4\u8f03\u6bcf\u4e00\u984c\u7684\u5e73\u5747\u96e3\u5ea6\uff08\u984c\u76ee\u5c64\u7d1a\uff0c\u5404\u6b65\u9a5f\u96e3\u5ea6\u5dee\u7684\u5e73\u5747\uff09\u3002\u5dee\u7570 \u2265 0.64 logit \u800c\u4e14 |z| \u2265 1.96\uff08.05 \u986f\u8457\uff09",
+           # 原文：時標「注意」並作為自動逐步純化標準，否則「通過」；圖上另附 0.43 logit 參考線，個別門檻（步驟）差異附於下方摺疊表供進階參考。
+           "\u6642\u6a19\u300c\u6ce8\u610f\u300d\u4e26\u4f5c\u70ba\u81ea\u52d5\u9010\u6b65\u7d14\u5316\u6a19\u6e96\uff0c\u5426\u5247\u300c\u901a\u904e\u300d\uff1b\u5716\u4e0a\u53e6\u9644 0.43 logit \u53c3\u8003\u7dda\uff0c\u500b\u5225\u9580\u6abb\uff08\u6b65\u9a5f\uff09\u5dee\u7570\u9644\u65bc\u4e0b\u65b9\u647a\u758a\u8868\u4f9b\u9032\u968e\u53c3\u8003\u3002",
            # 原文：概似比檢定（LR）只當整體參考：樣本大時很小的差異也會顯著，所以判斷以每一題的平均難度差異為準。
            "\u6982\u4f3c\u6bd4\u6aa2\u5b9a\uff08LR\uff09\u53ea\u7576\u6574\u9ad4\u53c3\u8003\uff1a\u6a23\u672c\u5927\u6642\u5f88\u5c0f\u7684\u5dee\u7570\u4e5f\u6703\u986f\u8457\uff0c\u6240\u4ee5\u5224\u65b7\u4ee5\u6bcf\u4e00\u984c\u7684\u5e73\u5747\u96e3\u5ea6\u5dee\u7570\u70ba\u6e96\u3002",
            # 原文：差異大但不顯著時標「無法判斷」，表示資料不足以判斷，不必處理。
@@ -1586,10 +1587,10 @@ kitsui_simple_basis <- function() {
     "kolen",
     # 原文：限制
     "\u9650\u5236",
-    # 原文：ETS 的規則原本用在 0、1 分題的 MH 方法，這裡把同一個界線用在 PCM 每一步、每一對波次，
-    paste0("ETS \u7684\u898f\u5247\u539f\u672c\u7528\u5728 0\u30011 \u5206\u984c\u7684 MH \u65b9\u6cd5\uff0c\u9019\u88e1\u628a\u540c\u4e00\u500b\u754c\u7dda\u7528\u5728 PCM \u6bcf\u4e00\u6b65\u3001\u6bcf\u4e00\u5c0d\u6ce2\u6b21\uff0c",
-           # 原文：是換算後的借用。比較的次數多時，也比較容易偶然標出一題。
-           "\u662f\u63db\u7b97\u5f8c\u7684\u501f\u7528\u3002\u6bd4\u8f03\u7684\u6b21\u6578\u591a\u6642\uff0c\u4e5f\u6bd4\u8f03\u5bb9\u6613\u5076\u7136\u6a19\u51fa\u4e00\u984c\u3002",
+    # 原文：0.43 與 0.64 logit 來自 ETS Mantel–Haenszel DIF 的 1.0 與 1.5 delta 換算（÷ 2.35，適用 PCM 的 logit 尺度），原本用於同時間點兩群人的 0、1 分題，借用到跨波 PCM 題目參數漂移且採簡化顯著性檢定（|z| ≥ 1.96）。
+    paste0("0.43 \u8207 0.64 logit \u4f86\u81ea ETS Mantel\u2013Haenszel DIF \u7684 1.0 \u8207 1.5 delta \u63db\u7b97\uff08\u00f7 2.35\uff0c\u9069\u7528 PCM \u7684 logit \u5c3a\u5ea6\uff09\uff0c\u539f\u672c\u7528\u65bc\u540c\u6642\u9593\u9ede\u5169\u7fa4\u4eba\u7684 0\u30011 \u5206\u984c\uff0c\u501f\u7528\u5230\u8de8\u6ce2 PCM \u984c\u76ee\u53c3\u6578\u6f02\u79fb\u4e14\u63a1\u7c21\u5316\u986f\u8457\u6027\u6aa2\u5b9a\uff08|z| \u2265 1.96\uff09\u3002",
+           # 原文：比較的次數多時，也比較容易偶然標出一題。
+           "\u6bd4\u8f03\u7684\u6b21\u6578\u591a\u6642\uff0c\u4e5f\u6bd4\u8f03\u5bb9\u6613\u5076\u7136\u6a19\u51fa\u4e00\u984c\u3002",
            # 原文：差異是相對的：一題真的變了，其他共同題也可能跟著被標出來。
            "\u5dee\u7570\u662f\u76f8\u5c0d\u7684\uff1a\u4e00\u984c\u771f\u7684\u8b8a\u4e86\uff0c\u5176\u4ed6\u5171\u540c\u984c\u4e5f\u53ef\u80fd\u8ddf\u8457\u88ab\u6a19\u51fa\u4f86\u3002",
            # 原文：先處理差異最大的那一題，再算一次，看其他題是否就通過。
@@ -1746,25 +1747,21 @@ kitsui_simple_glossary <- function() {
     "\u5dee\u7570\u8a66\u984c\u529f\u80fd\uff08differential item functioning, DIF; Holland & Thayer, 1986\uff09",
     # 原文：同一題對能力相同的兩群人難度不同。本頁的「跨波穩定性」就是看共同題在兩個波次之間有沒有 DIF：
     paste0("\u540c\u4e00\u984c\u5c0d\u80fd\u529b\u76f8\u540c\u7684\u5169\u7fa4\u4eba\u96e3\u5ea6\u4e0d\u540c\u3002\u672c\u9801\u7684\u300c\u8de8\u6ce2\u7a69\u5b9a\u6027\u300d\u5c31\u662f\u770b\u5171\u540c\u984c\u5728\u5169\u500b\u6ce2\u6b21\u4e4b\u9593\u6709\u6c92\u6709 DIF\uff1a",
-           # 原文：每一波各自用 CML 估計，比較兩波 \\(a\\)、\\(b\\) 同一步的難度差 \\(d\\)，
-           "\u6bcf\u4e00\u6ce2\u5404\u81ea\u7528 CML \u4f30\u8a08\uff0c\u5148\u5c07\u540c\u4e00\u984c\u5404\u6b65\u9a5f\u5728\u5169\u6ce2 \\(a\\)\u3001\\(b\\) \u7684\u96e3\u5ea6\u5dee\u53d6\u5e73\u5747\uff08\u984c\u76ee\u5c64\u7d1a \\(\\bar{d}_i\\)\uff0c\u5c0d\u9f4a ETS 0.43 logit \u754c\u7dda\uff09\uff0c",
+           # 原文：每一波各自用 CML 估計，先將同一題各步驟在兩波 \(a\)、\(b\) 的難度差取平均（題目層級 \(\bar{d}_i\)），
+           "\u6bcf\u4e00\u6ce2\u5404\u81ea\u7528 CML \u4f30\u8a08\uff0c\u5148\u5c07\u540c\u4e00\u984c\u5404\u6b65\u9a5f\u5728\u5169\u6ce2 \\(a\\)\u3001\\(b\\) \u7684\u96e3\u5ea6\u5dee\u53d6\u5e73\u5747\uff08\u984c\u76ee\u5c64\u7d1a \\(\\bar{d}_i\\)\uff09\uff0c",
            # 原文：用 Wald z 檢定判斷是否達 .05 顯著；標「注意」代表該題整體難度跨波漂移。另附門檻（步驟）層級明細供檢視選項間距變化。
            "\u7528 Wald z \u6aa2\u5b9a\u5224\u65b7\u662f\u5426\u9054 .05 \u986f\u8457\uff1b\u6a19\u300c\u6ce8\u610f\u300d\u4ee3\u8868\u8a72\u984c\u6574\u9ad4\u96e3\u5ea6\u8de8\u6ce2\u6f02\u79fb\u3002\u53e6\u9644\u9580\u6abb\uff08\u6b65\u9a5f\uff09\u5c64\u7d1a\u660e\u7d30\u4f9b\u6aa2\u8996\u9078\u9805\u9593\u8ddd\u8b8a\u5316\u3002"),
     paste0("\\bar{d}_i = \\frac{1}{m_i} \\sum_{k=1}^{m_i} (\\hat{\\beta}_{ik}^{(b)} - \\hat{\\beta}_{ik}^{(a)}), \\qquad ",
            "z_i = \\frac{\\bar{d}_i}{SE(\\bar{d}_i)}"),
-    # 原文：ETS 的 A 級（category A; Zwick, 2012）
-    "ETS \u7684 A \u7d1a\uff08category A; Zwick, 2012\uff09",
-    # 原文：美國教育測驗服務中心（Educational Testing Service, ETS）把 DIF 分成 A（可以忽略）、
-    paste0("\u7f8e\u570b\u6559\u80b2\u6e2c\u9a57\u670d\u52d9\u4e2d\u5fc3\uff08Educational Testing Service, ETS\uff09\u628a DIF \u5206\u6210 A\uff08\u53ef\u4ee5\u5ffd\u7565\uff09\u3001",
-           # 原文：B（中等）、C（大）三級，差異不顯著、或小於 1.0 delta 是 A 級。
-           "B\uff08\u4e2d\u7b49\uff09\u3001C\uff08\u5927\uff09\u4e09\u7d1a\uff0c\u5dee\u7570\u4e0d\u986f\u8457\u3001\u6216\u5c0f\u65bc 1.0 delta \u662f A \u7d1a\u3002",
-           # 原文：delta 來自 Mantel–Haenszel 方法（Mantel–Haenszel procedure, MH; Holland & Thayer, 1986）：
-           "delta \u4f86\u81ea Mantel\u2013Haenszel \u65b9\u6cd5\uff08Mantel\u2013Haenszel procedure, MH; Holland & Thayer, 1986\uff09\uff1a",
-           # 原文：\\(\\alpha_{MH}\\) 是兩群人得分勝算的比，取對數後單位就是 logit，乘上 −2.35 換成 delta，
-           "\\(\\alpha_{MH}\\) \u662f\u5169\u7fa4\u4eba\u5f97\u5206\u52dd\u7b97\u7684\u6bd4\uff0c\u53d6\u5c0d\u6578\u5f8c\u55ae\u4f4d\u5c31\u662f logit\uff0c\u4e58\u4e0a \u22122.35 \u63db\u6210 delta\uff0c",
-           # 原文：負號只決定方向。所以 | 等於 | （判斷規則見判斷依據）。
-           "\u8ca0\u865f\u53ea\u6c7a\u5b9a\u65b9\u5411\u3002\u6240\u4ee5 1.0 delta \u7b49\u65bc 0.43 logit\uff08\u5224\u65b7\u898f\u5247\u898b\u5224\u65b7\u4f9d\u64da\uff09\u3002"),
-    "\\Delta = -2.35 \\ln \\alpha_{MH}, \\qquad \\frac{1.0}{2.35} = 0.43",
+    # 原文：DIF 參考界線（0.43 與 0.64 logit; Holland & Thayer, 1986; Zwick, 2012）
+    "DIF \u53c3\u8003\u754c\u7dda\uff080.43 \u8207 0.64 logit; Holland & Thayer, 1986; Zwick, 2012\uff09",
+    # 原文：美國教育測驗服務中心（Educational Testing Service, ETS）以 Mantel–Haenszel 勝算比換算 delta 尺度，
+    paste0("\u7f8e\u570b\u6559\u80b2\u6e2c\u9a57\u670d\u52d9\u4e2d\u5fc3\uff08Educational Testing Service, ETS\uff09\u4ee5 Mantel\u2013Haenszel \u52dd\u7b97\u6bd4\u63db\u7b97 delta \u5c3a\u5ea6\uff0c",
+           # 原文：\(\alpha_{MH}\) 是兩群人得分勝算的比，取對數後在 Rasch / PCM（D = 1）下單位即為 logit，乘上 −2.35 換成 delta，
+           "\\(\\alpha_{MH}\\) \u662f\u5169\u7fa4\u4eba\u5f97\u5206\u52dd\u7b97\u7684\u6bd4\uff0c\u53d6\u5c0d\u6578\u5f8c\u5728 Rasch / PCM\uff08D = 1\uff09\u4e0b\u55ae\u4f4d\u5373\u70ba logit\uff0c\u4e58\u4e0a \u22122.35 \u63db\u6210 delta\uff0c",
+           # 原文：負號只決定方向。所以 1.0 delta ≈ 0.43 logit（圖上參考線）、1.5 delta ≈ 0.64 logit（本工具純化與「注意」標準）。
+           "\u8ca0\u865f\u53ea\u6c7a\u5b9a\u65b9\u5411\u3002\u6240\u4ee5 1.0 delta \u2248 0.43 logit\uff08\u5716\u4e0a\u53c3\u8003\u7dda\uff09\u30011.5 delta \u2248 0.64 logit\uff08\u672c\u5de5\u5177\u7d14\u5316\u8207\u300c\u6ce8\u610f\u300d\u6a19\u6e96\uff09\u3002"),
+    "\\Delta = -2.35 \\ln \\alpha_{MH}, \\qquad \\frac{1.0}{2.35} \\approx 0.43, \\qquad \\frac{1.5}{2.35} \\approx 0.64",
     # 原文：概似比檢定（likelihood-ratio test, LR; Andersen, 1973）
     "\u6982\u4f3c\u6bd4\u6aa2\u5b9a\uff08likelihood-ratio test, LR; Andersen, 1973\uff09",
     # 原文：全部的題在各波次的難度是否都一樣的整體檢定。樣本大時很小的差異也會顯著，所以只當參考。
@@ -2090,10 +2087,10 @@ kitsui_simple_method <- function(res) {
       "\u5171\u540c\u984c\u7684\u8de8\u6ce2\u7a69\u5b9a\u6027\u7528\u5dee\u7570\u8a66\u984c\u529f\u80fd\uff08differential item functioning, DIF; Holland & Thayer, 1986\uff09\u6aa2\u67e5\uff1a",
       # 原文：各波次分開估計，以 Wald z 檢定比較兩兩波次每一題的平均難度（題目層級），並附帶門檻步驟明細。
       "\u5404\u6ce2\u6b21\u5206\u958b\u4f30\u8a08\uff0c\u4ee5 Wald z \u6aa2\u5b9a\u6bd4\u8f03\u5169\u5169\u6ce2\u6b21\u6bcf\u4e00\u984c\u7684\u5e73\u5747\u96e3\u5ea6\uff08\u984c\u76ee\u5c64\u7d1a\uff09\uff0c\u4e26\u9644\u5e36\u9580\u6abb\u6b65\u9a5f\u660e\u7d30\u3002",
-      # 原文：差異至少 0.43 logit 且達 .05 顯著的題當作不穩定，也就是不屬於美國教育測驗服務中心
-      "\u5dee\u7570\u81f3\u5c11 0.43 logit \u4e14\u9054 .05 \u986f\u8457\u7684\u984c\u7576\u4f5c\u4e0d\u7a69\u5b9a\uff0c\u4e5f\u5c31\u662f\u4e0d\u5c6c\u65bc\u7f8e\u570b\u6559\u80b2\u6e2c\u9a57\u670d\u52d9\u4e2d\u5fc3",
-      # 原文：（Educational Testing Service, ETS）的 A 級（Zwick, 2012）。
-      "\uff08Educational Testing Service, ETS\uff09\u7684 A \u7d1a\uff08Zwick, 2012\uff09\u3002",
+      # 原文：差異至少 0.64 logit 且達 .05 顯著的題當作不穩定，對應美國教育測驗服務中心
+      "\u5dee\u7570\u81f3\u5c11 0.64 logit \u4e14\u9054 .05 \u986f\u8457\u7684\u984c\u7576\u4f5c\u4e0d\u7a69\u5b9a\uff0c\u5c0d\u61c9\u7f8e\u570b\u6559\u80b2\u6e2c\u9a57\u670d\u52d9\u4e2d\u5fc3",
+      # 原文：（Educational Testing Service, ETS）1.5 delta 換算值（Zwick, 2012）。
+      "\uff08Educational Testing Service, ETS\uff091.5 delta \u63db\u7b97\u503c\uff08Zwick, 2012\uff09\u3002",
       paste0(split_zh, collapse = ""), result_zh,
       # 原文：概似比檢定（likelihood-ratio test, LR; Andersen, 1973）只當整體參考，%s。
       sprintf("\u6982\u4f3c\u6bd4\u6aa2\u5b9a\uff08likelihood-ratio test, LR; Andersen, 1973\uff09\u53ea\u7576\u6574\u9ad4\u53c3\u8003\uff0c%s\u3002", lr)
@@ -2101,7 +2098,7 @@ kitsui_simple_method <- function(res) {
     p4_en <- paste(c(
       "The stability of the common items across waves was checked as differential item functioning (DIF; Holland & Thayer, 1986):",
       "each wave was calibrated separately, and the mean item difficulty (item-level DIF, with step-level details reported alongside) was compared between every two waves with a Wald z test.",
-      "An item was unstable when a difference was at least 0.43 logits and significant at .05, that is, outside category A of the Educational Testing Service (ETS; Zwick, 2012).",
+      "An item was flagged as unstable when a difference was at least 0.64 logits and significant at .05 (corresponding to 1.5 delta on the Educational Testing Service, ETS, logit-converted scale; Zwick, 2012; a 0.43-logit reference line is shown alongside).",
       split_en, result_en,
       sprintf("Andersen's (1973) likelihood-ratio (LR) test was used only as an overall check, %s.", lr_en)
     ), collapse = " ")
@@ -2253,13 +2250,13 @@ kitsui_simple_code <- function(res, file = NULL, id, wave = "", encoding = NULL)
     "# \u984c\u76ee\u9069\u914d\uff1ainfit\u3001outfit \u5728 0.6\u20131.4 \u4e4b\u9593",
     "summary(item, data = X, type = \"fit\")$fit",
     if (has_wave && length(prep$waves) > 1) c(
-      # 原文：# 共同題跨波穩定性（題目層級）：差異 >= 0.43 logit 且 |z| >= 1.96
-      "# \u5171\u540c\u984c\u8de8\u6ce2\u7a69\u5b9a\u6027\uff08\u984c\u76ee\u5c64\u7d1a\uff09\uff1a\u5dee\u7570 >= 0.43 logit \u4e14 |z| >= 1.96",
+      # 原文：# 共同題跨波穩定性（題目層級）：差異 >= 0.64 logit 且 |z| >= 1.96
+      "# \u5171\u540c\u984c\u8de8\u6ce2\u7a69\u5b9a\u6027\uff08\u984c\u76ee\u5c64\u7d1a\uff09\uff1a\u5dee\u7570 >= 0.64 logit \u4e14 |z| >= 1.96",
       "dif <- kits_dif(X, group = waves, item = item)",
       "dif$steps |>",
       "  summarise(diff = mean(diff), se = mean(se),",
       "            z = diff / se, .by = c(item_id, group_1, group_2)) |>",
-      "  filter(abs(diff) >= 0.43, abs(z) >= 1.96)"
+      "  filter(abs(diff) >= 0.64, abs(z) >= 1.96)"
     ),
     if (length(exclude) > 0) c(
       # 原文：# 2 每一列（一人一波）的能力值（WLE）：計分不用這些題，題目參數不變
