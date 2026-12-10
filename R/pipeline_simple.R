@@ -1307,6 +1307,10 @@ kitsui_simple_stability <- function(dif, waves) {
     dplyr::summarise(
       pairs = dplyr::n_distinct(paste(.data$group_1, .data$group_2)),
       max_abs_diff = max(abs(.data$diff)),
+      se_at_max = {
+        idx <- which.max(abs(.data$diff))
+        if (length(idx) == 1L) .data$se[idx] else NA_real_
+      },
       # 原文：–
       flagged = paste(unique(paste(.data$group_1, .data$group_2, sep = "\u2013")[.data$flag]),
                       # 原文：、

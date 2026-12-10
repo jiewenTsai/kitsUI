@@ -58,6 +58,13 @@ test_that("純化標準：0.64 logit 而且 |z| >= 1.96；差異大但不顯著�
     expect_match(kitsui_simple_stability_text(res$stability), "標「無法判斷」")
   }
   expect_false("無法判斷" %in% res$stability$flagged)
+  expect_true("se_at_max" %in% names(items))
+  expect_true(all(is.finite(items$se_at_max) & items$se_at_max > 0))
+  p <- simple_stability_plot(res$stability)
+  expect_s3_class(p, "ggplot")
+  layer_classes <- vapply(p$layers, function(l) class(l$geom)[1L], character(1))
+  expect_true("GeomErrorbar" %in% layer_classes)
+  expect_match(p$labels$x, "1\\.96 SE")
 })
 
 test_that("分開估計（全放寬）：emo3 各波獨立估計，之後沒有題標注意；方法描述與程式跟著換", {

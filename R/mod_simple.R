@@ -1078,18 +1078,28 @@ simple_tables <- function(res) {
   )
 }
 
-# 每一題最大的差異，和 0.43、0.64 logit 兩條參考線（靜態圖；圖上的字用英文）
+# 每一題最大的差異（含 ±1.96 SE 誤差棒），和 0.43、0.64 logit 兩條參考線（靜態圖；圖上的字用英文）
 simple_stability_plot <- function(st) {
   shiny::req(st)
-  d <- st$items |>
+  d <- st$items
+  if (!("se_at_max" %in% names(d))) d$se_at_max <- NA_real_
+  d <- d |>
     # 原文：通過 | 注意 | 無法判斷
-    dplyr::mutate(status = c("\u901a\u904e" = "pass", "\u6ce8\u610f" = "check", "\u7121\u6cd5\u5224\u65b7" = "unclear")[.data$status],
-                  item_id = unname(simple_plot_labels(.data$item_id)[.data$item_id]))
+    dplyr::mutate(
+      status = c("\u901a\u904e" = "pass", "\u6ce8\u610f" = "check", "\u7121\u6cd5\u5224\u65b7" = "unclear")[.data$status],
+      item_id = unname(simple_plot_labels(.data$item_id)[.data$item_id]),
+      ci_low = pmax(0, .data$max_abs_diff - KITSUI_SIMPLE_DIF_Z * .data$se_at_max),
+      ci_high = .data$max_abs_diff + KITSUI_SIMPLE_DIF_Z * .data$se_at_max
+    )
   # 第一題在最上面
   d$item_id <- factor(d$item_id, levels = rev(unique(d$item_id)))
   cols <- kitDesign::kit_chart_colors()
   ggplot2::ggplot(d, ggplot2::aes(.data$max_abs_diff, .data$item_id, fill = .data$status)) +
-    ggplot2::geom_col(width = 0.7) +
+    ggplot2::geom_col(width = 0.65, alpha = 0.85) +
+    ggplot2::geom_errorbar(
+      ggplot2::aes(xmin = .data$ci_low, xmax = .data$ci_high),
+      width = 0.22, linewidth = 0.55, colour = KITSUI_GG_INK, na.rm = TRUE
+    ) +
     ggplot2::geom_vline(xintercept = KITSUI_SIMPLE_DIF_REF, linetype = "dotted", colour = "#6e6a60") +
     ggplot2::annotate("text", x = KITSUI_SIMPLE_DIF_REF, y = Inf, label = "0.43", hjust = 1.15,
                       vjust = -0.35, size = 3.5, colour = "#6e6a60") +
@@ -1099,7 +1109,7 @@ simple_stability_plot <- function(st) {
     ggplot2::scale_y_discrete(expand = ggplot2::expansion(add = c(0.6, 1.1))) +
     ggplot2::coord_cartesian(clip = "off") +
     ggplot2::scale_fill_manual(values = c(pass = cols[[1]], check = cols[[2]], unclear = cols[[3]]), name = NULL) +
-    ggplot2::labs(x = "largest item-level |difference| between two waves (logit)", y = NULL) +
+    ggplot2::labs(x = "largest item-level |difference| between two waves (logit; error bar = \u00b11.96 SE)", y = NULL) +
     ggplot2::theme(plot.margin = ggplot2::margin(18, 12, 10, 8))
 }
 
