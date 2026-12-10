@@ -787,7 +787,7 @@ kitsui_simple_auto_split <- function(prep, res0 = NULL, max_iter = 20L, cache = 
          item_id = picked, max_abs_diff = picked_diff, n_flagged = length(flagged))
     try_split <- split_list
     try_split[[picked]] <- "all"
-    next_res <- tryCatch(kitsui_simple_run(prep, split = try_split, cache = cache), error = \(e) NULL)
+    next_res <- tryCatch(kitsui_simple_run(prep, split = try_split, cache = NULL), error = \(e) NULL)
     if (is.null(next_res)) {
       stop_reason <- "estimation_limit"
       break
@@ -881,17 +881,24 @@ kitsui_simple_run <- function(prep, exclude = character(), split = list(), cache
 #' @param item 題目參數（kits_item）
 #' @noRd
 #' @param cache NULL, or an environment: a wave with the same rows and items as before is not computed again
+kitsui_item_sig <- function(item) {
+  cf <- item$coef
+  if (is.null(cf) || length(cf) == 0L) return("")
+  paste(names(cf), sprintf("%.5f", as.numeric(cf)), collapse = ";")
+}
+
 kitsui_simple_reliability <- function(X, persons, scores, item, cache = NULL) {
   wave_of <- persons$wave[match(rownames(X), persons$visit_id)]
   time_of <- persons$time[match(rownames(X), persons$visit_id)]
   waves <- unique(data.frame(wave = wave_of, time = time_of))
   waves <- waves[order(waves$time), , drop = FALSE]
   sep <- \(theta, se) if (length(theta) >= 3 && stats::var(theta) > 0) 1 - mean(se^2) / stats::var(theta) else NA_real_
+  item_sig <- kitsui_item_sig(item)
   rows <- purrr::pmap(waves, \(wave, time) {
     Xw <- X[wave_of == wave, , drop = FALSE]
     Xw <- Xw[, colSums(!is.na(Xw)) > 0, drop = FALSE]
-    # The rows and items of a wave decide its row: same wave and items, same numbers
-    kitsui_cache_get(cache, kitsui_cache_key("rel", wave, colnames(Xw)), \() {
+    # Include calibrated item parameter signature so re-calibrated/split items never hit stale cache
+    kitsui_cache_get(cache, kitsui_cache_key("rel", wave, colnames(Xw), item_sig), \() {
       s <- scores[scores$wave == wave, , drop = FALSE]
       # kits 1.0：WLE 的信度在 summary(item, data = , type = "reliability")（原本的 kits_marginal_rel()）；
       # kits 1.0.2 起也有原始總分的 alpha、omega（每一題都有作答的人，n_complete）
@@ -1207,7 +1214,8 @@ kitsui_simple_validity_of <- function(res, cache = NULL) {
 #' @noRd
 kitsui_simple_pattern_tables <- function(item, items, cache = NULL) {
   sets <- unique(items)
-  keys <- vapply(sets, \(s) kitsui_cache_key("tab", s), "")
+  item_sig <- kitsui_item_sig(item)
+  keys <- vapply(sets, \(s) kitsui_cache_key("tab", s, item_sig), "")
   have <- if (is.null(cache)) rep(FALSE, length(sets)) else
     vapply(keys, exists, NA, envir = cache, inherits = FALSE)
   out <- stats::setNames(vector("list", length(sets)), sets)
@@ -1290,7 +1298,7 @@ kitsui_simple_stability <- function(dif, waves) {
     dplyr::summarise(
       n_steps = dplyr::n(),
       max_step_abs_diff = max(abs(.data$diff)),
-      any_step_flag = any(.data$flag),
+      any_step_flag = any(.data$flag, na.rm = TRUE),
       diff = mean(.data$diff),
       se = sqrt(sum(.data$se^2)) / dplyr::n(),
       z = ifelse(is.finite(.data$se) & .data$se > 0, .data$diff / .data$se, NA_real_),
@@ -1300,7 +1308,7 @@ kitsui_simple_stability <- function(dif, waves) {
   step_summary <- steps |>
     dplyr::summarise(
       max_step_diff = max(abs(.data$diff)),
-      step_flagged = any(.data$flag),
+      step_flagged = any(.data$flag, na.rm = TRUE),
       .by = "item_id"
     )
   items <- item_pairs |>
@@ -1312,11 +1320,11 @@ kitsui_simple_stability <- function(dif, waves) {
         if (length(idx) == 1L) .data$se[idx] else NA_real_
       },
       # 原文：–
-      flagged = paste(unique(paste(.data$group_1, .data$group_2, sep = "\u2013")[.data$flag]),
+      flagged = paste(unique(paste(.data$group_1, .data$group_2, sep = "\u2013")[.data$flag %in% TRUE]),
                       # 原文：、
                       collapse = "\u3001"),
       # 原文：注意 | 無法判斷 | 通過
-      status = if (any(.data$flag)) "\u6ce8\u610f" else if (max(abs(.data$diff)) >= KITSUI_SIMPLE_DIF_SIZE) "\u7121\u6cd5\u5224\u65b7" else "\u901a\u904e",
+      status = if (any(.data$flag, na.rm = TRUE)) "\u6ce8\u610f" else if (isTRUE(max(abs(.data$diff), na.rm = TRUE) >= KITSUI_SIMPLE_DIF_SIZE)) "\u7121\u6cd5\u5224\u65b7" else "\u901a\u904e",
       .by = "item_id"
     ) |>
     dplyr::left_join(step_summary, by = "item_id") |>
