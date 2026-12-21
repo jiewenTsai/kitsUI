@@ -554,10 +554,14 @@ KITSUI_CHECK_EXPLAIN <- c(
   "^scale shrinkage" = paste0("\u6700\u5927\u6ce2\u6b21\u7684\u771f\u5206\u6578\u6a19\u6e96\u5dee\uff0c\u9664\u4ee5\u4e4b\u524d\u6ce2\u6b21\u6700\u5927\u7684\u3002",
                               # 原文：明顯小於 1 時，量尺在高年齡被壓縮。
                               "\u660e\u986f\u5c0f\u65bc 1 \u6642\uff0c\u91cf\u5c3a\u5728\u9ad8\u5e74\u9f61\u88ab\u58d3\u7e2e\u3002"),
-  # 原文：信度低：這個波次的題目對孩子太容易或太難。
-  "^reliability" = paste0("\u4fe1\u5ea6\u4f4e\uff1a\u9019\u500b\u6ce2\u6b21\u7684\u984c\u76ee\u5c0d\u5b69\u5b50\u592a\u5bb9\u6613\u6216\u592a\u96e3\u3002",
-                           # 原文：很多孩子全對或全錯。
-                           "\u5f88\u591a\u5b69\u5b50\u5168\u5c0d\u6216\u5168\u932f\u3002"),
+  # kits_subj() 的診斷「reliability, wave X」是分離信度 1 - mean(se^2) / var(theta)，
+  # 不是 ④ 信度表的 ability_rel（估計能力值的信度）
+  # 原文：分離信度（1 − SE 平方的平均 ÷ 能力值的變異數），不是估計能力值的信度（ability_rel）。
+  "^reliability" = paste0("\u5206\u96e2\u4fe1\u5ea6\uff081 \u2212 SE \u5e73\u65b9\u7684\u5e73\u5747 \u00f7 \u80fd\u529b\u503c\u7684\u8b8a\u7570\u6578\uff09\uff0c\u4e0d\u662f\u4f30\u8a08\u80fd\u529b\u503c\u7684\u4fe1\u5ea6\uff08ability_rel\uff09\u3002",
+                           # 原文：分離信度低：這個波次的題目對孩子太容易或太難，很多孩子全對或全錯。
+                           "\u5206\u96e2\u4fe1\u5ea6\u4f4e\uff1a\u9019\u500b\u6ce2\u6b21\u7684\u984c\u76ee\u5c0d\u5b69\u5b50\u592a\u5bb9\u6613\u6216\u592a\u96e3\uff0c\u5f88\u591a\u5b69\u5b50\u5168\u5c0d\u6216\u5168\u932f\u3002",
+                           # 原文：做信度校正用 ④「估計能力值的信度」的 ability_rel。
+                           "\u505a\u4fe1\u5ea6\u6821\u6b63\u7528 \u2463\u300c\u4f30\u8a08\u80fd\u529b\u503c\u7684\u4fe1\u5ea6\u300d\u7684 ability_rel\u3002"),
   # 原文：不適配的列次比例超過 5%。
   "^share of misfit" = "\u4e0d\u9069\u914d\u7684\u5217\u6b21\u6bd4\u4f8b\u8d85\u904e 5%\u3002"
 )

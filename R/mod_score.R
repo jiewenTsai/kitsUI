@@ -265,6 +265,22 @@ mod_score_server <- function(id, data, items, links, goto, next_round = NULL) {
       \() paste0("scores_round_", label()), class = SCORE_DL_CLASS
     )
 
+    # 1b. 估計能力值的信度（ρ²_WLE）：每個量尺 × 世代 × 波次叫一次 kits，打開那一格時才算 ----
+    reliability <- shiny::reactive({
+      res <- shiny::req(result())
+      shiny::withProgress(
+        # 原文：正在算估計能力值的信度…
+        message = "\u6b63\u5728\u7b97\u4f30\u8a08\u80fd\u529b\u503c\u7684\u4fe1\u5ea6\u2026", value = 0.5,
+        kitsui_score_reliability(items(), res$own, res$scores, ref_final())
+      )
+    })
+    output$reliability <- kit_table(kitsui_score_reliability_display(reliability()))
+    output$reliability_dl_ui <- render_download_csv(
+      # 原文：下載信度表（CSV）
+      session, "reliability_dl", "\u4e0b\u8f09\u4fe1\u5ea6\u8868\uff08CSV\uff09", reliability,
+      \() paste0("reliability_round_", label())
+    )
+
     # 2. 分數對照表（kits_subj_table() 每個量尺只算一次，換算直接換這張表） ----
     raw_memo <- new.env()
     shiny::observeEvent(result(), rm(list = ls(raw_memo), envir = raw_memo))
@@ -666,6 +682,78 @@ score_fixed_ui <- function(round, button_id, label = NULL) {
   )
 }
 
+#' 估計能力值的信度（收起來的一格）：表、怎麼用、每一欄是什麼、下載
+#'
+#' 表在打開這一格時才算（收起來時 Shiny 不畫裡面的輸出）：每個量尺 × 世代 × 波次叫一次 kits。
+#' @noRd
+score_reliability_ui <- function(ns) {
+  kitDesign::kit_detail(
+    # 原文：估計能力值的信度
+    "\u4f30\u8a08\u80fd\u529b\u503c\u7684\u4fe1\u5ea6",
+    shiny::tags$small(
+      class = "kit-hint",
+      # 原文：每個量尺、世代、波次一列。ability_rel 是估計能力值的信度（ρ²_WLE；Bechger et al., 2003），
+      "\u6bcf\u500b\u91cf\u5c3a\u3001\u4e16\u4ee3\u3001\u6ce2\u6b21\u4e00\u5217\u3002ability_rel \u662f\u4f30\u8a08\u80fd\u529b\u503c\u7684\u4fe1\u5ea6\uff08\u03c1\u00b2_WLE\uff1bBechger et al., 2003\uff09\uff0c",
+      # 原文：由 kits 用這一回合的題目參數（固定檔的題庫與這一回合的校準）和這一波的作答算出（kits_marginal_rel()）。
+      "\u7531 kits \u7528\u9019\u4e00\u56de\u5408\u7684\u984c\u76ee\u53c3\u6578\uff08\u56fa\u5b9a\u6a94\u7684\u984c\u5eab\u8207\u9019\u4e00\u56de\u5408\u7684\u6821\u6e96\uff09\u548c\u9019\u4e00\u6ce2\u7684\u4f5c\u7b54\u7b97\u51fa\uff08kits_marginal_rel()\uff09\u3002"
+    ),
+    shiny::tags$div(class = "kit-table-scroll kit-table-tall", shiny::tableOutput(ns("reliability"))),
+    score_reliability_note_ui(),
+    shiny::tags$div(class = "kit-downloads", ui_download(ns("reliability_dl")))
+  )
+}
+
+#' 信度表下面：怎麼用（SI 配哪一個信度）與每一欄是什麼
+#' @noRd
+score_reliability_note_ui <- function() {
+  cols <- KITSUI_RELIABILITY_COLUMNS
+  shiny::tagList(
+    shiny::tags$div(
+      class = "kit-hint",
+      # 原文：怎麼用：
+      shiny::tags$p(shiny::tags$strong("\u600e\u9ebc\u7528\uff1a")),
+      shiny::tags$ol(
+        shiny::tags$li(
+          # 原文：分數當中介或預測變項（放進結構方程模式）時，做單指標信度校正（SI）：WLE 配 ability_rel。
+          "\u5206\u6578\u7576\u4e2d\u4ecb\u6216\u9810\u6e2c\u8b8a\u9805\uff08\u653e\u9032\u7d50\u69cb\u65b9\u7a0b\u6a21\u5f0f\uff09\u6642\uff0c\u505a\u55ae\u6307\u6a19\u4fe1\u5ea6\u6821\u6b63\uff08SI\uff09\uff1aWLE \u914d ability_rel\u3002",
+          # 原文：誤差變異數固定成 error_var（用 ability 欄時）或 error_var_score（用 d_score、ref_score 時）。
+          "\u8aa4\u5dee\u8b8a\u7570\u6578\u56fa\u5b9a\u6210 error_var\uff08\u7528 ability \u6b04\u6642\uff09\u6216 error_var_score\uff08\u7528 d_score\u3001ref_score \u6642\uff09\u3002"
+        ),
+        # 原文：分數當成長模式的依變項時不必校正：測量誤差留在各波的殘差裡。
+        shiny::tags$li("\u5206\u6578\u7576\u6210\u9577\u6a21\u5f0f\u7684\u4f9d\u8b8a\u9805\u6642\u4e0d\u5fc5\u6821\u6b63\uff1a\u6e2c\u91cf\u8aa4\u5dee\u7559\u5728\u5404\u6ce2\u7684\u6b98\u5dee\u88e1\u3002"),
+        shiny::tags$li(
+          # 原文：separation（分離信度）只當參考，不拿來校正：它在量尺兩端偏低（很多孩子 0 分或滿分的波次），甚至是負的。
+          "separation\uff08\u5206\u96e2\u4fe1\u5ea6\uff09\u53ea\u7576\u53c3\u8003\uff0c\u4e0d\u62ff\u4f86\u6821\u6b63\uff1a\u5b83\u5728\u91cf\u5c3a\u5169\u7aef\u504f\u4f4e\uff08\u5f88\u591a\u5b69\u5b50 0 \u5206\u6216\u6eff\u5206\u7684\u6ce2\u6b21\uff09\uff0c\u751a\u81f3\u662f\u8ca0\u7684\u3002",
+          # 原文：「檢查」裡的「分離信度低」說的是 separation，不是 ability_rel。
+          "\u300c\u6aa2\u67e5\u300d\u88e1\u7684\u300c\u5206\u96e2\u4fe1\u5ea6\u4f4e\u300d\u8aaa\u7684\u662f separation\uff0c\u4e0d\u662f ability_rel\u3002"
+        )
+      ),
+      shiny::tags$p(
+        # 原文：一個分數配一個信度：WLE（ability、d_score）配 ability_rel；原始總分（分數表的 raw）配 omega，
+        "\u4e00\u500b\u5206\u6578\u914d\u4e00\u500b\u4fe1\u5ea6\uff1aWLE\uff08ability\u3001d_score\uff09\u914d ability_rel\uff1b\u539f\u59cb\u7e3d\u5206\uff08\u5206\u6578\u8868\u7684 raw\uff09\u914d omega\uff0c",
+        # 原文：誤差變異數固定成 error_var_omega。alpha 只當參考。
+        "\u8aa4\u5dee\u8b8a\u7570\u6578\u56fa\u5b9a\u6210 error_var_omega\u3002alpha \u53ea\u7576\u53c3\u8003\u3002",
+        # 原文：alpha、omega 只用這一波每一題都有作答的人（n_complete）；有好幾種題本時人數可能少很多，這時用 WLE 與 ability_rel。
+        "alpha\u3001omega \u53ea\u7528\u9019\u4e00\u6ce2\u6bcf\u4e00\u984c\u90fd\u6709\u4f5c\u7b54\u7684\u4eba\uff08n_complete\uff09\uff1b\u6709\u597d\u5e7e\u7a2e\u984c\u672c\u6642\u4eba\u6578\u53ef\u80fd\u5c11\u5f88\u591a\uff0c\u9019\u6642\u7528 WLE \u8207 ability_rel\u3002"
+      )
+    ),
+    shiny::tags$details(
+      # 原文：每一欄是什麼
+      shiny::tags$summary("\u6bcf\u4e00\u6b04\u662f\u4ec0\u9ebc"),
+      shiny::tags$ul(
+        class = "kit-hint",
+        # 原文：：
+        purrr::map2(names(cols), unname(cols), \(c, m) shiny::tags$li(shiny::tags$code(c), "\uff1a", m))
+      ),
+      shiny::tags$ul(
+        class = "kit-hint",
+        shiny::tags$li(unname(KITSUI_SIMPLE_REFS["bechger"])),
+        shiny::tags$li(unname(KITSUI_SIMPLE_REFS["wright_masters"]))
+      )
+    )
+  )
+}
+
 #' 分數表每一欄的一句說明
 #' @param ref NULL，或外部連結不適用時的參照世代（kitsui_ref_final()）
 #' @noRd
@@ -900,6 +988,7 @@ score_result_ui <- function(ns, scales, ref = KITSUI_REF_COHORT, ref_final = NUL
       shiny::tags$div(class = "kit-table-scroll", shiny::tableOutput(ns("scores"))),
       shiny::uiOutput(ns("columns"))
     ),
+    score_reliability_ui(ns),
     kitDesign::kit_detail(
       # 原文：分數對照表
       "\u5206\u6578\u5c0d\u7167\u8868",

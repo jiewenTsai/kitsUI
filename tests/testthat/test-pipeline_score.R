@@ -239,3 +239,89 @@ test_that("題目表依最後一把尺的門檻由小到大；kits 的 D 欄叫 
   expect_equal(out$item_id, c("a", "b", "c"))
   expect_equal(names(out), c("item_id", "ability_threshold", "d_threshold", "age50"))
 })
+
+test_that("估計能力值的信度（ρ²_WLE）：每個量尺 × 世代 × 波次一列，和直接呼叫 kits 相同", {
+  r8 <- round8()
+  lk <- linked()
+  out <- kitsui_score(r8$round, r8$df, lk$fixed)
+  rel <- kitsui_score_reliability(r8$round, out$own, out$scores)
+  expect_named(rel, c("scale", "cohort", "wave_m", "n", "n_items", "floor", "ceiling",
+                      "ability_rel", "separation", "var_wle", "error_var", "score_column",
+                      "var_score", "error_var_score", "alpha", "omega", "n_complete",
+                      "var_sum", "error_var_omega"))
+  expect_equal(nrow(rel), nrow(dplyr::distinct(out$scores, bank, cohort, wave_m)))
+  expect_equal(sum(rel$n), nrow(out$scores))
+  # 和直接呼叫 kits 相同：這個世代、這個波次的作答列，這一回合的題目參數
+  s <- "lan M36"
+  X <- r8$round$data[[s]]
+  o <- out$own[[s]]
+  Xw <- X[o$wave_m == 48, , drop = FALSE]
+  Xw <- Xw[, colSums(!is.na(Xw)) > 0, drop = FALSE]
+  m <- kits::kits_marginal_rel(Xw, r8$round$items[[s]])
+  row <- rel[rel$scale == s & rel$wave_m == 48, ]
+  expect_equal(row$ability_rel, m$bechger)
+  expect_equal(row$var_wle, m$var_wle)
+  expect_equal(row$error_var, m$error_var)
+  expect_equal(row$n_items, ncol(Xw))
+  expect_equal(row$error_var, (1 - row$ability_rel) * row$var_wle)
+  # 原始總分的 alpha、omega：同一次 kits 呼叫，只用每一題都有作答的人
+  expect_equal(row$alpha, m$alpha)
+  expect_equal(row$omega, m$omega)
+  expect_equal(row$n_complete, m$n_complete)
+  expect_equal(row$var_sum, m$var_sum)
+  expect_equal(row$error_var_omega, m$error_var_omega)
+  expect_equal(row$error_var_omega, (1 - row$omega) * row$var_sum)
+  expect_lte(row$n_complete, row$n)
+  expect_type(rel$n_complete, "integer")
+  # 分離信度：1 - mean(se^2) / var(theta)，和 kits_subj() 的診斷同一種算法
+  th <- o$theta[o$wave_m == 48]
+  se <- o$se[o$wave_m == 48]
+  expect_equal(row$separation, 1 - mean(se^2) / stats::var(th))
+  # 信度在 0 到 1 之間；WLE 的變異數和 kits 自己估的 WLE 一樣
+  expect_true(all(rel$ability_rel > 0 & rel$ability_rel < 1))
+  expect_equal(row$var_wle, stats::var(th), tolerance = 1e-6)
+  # 最後的分數（d_score）：連結是直線，信度不變；誤差變異數照 d_score 的變異數
+  expect_equal(unique(rel$score_column), "d_score")
+  d <- out$scores$d_score[out$scores$bank == s & out$scores$wave_m == 48]
+  expect_equal(row$var_score, stats::var(d))
+  expect_equal(row$error_var_score, (1 - row$ability_rel) * stats::var(d))
+  expect_equal(row$error_var_score / row$error_var, row$var_score / row$var_wle, tolerance = 1e-6)
+  # 中文欄名的畫面表
+  shown <- kitsui_score_reliability_display(rel)
+  expect_equal(names(shown)[1:5], c("量尺", "世代", "波次", "人數", "題數"))
+  expect_true(all(c("ability_rel", "separation", "error_var", "error_var_score", "alpha", "omega",
+                    "n_complete", "error_var_omega") %in% names(shown)))
+})
+
+test_that("估計能力值的信度：沒有連結時留在 ability；ref_score；人數太少時 NA 不出錯；沒有分數時 0 列", {
+  r8 <- round8()
+  out <- kitsui_score(r8$round, r8$df)
+  rel <- kitsui_score_reliability(r8$round, out$own, out$scores)
+  expect_equal(unique(rel$score_column), "ability")
+  expect_true(all(is.na(rel$var_score)))
+  expect_true(all(is.na(rel$error_var_score)))
+  expect_false(anyNA(rel$ability_rel))
+  # 外部連結不適用：最後的分數是 ref_score
+  lk <- linked()
+  sc <- kitsui_score(r8$round, r8$df, lk$fixed)
+  ref <- dplyr::rename(sc$scores, ref_score = "d_score")
+  rr <- kitsui_score_reliability(r8$round, sc$own, ref, ref = "M03")
+  expect_equal(unique(rr$score_column), "ref_score")
+  expect_equal(rr$error_var_score, (1 - rr$ability_rel) * rr$var_score)
+  # 人數少於 3：kits 算不出來，那一列是 NA
+  s <- "motor M03"
+  small <- r8$round
+  small$data <- list(small$data[[s]][1:2, , drop = FALSE])
+  names(small$data) <- s
+  own <- list(out$own[[s]][1:2, ])
+  names(own) <- s
+  tiny <- kitsui_score_reliability(small, own)
+  expect_equal(nrow(tiny), 1)
+  expect_true(is.na(tiny$ability_rel))
+  expect_true(is.na(tiny$error_var))
+  expect_true(is.na(tiny$omega))
+  # 沒有分數
+  none <- kitsui_score_reliability(r8$round, list())
+  expect_equal(nrow(none), 0)
+  expect_true("ability_rel" %in% names(none))
+})

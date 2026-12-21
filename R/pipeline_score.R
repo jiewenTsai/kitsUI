@@ -149,6 +149,140 @@ kitsui_score_summary <- function(scores, ref = NULL) {
     dplyr::mutate(n = as.integer(.data$n))
 }
 
+#' 估計能力值的信度：每個量尺 × 世代 × 波次一列（④ 的信度表）
+#'
+#' 欄位比照簡易模式的測驗資訊頁（kitsui_simple_reliability()）。ability_rel 是 WLE 本身的信度
+#' （Bechger et al., 2003），由 kits 算：summary(item, data = , type = "reliability")（kits_marginal_rel()）
+#' 的 bechger，題目參數用這一回合的固定／校準結果（round$items），只用這個世代、這個波次的作答列；
+#' var_wle、error_var = (1 − ability_rel) × var_wle 也照 kits 的值（ability 那把尺的單位）。
+#' 連結是直線，信度不變，所以最後的分數（d_score；外部連結不適用時 ref_score）的誤差變異數是
+#' error_var_score = (1 − ability_rel) × var_score，var_score 是最後的分數的變異數；還沒有換到最後的
+#' 量尺時這兩欄空白。separation 是分離信度 1 − mean(ability_se²) ÷ Var(ability)，和 kits_subj() 的
+#' 診斷「reliability, wave X」同一種算法，只當參考（量尺兩端偏低，不拿來校正）。
+#' kits 算不出來時（例如人數少於 3）那一列的 ability_rel、error_var 是 NA。
+#' @param round kitsui_round() 的結果（items、data）
+#' @param own kitsui_score_own()：換算前的 kits_subj（列和 round$data 的列對齊）
+#' @param scores kitsui_score_rows()（NULL 時沒有 var_score、error_var_score）
+#' @param ref NULL，或外部連結不適用時的參照世代（kitsui_ref_final()）
+#' @return tibble（欄名英文）：scale（校準的量尺 bank）、cohort、wave_m、n、n_items、floor、ceiling、
+#'   ability_rel、separation、var_wle、error_var、score_column、var_score、error_var_score、
+#'   alpha、omega、n_complete、var_sum、error_var_omega（原始總分 raw 的信度，同一次 kits 呼叫）
+#' @noRd
+kitsui_score_reliability <- function(round, own, scores = NULL, ref = NULL) {
+  final <- if (is.null(ref)) "d_score" else "ref_score"
+  empty <- tibble::tibble(scale = character(), cohort = character(), wave_m = numeric(),
+                          n = integer(), n_items = integer(), floor = numeric(),
+                          ceiling = numeric(), ability_rel = numeric(), separation = numeric(),
+                          var_wle = numeric(), error_var = numeric(), score_column = character(),
+                          var_score = numeric(), error_var_score = numeric(),
+                          alpha = numeric(), omega = numeric(), n_complete = integer(),
+                          var_sum = numeric(), error_var_omega = numeric())
+  sep <- \(theta, se) {
+    ok <- is.finite(theta) & is.finite(se)
+    if (sum(ok) >= 3 && stats::var(theta[ok]) > 0) 1 - mean(se[ok]^2) / stats::var(theta[ok]) else NA_real_
+  }
+  vr <- \(x) if (sum(is.finite(x)) >= 2) stats::var(x[is.finite(x)]) else NA_real_
+  out <- purrr::imap(own, \(o, s) {
+    item <- round$items[[s]]
+    X <- round$data[[s]]
+    if (is.null(item) || is.null(X) || NROW(o) == 0) return(NULL)
+    o <- as.data.frame(o)
+    # 換算前的分數和作答矩陣一列對一列（kits_subj() 照 X 的列）
+    if (nrow(o) != nrow(X)) return(NULL)
+    sc <- if (!is.null(scores) && final %in% names(scores)) scores[scores$bank == s, , drop = FALSE]
+    fin <- if (!is.null(sc) && nrow(sc) == nrow(o)) sc[[final]] else rep(NA_real_, nrow(o))
+    on_final <- any(!is.na(fin))
+    wave <- if ("wave_m" %in% names(o)) o$wave_m else rep(NA_real_, nrow(o))
+    cohort <- if ("cohort" %in% names(o)) o$cohort else rep(NA_character_, nrow(o))
+    groups <- unique(data.frame(cohort = cohort, wave_m = wave))
+    groups <- groups[order(groups$cohort, groups$wave_m), , drop = FALSE]
+    purrr::pmap(groups, \(cohort, wave_m) {
+      rows <- which(dplyr::coalesce(o$cohort == cohort, is.na(o$cohort) & is.na(cohort)) &
+                      dplyr::coalesce(wave == wave_m, is.na(wave) & is.na(wave_m)))
+      Xw <- X[rows, , drop = FALSE]
+      Xw <- Xw[, colSums(!is.na(Xw)) > 0, drop = FALSE]
+      # kits 1.0：WLE 的信度在 summary(item, data = , type = "reliability")（原本的 kits_marginal_rel()）
+      m <- tryCatch(suppressMessages(summary(item, data = Xw, type = "reliability")$reliability),
+                    error = \(e) NULL)
+      get <- \(v) if (is.null(m) || !v %in% names(m)) NA_real_ else as.numeric(m[[v]][1])
+      rel <- get("bechger")
+      v_score <- if (on_final) vr(fin[rows]) else NA_real_
+      tibble::tibble(
+        scale = s, cohort = cohort, wave_m = wave_m, n = length(rows), n_items = ncol(Xw),
+        floor = mean(o$raw[rows] == 0, na.rm = TRUE),
+        ceiling = mean(o$raw[rows] == o$raw_max[rows], na.rm = TRUE),
+        ability_rel = rel, separation = sep(o$theta[rows], o$se[rows]),
+        var_wle = if (is.null(m)) vr(o$theta[rows]) else get("var_wle"),
+        error_var = get("error_var"),
+        score_column = if (on_final) final else "ability",
+        var_score = v_score, error_var_score = (1 - rel) * v_score,
+        alpha = get("alpha"), omega = get("omega"), n_complete = get("n_complete"),
+        var_sum = get("var_sum"), error_var_omega = get("error_var_omega")
+      )
+    }) |>
+      purrr::list_rbind()
+  }) |>
+    unname() |>
+    purrr::compact() |>
+    purrr::list_rbind()
+  if (NROW(out) == 0) return(empty)
+  out$n <- as.integer(out$n)
+  out$n_items <- as.integer(out$n_items)
+  out$n_complete <- as.integer(out$n_complete)
+  out
+}
+
+#' 畫面上的信度表：中文欄名，比例寫成百分比，信度與變異數到小數第四位
+#' @param tab kitsui_score_reliability()
+#' @noRd
+kitsui_score_reliability_display <- function(tab) {
+  f4 <- \(x) ifelse(is.na(x), "", formatC(x, format = "f", digits = 4))
+  pct <- \(x) ifelse(is.na(x), "", sprintf("%.1f%%", 100 * x))
+  out <- data.frame(tab$scale, tab$cohort, tab$wave_m, tab$n, tab$n_items, pct(tab$floor),
+                    pct(tab$ceiling), f4(tab$ability_rel), f4(tab$separation), f4(tab$var_wle),
+                    f4(tab$error_var), tab$score_column, f4(tab$var_score), f4(tab$error_var_score), f4(tab$alpha), f4(tab$omega),
+                    tab$n_complete, f4(tab$var_sum), f4(tab$error_var_omega))
+  # 原文：量尺 | 世代 | 波次 | 人數 | 題數 | 地板 | 天花板
+  names(out) <- c("\u91cf\u5c3a", "\u4e16\u4ee3", "\u6ce2\u6b21", "\u4eba\u6578", "\u984c\u6578", "floor", "ceiling",
+                  "ability_rel", "separation", "var_wle", "error_var", "score_column", "var_score",
+                  "error_var_score", "alpha", "omega", "n_complete", "var_sum", "error_var_omega")
+  out
+}
+
+# 信度表各欄的一句說明（畫面上列在表的下面）
+KITSUI_RELIABILITY_COLUMNS <- c(
+  # 原文：題數：這個世代、這個波次有人作答的題。
+  n_items = "\u984c\u6578\uff1a\u9019\u500b\u4e16\u4ee3\u3001\u9019\u500b\u6ce2\u6b21\u6709\u4eba\u4f5c\u7b54\u7684\u984c\u3002",
+  # 原文：0 分與滿分（有作答的題都拿最高分）的比例。
+  floor = "0 \u5206\u8207\u6eff\u5206\uff08\u6709\u4f5c\u7b54\u7684\u984c\u90fd\u62ff\u6700\u9ad8\u5206\uff09\u7684\u6bd4\u4f8b\u3002",
+  # 原文：估計能力值的信度（ρ²_WLE；Bechger et al., 2003）：WLE 本身的信度，由 kits 用題目參數和這一波的能力分布算出。
+  ability_rel = paste0("\u4f30\u8a08\u80fd\u529b\u503c\u7684\u4fe1\u5ea6\uff08\u03c1\u00b2_WLE\uff1bBechger et al., 2003\uff09\uff1aWLE \u672c\u8eab\u7684\u4fe1\u5ea6\uff0c\u7531 kits \u7528\u984c\u76ee\u53c3\u6578\u548c\u9019\u4e00\u6ce2\u7684\u80fd\u529b\u5206\u5e03\u7b97\u51fa\u3002",
+                       # 原文：連結是直線，所以 ability、d_score 的信度相同。
+                       "\u9023\u7d50\u662f\u76f4\u7dda\uff0c\u6240\u4ee5 ability\u3001d_score \u7684\u4fe1\u5ea6\u76f8\u540c\u3002"),
+  # 原文：分離信度：1 − SE 平方的平均 ÷ 能力值的變異數（Wright & Masters, 1982）。只當參考。
+  separation = "\u5206\u96e2\u4fe1\u5ea6\uff1a1 \u2212 SE \u5e73\u65b9\u7684\u5e73\u5747 \u00f7 \u80fd\u529b\u503c\u7684\u8b8a\u7570\u6578\uff08Wright & Masters, 1982\uff09\u3002\u53ea\u7576\u53c3\u8003\u3002",
+  # 原文：能力值（ability，WLE）的變異數。
+  var_wle = "\u80fd\u529b\u503c\uff08ability\uff0cWLE\uff09\u7684\u8b8a\u7570\u6578\u3002",
+  # 原文：SI 的誤差變異數：(1 − ability_rel) × var_wle，ability 那把尺的單位。
+  error_var = "SI \u7684\u8aa4\u5dee\u8b8a\u7570\u6578\uff1a(1 \u2212 ability_rel) \u00d7 var_wle\uff0cability \u90a3\u628a\u5c3a\u7684\u55ae\u4f4d\u3002",
+  # 原文：var_score、error_var_score 用的是哪一欄分數（d_score、ref_score；還沒換到最後的量尺時是 ability）。
+  score_column = "var_score\u3001error_var_score \u7528\u7684\u662f\u54ea\u4e00\u6b04\u5206\u6578\uff08d_score\u3001ref_score\uff1b\u9084\u6c92\u63db\u5230\u6700\u5f8c\u7684\u91cf\u5c3a\u6642\u662f ability\uff09\u3002",
+  # 原文：最後的分數（score_column 那一欄）的變異數；是 ability 時空白，用 var_wle。
+  var_score = "\u6700\u5f8c\u7684\u5206\u6578\uff08score_column \u90a3\u4e00\u6b04\uff09\u7684\u8b8a\u7570\u6578\uff1b\u662f ability \u6642\u7a7a\u767d\uff0c\u7528 var_wle\u3002",
+  # 原文：最後的分數的 SI 誤差變異數：(1 − ability_rel) × var_score。
+  error_var_score = "\u6700\u5f8c\u7684\u5206\u6578\u7684 SI \u8aa4\u5dee\u8b8a\u7570\u6578\uff1a(1 \u2212 ability_rel) \u00d7 var_score\u3002",
+  # 原文：原始總分（分數表的 raw）的 α，kits 算；只用這一波每一題都有作答的人（n_complete）。
+  alpha = "\u539f\u59cb\u7e3d\u5206\uff08\u5206\u6578\u8868\u7684 raw\uff09\u7684 \u03b1\uff0ckits \u7b97\uff1b\u53ea\u7528\u9019\u4e00\u6ce2\u6bcf\u4e00\u984c\u90fd\u6709\u4f5c\u7b54\u7684\u4eba\uff08n_complete\uff09\u3002",
+  # 原文：原始總分的 ω total（單因素模式，共變數矩陣，最大概似；題目當連續變項），kits 算；人同 alpha。
+  omega = "\u539f\u59cb\u7e3d\u5206\u7684 \u03c9 total\uff08\u55ae\u56e0\u7d20\u6a21\u5f0f\uff0c\u5171\u8b8a\u6578\u77e9\u9663\uff0c\u6700\u5927\u6982\u4f3c\uff1b\u984c\u76ee\u7576\u9023\u7e8c\u8b8a\u9805\uff09\uff0ckits \u7b97\uff1b\u4eba\u540c alpha\u3002",
+  # 原文：alpha、omega 用的人數：這一波每一題都有作答的人。有好幾種題本時可能比 n 少很多，甚至少於 3 而算不出來。
+  n_complete = "alpha\u3001omega \u7528\u7684\u4eba\u6578\uff1a\u9019\u4e00\u6ce2\u6bcf\u4e00\u984c\u90fd\u6709\u4f5c\u7b54\u7684\u4eba\u3002\u6709\u597d\u5e7e\u7a2e\u984c\u672c\u6642\u53ef\u80fd\u6bd4 n \u5c11\u5f88\u591a\uff0c\u751a\u81f3\u5c11\u65bc 3 \u800c\u7b97\u4e0d\u51fa\u4f86\u3002",
+  # 原文：這些人的原始總分的變異數。
+  var_sum = "\u9019\u4e9b\u4eba\u7684\u539f\u59cb\u7e3d\u5206\u7684\u8b8a\u7570\u6578\u3002",
+  # 原文：原始總分的 SI 誤差變異數：(1 − omega) × var_sum。
+  error_var_omega = "\u539f\u59cb\u7e3d\u5206\u7684 SI \u8aa4\u5dee\u8b8a\u7570\u6578\uff1a(1 \u2212 omega) \u00d7 var_sum\u3002"
+)
+
 #' 畫面上的分數摘要：中文欄名（kitsUI 自己整理的摘要表，KIT 設計語言 3.8）
 #' @param tab kitsui_score_summary()
 #' @noRd

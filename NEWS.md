@@ -1,3 +1,26 @@
+# kitsUI 1.0.17
+
+* ④ 受試者評分 has a new panel, 「估計能力值的信度」: one row per scale x cohort x wave with
+  `ability_rel` (the reliability of the estimated abilities, rho^2_WLE; Bechger et al., 2003),
+  `separation`, `var_wle`, `error_var` = (1 - ability_rel) x var_wle, and the same error variance
+  for the final score (`var_score`, `error_var_score`, on d_score or ref_score; linking is linear,
+  so the reliability is the same). As on the test information page, kits computes it
+  (`summary(item, data = , type = "reliability")`, i.e. `kits_marginal_rel()`) with this round's
+  item parameters: the fixed file's bank and this round's calibration, so a run with the official
+  bank gets it too. Only the rows of that cohort and wave are used. It is computed when the panel
+  is opened, and can be downloaded as `reliability_round_<round>.csv`. The note under the table:
+  for single-indicator correction, the WLE goes with ability_rel; scores as the outcome of a
+  growth model need no correction; separation is a reference only and is not used to correct.
+* ④ checks: kits' `reliability, wave X` (1 - mean(se^2) / var(theta)) is now explained as
+  「分離信度」, not ability_rel, and points to the new panel. Before, it said 「信度低」.
+* ④ 「估計能力值的信度」 also lists the raw total score's (`raw`) `alpha` and `omega` (omega total),
+  with `n_complete` (the people who answered every item of that wave), `var_sum` and
+  `error_var_omega` = (1 - omega) x var_sum. They come from the same kits call
+  (`summary(item, data = , type = "reliability")`); nothing is recomputed in kitsUI. The note:
+  the WLE goes with ability_rel, the raw total score with omega (alpha is a reference); with
+  several forms in a wave, n_complete can be much smaller than n, and then use the WLE.
+* Manual: ④ has a section on the new panel (the later sections are renumbered).
+
 # kitsUI 1.0.4
 
 * Needs kits 1.0.2 (alpha and omega of the raw total score); Remotes and manifest.json point at

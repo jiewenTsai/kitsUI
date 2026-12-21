@@ -222,3 +222,11 @@ test_that("檢查表加上一句中文說明：領域的平衡、各領域截距
   expect_identical(kitsui_check_explain(ok), ok)
   expect_null(kitsui_check_explain(NULL))
 })
+
+test_that("kits_subj() 的「reliability, wave X」標成分離信度，不和 ability_rel 混淆", {
+  tab <- kitsui_check_explain(data.frame(check = c("reliability, wave 3", "reliability, wave 48")))
+  expect_match(tab$explain, "^分離信度（1 − SE 平方的平均 ÷ 能力值的變異數）", all = TRUE)
+  expect_match(tab$explain, "不是估計能力值的信度（ability_rel）", all = TRUE)
+  expect_match(tab$explain, "④「估計能力值的信度」", all = TRUE)
+  expect_false(any(grepl("^信度低", tab$explain)))
+})
