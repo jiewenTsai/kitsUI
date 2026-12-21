@@ -4503,7 +4503,7 @@ body { padding: 1rem 1.5rem 2rem; }
          · 
         使用手冊
       </p>
-      <div class="kit-app-meta">kitsUI v1.0.12 · kits v1.0.4 · 2026-12-10</div>
+      <div class="kit-app-meta">kitsUI v1.0.17 · kits v1.0.5 · 2026-12-10</div>
     </div>
   </div>
 </div>
@@ -4751,7 +4751,7 @@ body { padding: 1rem 1.5rem 2rem; }
   <figure class="km-shot"><img src="img/t1_score_done.webp" alt="【完成】分數算好了：共 8,280 列；下面是分數摘要"><figcaption>示範資料共 8,280 列：每個量尺的每個列次一列。</figcaption></figure>
   <figure class="km-shot"><img src="img/t1_score_save.webp" alt="請現在就存兩個檔案：下載這一回合的分數表、下載新的固定檔；下面是每個量尺換到哪一把尺"><figcaption>早先各回合的分數之後不會重算，所以分數表要現在下載保存。</figcaption></figure>
   <p><strong>每個量尺換到哪一把尺</strong>說明每個量尺的換算路線，例如 <code>lan M36 → lan M03 → D</code>。</p>
-  <p>再下面是一排可以點開的細節：分數表（逐列）、分數對照表、題目表、kits 的檢查、用 R 怎麼做。</p>
+  <p>再下面是一排可以點開的細節：分數表（逐列）、估計能力值的信度、分數對照表、題目表、kits 的檢查、用 R 怎麼做。</p>
 
   <h4>1. 分數表（逐列）</h4>
   <p>每個列次每個量尺一列，可以輸入 visit_id 或 subj_id 的一部分找人。一頁 20 列，用「第幾頁」換頁。點開「每一欄是什麼」看所有欄位的說明。</p>
@@ -4774,7 +4774,30 @@ body { padding: 1rem 1.5rem 2rem; }
   <figure class="km-shot"><img src="img/t1_score_table.webp" alt="分數表（逐列）：找人、第幾頁，表的欄位 visit_id、subj_id、cohort、wave_m、age_m、sex、domain、round、bank、scale、raw、ability、ability_se、d_score…"></figure>
   <p>下載的分數表是全部的列，不只畫面上這一頁。</p>
 
-  <h4>2. 分數對照表</h4>
+  <h4 id="man-t1-rel">2. 估計能力值的信度</h4>
+  <p>每個量尺、世代、波次一列。<span class="km-col">ability_rel</span> 是估計能力值的信度（ρ²_WLE；Bechger et al., 2003）：kits 用這一回合的題目參數（固定檔的題庫與這一回合的校準）和這一波的作答算出（<code>kits_marginal_rel()</code>）。所以用固定檔、官方題庫跑主流程，也拿得到它。點開這一格時才算，每個量尺、世代、波次要算一下，要等幾秒。</p>
+  <div class="km-table-wrap">
+  <table>
+    <thead><tr><th>欄位</th><th>意思</th></tr></thead>
+    <tbody>
+      <tr><td><span class="km-col">n</span>、<span class="km-col">n_items</span></td><td>人數；這一波有人作答的題數。</td></tr>
+      <tr><td><span class="km-col">floor</span>、<span class="km-col">ceiling</span></td><td>0 分與滿分的比例。</td></tr>
+      <tr><td><span class="km-col">ability_rel</span></td><td>估計能力值的信度。連結是直線，所以 ability 與 d_score 的信度相同。</td></tr>
+      <tr><td><span class="km-col">separation</span></td><td>分離信度：1 − SE 平方的平均 ÷ 能力值的變異數。只當參考。</td></tr>
+      <tr><td><span class="km-col">var_wle</span>、<span class="km-col">error_var</span></td><td>ability 的變異數；SI 的誤差變異數 (1 − ability_rel) × var_wle。</td></tr>
+      <tr><td><span class="km-col">var_score</span>、<span class="km-col">error_var_score</span></td><td>同上，換成最後的分數（<span class="km-col">score_column</span> 那一欄，通常是 d_score）。</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p>怎麼用：</p>
+  <ol>
+    <li>分數當中介或預測變項（放進結構方程模式）時，做單指標信度校正（SI）：WLE 配 ability_rel。用 ability 欄時誤差變異數固定成 error_var，用 d_score 時固定成 error_var_score。</li>
+    <li>分數當成長模式的依變項時不必校正：測量誤差留在各波的殘差裡。</li>
+    <li>separation（分離信度）只當參考，不拿來校正：它在量尺兩端（很多孩子 0 分或滿分的波次）偏低，甚至是負的。「kits 的檢查」裡的 <code>reliability, wave X</code> 就是它，說明欄寫「分離信度」。</li>
+  </ol>
+  <p>按<strong>下載信度表（CSV）</strong>存下來（檔名 <code>reliability_round_回合.csv</code>）。原始總分配 omega，在簡易模式的「測驗資訊」頁。</p>
+
+  <h4>3. 分數對照表</h4>
   <p>每個波次的每個原始分數，對應到三把尺上的分數。預設列出<strong>所有可能的原始分數</strong>；這一回合沒有人得到的原始分數，n 是 0。只想看實際出現的原始分數時，勾<strong>只顯示本次資料中實際出現的原始分數</strong>。下載的一律是所有可能的原始分數的對照表。</p>
   <p>截圖選的是 lan M36：</p>
   <ul>
@@ -4785,7 +4808,7 @@ body { padding: 1rem 1.5rem 2rem; }
   <p><span class="km-col">n</span>、<span class="km-col">pct</span>、<span class="km-col">cum_pct</span> 只算用這個波次<strong>作答組合</strong>的孩子；<span class="km-col">wave_n</span> 是這個波次全部的孩子數，<span class="km-col">form_pct</span> 是用這個作答組合的孩子佔幾 %。</p>
   <figure class="km-shot"><img src="img/t1_score_raw.webp" alt="分數對照表（lan M36）：wave_m、n_items、raw、ability、ability_se、ability_linked、ability_linked_se、d_score、d_score_se、se_link、se_total、n、pct；raw 0 到 9 的 n 是 0"></figure>
 
-  <h4>3. 題目表</h4>
+  <h4>4. 題目表</h4>
   <p>每一題<a href="#man-t1-steps">通過步驟</a>的門檻，也放在同樣的三把尺上。預設的通過步驟是 1，也就是第一步的門檻：</p>
   <ul>
     <li><span class="km-col">ability_threshold</span>：在校準的量尺上，和 ability 同一把尺。</li>
@@ -4797,7 +4820,7 @@ body { padding: 1rem 1.5rem 2rem; }
   <figure class="km-shot"><img src="img/t1_score_items.webp" alt="題目表（lan M36）：item_id、ability_threshold、ability_linked_threshold、d_threshold、age50，依 d_threshold 由小到大"></figure>
   <p>有題目的通過步驟不是 1 時，題目表在題號旁邊多一欄 <span class="km-col">step</span>。那一題的三種門檻和 age50 都照它算。</p>
 
-  <h4 id="man-t1-steps">4. 通過步驟：得分至少幾分算通過</h4>
+  <h4 id="man-t1-steps">5. 通過步驟：得分至少幾分算通過</h4>
   <p>預設每一題得 1 分以上就算通過。有些題要更高的分數才算通過。例如之後的認知題是 0–4 分，3 分以上才算通過。這時把那一題的通過步驟設成 3。</p>
   <p>通過步驟在 ④ 頁上方的<strong>進階設定</strong>，預設收起來，因為大多數題目都用預設的 1。標題會寫目前的狀態，例如「進階設定：通過步驟（每題都是 1）」或「進階設定：通過步驟（2 題不是 1：lana03＝2、lana05＝2）」。有題目不是 1 時，區塊會自動打開。</p>
   <ol>

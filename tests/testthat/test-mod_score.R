@@ -602,3 +602,32 @@ test_that("② 校準、④ 評分按下去之後：跳通知、捲到狀態框�
   })
   expect_equal(calls[[3]]$state, "stop")
 })
+
+test_that("估計能力值的信度：收起來的一格，表、怎麼用（WLE 配 ability_rel）、下載 CSV", {
+  r8 <- round8()
+  lk <- linked()
+  shiny::testServer(mod_score_server, args = score_args(r8$round, r8$df, lk$fixed), {
+    session$setInputs(run = 1)
+    html <- output$result$html
+    expect_match(html, "<summary>估計能力值的信度</summary>")
+    expect_match(html, "Bechger et al., 2003")
+    expect_match(html, "WLE 配 ability_rel")
+    expect_match(html, "error_var_score")
+    expect_match(html, "成長模式的依變項時不必校正")
+    expect_match(html, "separation（分離信度）只當參考，不拿來校正")
+    expect_match(html, session$ns("reliability_dl_ui"))
+    # 收起來（打開時才算）
+    expect_false(grepl("<details[^>]*open", html))
+    tab <- reliability()
+    res <- session$returned()
+    expect_equal(tab, kitsui_score_reliability(r8$round, res$own, res$scores))
+    expect_match(output$reliability, "<th[^>]*>\\s*ability_rel\\s*</th>")
+    expect_match(output$reliability, "<th[^>]*>\\s*量尺\\s*</th>")
+    expect_match(output$reliability_dl_ui$html, "下載信度表（CSV）")
+    expect_equal(kit_test_download_name(session, "reliability_dl"), "reliability_round_r8.csv")
+    csv <- readr::read_csv(kit_test_dl_file(output, session, "reliability_dl"), show_col_types = FALSE)
+    expect_equal(nrow(csv), nrow(tab))
+    expect_equal(csv$ability_rel, tab$ability_rel, tolerance = 1e-8)
+    expect_equal(csv$error_var_score, tab$error_var_score, tolerance = 1e-8)
+  })
+})
