@@ -325,3 +325,28 @@ test_that("估計能力值的信度：沒有連結時留在 ability；ref_score�
   expect_equal(nrow(none), 0)
   expect_true("ability_rel" %in% names(none))
 })
+
+test_that("一波混了不同題本：ability_rel 照算，alpha、omega 算不出來，n_complete 是 0", {
+  r <- lan_chain()[["48"]]
+  s <- names(r$items)[1]
+  X <- r$data[[s]]
+  k <- ncol(X)
+  # 兩種題本：A 答前 11 題、B 答後 11 題（中間 4 題共同）
+  form <- rep(c("A", "B"), length.out = nrow(X))
+  X[form == "A", seq(ceiling(k * 0.6) + 1, k)] <- NA
+  X[form == "B", seq_len(floor(k * 0.4))] <- NA
+  r$data[[s]] <- X
+  own <- kits::kits_subj(X, r$items[[s]])
+  own$cohort <- "M03"
+  own$wave_m <- 48
+  rel <- kitsui_score_reliability(r, stats::setNames(list(own), s))
+  m <- kits::kits_marginal_rel(X, r$items[[s]])
+  expect_equal(rel$ability_rel, m$bechger)
+  expect_equal(rel$n, nrow(X))
+  expect_equal(rel$n_complete, 0L)
+  expect_true(is.na(rel$alpha))
+  expect_true(is.na(rel$omega))
+  expect_true(is.na(rel$error_var_omega))
+  expect_match(KITSUI_RELIABILITY_COLUMNS[["n_complete"]], "一波混了不同題本時通常是 0")
+  expect_match(KITSUI_RELIABILITY_COLUMNS[["n_complete"]], "KIT 就是這樣")
+})

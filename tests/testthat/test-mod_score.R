@@ -631,6 +631,7 @@ test_that("估計能力值的信度：收起來的一格，表、怎麼用（WLE
     expect_equal(csv$error_var_score, tab$error_var_score, tolerance = 1e-8)
     expect_equal(csv$omega, tab$omega, tolerance = 1e-8)
     expect_match(html, "原始總分（分數表的 raw）配 omega")
+    expect_match(html, "一波混了不同題本時通常是 0")
     expect_match(output$reliability, "<th[^>]*>\\s*error_var_omega\\s*</th")
   })
 })

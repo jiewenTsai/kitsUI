@@ -1,3 +1,11 @@
+# kitsUI 1.0.18
+
+* The `n_complete` note in 「估計能力值的信度」 (panel text, column description, manual) now says
+  when alpha and omega fail: when one wave mixes different test forms, `n_complete` is usually 0 and
+  alpha and omega cannot be computed, so use WLE with `ability_rel`. When everyone in a wave takes the
+  same form (as in KIT), only the persons with missing answers drop out.
+* New test: two forms in one wave give `ability_rel` equal to kits, `n_complete` 0 and NA alpha/omega.
+
 # kitsUI 1.0.17
 
 * ④ 受試者評分 has a new panel, 「估計能力值的信度」: one row per scale x cohort x wave with

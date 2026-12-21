@@ -4503,7 +4503,7 @@ body { padding: 1rem 1.5rem 2rem; }
          · 
         使用手冊
       </p>
-      <div class="kit-app-meta">kitsUI v1.0.17 · kits v1.0.5 · 2026-12-10</div>
+      <div class="kit-app-meta">kitsUI v1.0.18 · kits v1.0.5 · 2026-12-21</div>
     </div>
   </div>
 </div>
@@ -4787,7 +4787,7 @@ body { padding: 1rem 1.5rem 2rem; }
       <tr><td><span class="km-col">var_wle</span>、<span class="km-col">error_var</span></td><td>ability 的變異數；SI 的誤差變異數 (1 − ability_rel) × var_wle。</td></tr>
       <tr><td><span class="km-col">var_score</span>、<span class="km-col">error_var_score</span></td><td>同上，換成最後的分數（<span class="km-col">score_column</span> 那一欄，通常是 d_score）。</td></tr>
       <tr><td><span class="km-col">alpha</span>、<span class="km-col">omega</span></td><td>原始總分（分數表的 raw）的 α 與 ω total（題目當連續變項），kits 算。</td></tr>
-      <tr><td><span class="km-col">n_complete</span></td><td>alpha、omega 用的人數：這一波每一題都有作答的人。有好幾種題本時可能比 n 少很多。</td></tr>
+      <tr><td><span class="km-col">n_complete</span></td><td>alpha、omega 用的人數：這一波每一題都有作答的人。同一波大家答同一本題本時（KIT 就是這樣），只少漏答的人；一波混了不同題本時通常是 0，alpha、omega 算不出來。</td></tr>
       <tr><td><span class="km-col">var_sum</span>、<span class="km-col">error_var_omega</span></td><td>這些人的原始總分的變異數；原始總分的 SI 誤差變異數 (1 − omega) × var_sum。</td></tr>
     </tbody>
   </table>
@@ -4798,7 +4798,7 @@ body { padding: 1rem 1.5rem 2rem; }
     <li>分數當成長模式的依變項時不必校正：測量誤差留在各波的殘差裡。</li>
     <li>separation（分離信度）只當參考，不拿來校正：它在量尺兩端（很多孩子 0 分或滿分的波次）偏低，甚至是負的。「kits 的檢查」裡的 <code>reliability, wave X</code> 就是它，說明欄寫「分離信度」。</li>
   </ol>
-  <p>按<strong>下載信度表（CSV）</strong>存下來（檔名 <code>reliability_round_回合.csv</code>）。一個分數配一個信度：WLE（ability、d_score）配 ability_rel；原始總分（raw）配 omega，誤差變異數固定成 error_var_omega；alpha 只當參考。alpha、omega 只用每一題都有作答的人，n_complete 太少時用 WLE 與 ability_rel。</p>
+  <p>按<strong>下載信度表（CSV）</strong>存下來（檔名 <code>reliability_round_回合.csv</code>）。一個分數配一個信度：WLE（ability、d_score）配 ability_rel；原始總分（raw）配 omega，誤差變異數固定成 error_var_omega；alpha 只當參考。alpha、omega 只用每一題都有作答的人；一波混了不同題本時 n_complete 通常是 0，這時用 WLE 與 ability_rel。</p>
 
   <h4>3. 分數對照表</h4>
   <p>每個波次的每個原始分數，對應到三把尺上的分數。預設列出<strong>所有可能的原始分數</strong>；這一回合沒有人得到的原始分數，n 是 0。只想看實際出現的原始分數時，勾<strong>只顯示本次資料中實際出現的原始分數</strong>。下載的一律是所有可能的原始分數的對照表。</p>

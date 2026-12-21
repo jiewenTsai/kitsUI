@@ -733,8 +733,8 @@ score_reliability_note_ui <- function() {
         "\u4e00\u500b\u5206\u6578\u914d\u4e00\u500b\u4fe1\u5ea6\uff1aWLE\uff08ability\u3001d_score\uff09\u914d ability_rel\uff1b\u539f\u59cb\u7e3d\u5206\uff08\u5206\u6578\u8868\u7684 raw\uff09\u914d omega\uff0c",
         # 原文：誤差變異數固定成 error_var_omega。alpha 只當參考。
         "\u8aa4\u5dee\u8b8a\u7570\u6578\u56fa\u5b9a\u6210 error_var_omega\u3002alpha \u53ea\u7576\u53c3\u8003\u3002",
-        # 原文：alpha、omega 只用這一波每一題都有作答的人（n_complete）；有好幾種題本時人數可能少很多，這時用 WLE 與 ability_rel。
-        "alpha\u3001omega \u53ea\u7528\u9019\u4e00\u6ce2\u6bcf\u4e00\u984c\u90fd\u6709\u4f5c\u7b54\u7684\u4eba\uff08n_complete\uff09\uff1b\u6709\u597d\u5e7e\u7a2e\u984c\u672c\u6642\u4eba\u6578\u53ef\u80fd\u5c11\u5f88\u591a\uff0c\u9019\u6642\u7528 WLE \u8207 ability_rel\u3002"
+        # 原文：alpha、omega 只用這一波每一題都有作答的人（n_complete）；一波混了不同題本時通常是 0，alpha、omega 算不出來，這時用 WLE 與 ability_rel。
+        "alpha\u3001omega \u53ea\u7528\u9019\u4e00\u6ce2\u6bcf\u4e00\u984c\u90fd\u6709\u4f5c\u7b54\u7684\u4eba\uff08n_complete\uff09\uff1b\u4e00\u6ce2\u6df7\u4e86\u4e0d\u540c\u984c\u672c\u6642\u901a\u5e38\u662f 0\uff0calpha\u3001omega \u7b97\u4e0d\u51fa\u4f86\uff0c\u9019\u6642\u7528 WLE \u8207 ability_rel\u3002"
       )
     ),
     shiny::tags$details(
