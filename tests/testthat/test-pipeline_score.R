@@ -247,7 +247,8 @@ test_that("估計能力值的信度（ρ²_WLE）：每個量尺 × 世代 × �
   rel <- kitsui_score_reliability(r8$round, out$own, out$scores)
   expect_named(rel, c("scale", "cohort", "wave_m", "n", "n_items", "floor", "ceiling",
                       "ability_rel", "separation", "var_wle", "error_var", "score_column",
-                      "var_score", "error_var_score"))
+                      "var_score", "error_var_score", "alpha", "omega", "n_complete",
+                      "var_sum", "error_var_omega"))
   expect_equal(nrow(rel), nrow(dplyr::distinct(out$scores, bank, cohort, wave_m)))
   expect_equal(sum(rel$n), nrow(out$scores))
   # 和直接呼叫 kits 相同：這個世代、這個波次的作答列，這一回合的題目參數
@@ -263,6 +264,15 @@ test_that("估計能力值的信度（ρ²_WLE）：每個量尺 × 世代 × �
   expect_equal(row$error_var, m$error_var)
   expect_equal(row$n_items, ncol(Xw))
   expect_equal(row$error_var, (1 - row$ability_rel) * row$var_wle)
+  # 原始總分的 alpha、omega：同一次 kits 呼叫，只用每一題都有作答的人
+  expect_equal(row$alpha, m$alpha)
+  expect_equal(row$omega, m$omega)
+  expect_equal(row$n_complete, m$n_complete)
+  expect_equal(row$var_sum, m$var_sum)
+  expect_equal(row$error_var_omega, m$error_var_omega)
+  expect_equal(row$error_var_omega, (1 - row$omega) * row$var_sum)
+  expect_lte(row$n_complete, row$n)
+  expect_type(rel$n_complete, "integer")
   # 分離信度：1 - mean(se^2) / var(theta)，和 kits_subj() 的診斷同一種算法
   th <- o$theta[o$wave_m == 48]
   se <- o$se[o$wave_m == 48]
@@ -279,7 +289,8 @@ test_that("估計能力值的信度（ρ²_WLE）：每個量尺 × 世代 × �
   # 中文欄名的畫面表
   shown <- kitsui_score_reliability_display(rel)
   expect_equal(names(shown)[1:5], c("量尺", "世代", "波次", "人數", "題數"))
-  expect_true(all(c("ability_rel", "separation", "error_var", "error_var_score") %in% names(shown)))
+  expect_true(all(c("ability_rel", "separation", "error_var", "error_var_score", "alpha", "omega",
+                    "n_complete", "error_var_omega") %in% names(shown)))
 })
 
 test_that("估計能力值的信度：沒有連結時留在 ability；ref_score；人數太少時 NA 不出錯；沒有分數時 0 列", {
@@ -308,6 +319,7 @@ test_that("估計能力值的信度：沒有連結時留在 ability；ref_score�
   expect_equal(nrow(tiny), 1)
   expect_true(is.na(tiny$ability_rel))
   expect_true(is.na(tiny$error_var))
+  expect_true(is.na(tiny$omega))
   # 沒有分數
   none <- kitsui_score_reliability(r8$round, list())
   expect_equal(nrow(none), 0)

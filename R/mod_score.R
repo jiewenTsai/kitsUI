@@ -728,8 +728,14 @@ score_reliability_note_ui <- function() {
           "\u300c\u6aa2\u67e5\u300d\u88e1\u7684\u300c\u5206\u96e2\u4fe1\u5ea6\u4f4e\u300d\u8aaa\u7684\u662f separation\uff0c\u4e0d\u662f ability_rel\u3002"
         )
       ),
-      # 原文：一個分數配一個信度：WLE 配估計能力值的信度；原始總分配 omega（在「簡易模式」的測驗資訊頁）。
-      shiny::tags$p("\u4e00\u500b\u5206\u6578\u914d\u4e00\u500b\u4fe1\u5ea6\uff1aWLE \u914d\u4f30\u8a08\u80fd\u529b\u503c\u7684\u4fe1\u5ea6\uff1b\u539f\u59cb\u7e3d\u5206\u914d omega\uff08\u5728\u300c\u7c21\u6613\u6a21\u5f0f\u300d\u7684\u6e2c\u9a57\u8cc7\u8a0a\u9801\uff09\u3002")
+      shiny::tags$p(
+        # 原文：一個分數配一個信度：WLE（ability、d_score）配 ability_rel；原始總分（分數表的 raw）配 omega，
+        "\u4e00\u500b\u5206\u6578\u914d\u4e00\u500b\u4fe1\u5ea6\uff1aWLE\uff08ability\u3001d_score\uff09\u914d ability_rel\uff1b\u539f\u59cb\u7e3d\u5206\uff08\u5206\u6578\u8868\u7684 raw\uff09\u914d omega\uff0c",
+        # 原文：誤差變異數固定成 error_var_omega。alpha 只當參考。
+        "\u8aa4\u5dee\u8b8a\u7570\u6578\u56fa\u5b9a\u6210 error_var_omega\u3002alpha \u53ea\u7576\u53c3\u8003\u3002",
+        # 原文：alpha、omega 只用這一波每一題都有作答的人（n_complete）；有好幾種題本時人數可能少很多，這時用 WLE 與 ability_rel。
+        "alpha\u3001omega \u53ea\u7528\u9019\u4e00\u6ce2\u6bcf\u4e00\u984c\u90fd\u6709\u4f5c\u7b54\u7684\u4eba\uff08n_complete\uff09\uff1b\u6709\u597d\u5e7e\u7a2e\u984c\u672c\u6642\u4eba\u6578\u53ef\u80fd\u5c11\u5f88\u591a\uff0c\u9019\u6642\u7528 WLE \u8207 ability_rel\u3002"
+      )
     ),
     shiny::tags$details(
       # 原文：每一欄是什麼

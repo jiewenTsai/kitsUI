@@ -13,6 +13,12 @@
   growth model need no correction; separation is a reference only and is not used to correct.
 * ④ checks: kits' `reliability, wave X` (1 - mean(se^2) / var(theta)) is now explained as
   「分離信度」, not ability_rel, and points to the new panel. Before, it said 「信度低」.
+* ④ 「估計能力值的信度」 also lists the raw total score's (`raw`) `alpha` and `omega` (omega total),
+  with `n_complete` (the people who answered every item of that wave), `var_sum` and
+  `error_var_omega` = (1 - omega) x var_sum. They come from the same kits call
+  (`summary(item, data = , type = "reliability")`); nothing is recomputed in kitsUI. The note:
+  the WLE goes with ability_rel, the raw total score with omega (alpha is a reference); with
+  several forms in a wave, n_complete can be much smaller than n, and then use the WLE.
 * Manual: ④ has a section on the new panel (the later sections are renumbered).
 
 # kitsUI 1.0.4
